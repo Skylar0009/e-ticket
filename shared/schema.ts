@@ -24,6 +24,13 @@ export const challans = pgTable("challans", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const systemPrompts = pgTable("system_prompts", {
+  id: serial("id").primaryKey(),
+  prompt: text("prompt").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -34,7 +41,15 @@ export const insertChallanSchema = createInsertSchema(challans).omit({
   createdAt: true,
 });
 
+export const insertSystemPromptSchema = createInsertSchema(systemPrompts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertChallan = z.infer<typeof insertChallanSchema>;
 export type Challan = typeof challans.$inferSelect;
+export type InsertSystemPrompt = z.infer<typeof insertSystemPromptSchema>;
+export type SystemPrompt = typeof systemPrompts.$inferSelect;

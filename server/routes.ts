@@ -1,7 +1,5 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import fs from "fs";
-import path from "path";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { db } from "./db";
 import { challans } from "../shared/schema";
@@ -9,36 +7,10 @@ import { eq } from "drizzle-orm";
 import { registerDatabaseRoutes } from "./database-routes";
 import swaggerUi from "swagger-ui-express";
 import { specs } from "./swagger";
-
-const PROMPT_FILE = path.join(process.cwd(), "server", "prompt.json");
+import { storage } from "./storage";
 
 // Initialize Gemini AI
 const genAI = process.env.GEMINI_API_KEY ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY) : null;
-
-// Helper functions for prompt management
-function readSystemPrompt(): string {
-  try {
-    if (fs.existsSync(PROMPT_FILE)) {
-      const data = fs.readFileSync(PROMPT_FILE, 'utf8');
-      const parsed = JSON.parse(data);
-      return parsed.systemPrompt || "";
-    }
-    return "";
-  } catch (error) {
-    console.error("Error reading system prompt:", error);
-    return "";
-  }
-}
-
-function writeSystemPrompt(prompt: string): void {
-  try {
-    const data = { systemPrompt: prompt };
-    fs.writeFileSync(PROMPT_FILE, JSON.stringify(data, null, 2), 'utf8');
-  } catch (error) {
-    console.error("Error writing system prompt:", error);
-    throw error;
-  }
-}
 
 // Helper function to get challan data from PostgreSQL
 async function getChallanByVehicleNumber(vehicleNumber: string) {
@@ -132,7 +104,7 @@ User Info:
       
       if (genAI) {
         try {
-          const systemPrompt = readSystemPrompt();
+          const systemPrompt = await storage.getSystemPrompt();
           
           // Try different models as fallbacks
           const models = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-1.5-pro"];
@@ -294,9 +266,9 @@ Would you like me to help you with:
   });
 
   // Get current system prompt
-  app.get("/api/prompt", (req, res) => {
+  app.get("/api/prompt", async (req, res) => {
     try {
-      const systemPrompt = readSystemPrompt();
+      const systemPrompt = await storage.getSystemPrompt();
       res.json({ systemPrompt });
     } catch (error) {
       console.error("Error getting prompt:", error);
@@ -305,7 +277,7 @@ Would you like me to help you with:
   });
 
   // Update system prompt
-  app.post("/api/prompt", (req, res) => {
+  app.post("/api/prompt", async (req, res) => {
     try {
       const { systemPrompt } = req.body;
       
@@ -313,7 +285,7 @@ Would you like me to help you with:
         return res.status(400).json({ error: "Valid system prompt is required" });
       }
 
-      writeSystemPrompt(systemPrompt);
+      await storage.updateSystemPrompt(systemPrompt);
       res.json({ success: true, message: "System prompt updated successfully" });
     } catch (error) {
       console.error("Error saving prompt:", error);
