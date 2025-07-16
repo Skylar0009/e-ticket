@@ -34,6 +34,16 @@ export const systemPrompts = pgTable("system_prompts", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const vehicles = pgTable("vehicles", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  registrationNumber: text("registration_number").notNull(),
+  make: text("make"),
+  model: text("model"),
+  vehicleType: text("vehicle_type").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   cnic: true,
   fullName: true,
@@ -93,6 +103,21 @@ export const insertSystemPromptSchema = createInsertSchema(systemPrompts).omit({
   updatedAt: true,
 });
 
+export const insertVehicleSchema = createInsertSchema(vehicles).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  registrationNumber: z.string()
+    .min(6, 'Registration number must be at least 6 characters')
+    .max(10, 'Registration number cannot exceed 10 characters')
+    .regex(/^[A-Z]{2,3}\s?\d{3,4}$/i, 'Registration number must be in format ABC 1234 or AB 123'),
+  vehicleType: z.enum(['Car', 'Motorcycle', 'Truck', 'Bus', 'Auto-rickshaw'], {
+    errorMap: () => ({ message: 'Please select a valid vehicle type' })
+  }),
+  make: z.string().max(50, 'Make cannot exceed 50 characters').optional(),
+  model: z.string().max(50, 'Model cannot exceed 50 characters').optional(),
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Login = z.infer<typeof loginSchema>;
@@ -102,3 +127,5 @@ export type InsertChallan = z.infer<typeof insertChallanSchema>;
 export type Challan = typeof challans.$inferSelect;
 export type InsertSystemPrompt = z.infer<typeof insertSystemPromptSchema>;
 export type SystemPrompt = typeof systemPrompts.$inferSelect;
+export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
+export type Vehicle = typeof vehicles.$inferSelect;

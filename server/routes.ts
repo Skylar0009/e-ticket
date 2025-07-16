@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { db } from "./db";
-import { challans } from "../shared/schema";
+import { challans, insertVehicleSchema } from "../shared/schema";
 import { eq } from "drizzle-orm";
 import { registerDatabaseRoutes } from "./database-routes";
 import swaggerUi from "swagger-ui-express";
@@ -48,6 +48,62 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
 export async function registerRoutes(app: Express): Promise<Server> {
   // Register authentication routes
   registerAuthRoutes(app);
+
+  // Vehicle management routes - JWT protected
+  app.get("/api/vehicles", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const vehicles = await storage.getUserVehicles(user.id);
+      res.json(vehicles);
+    } catch (error) {
+      console.error("Error getting vehicles:", error);
+      res.status(500).json({ error: "Failed to get vehicles" });
+    }
+  });
+
+  app.post("/api/vehicles", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      
+      // Check if user already has 5 vehicles
+      const vehicleCount = await storage.getVehicleCount(user.id);
+      if (vehicleCount >= 5) {
+        return res.status(400).json({ error: "Cannot add more than 5 vehicles" });
+      }
+
+      // Validate request body
+      const validatedData = insertVehicleSchema.parse({
+        ...req.body,
+        userId: user.id,
+      });
+
+      const newVehicle = await storage.addVehicle(validatedData);
+      res.json(newVehicle);
+    } catch (error: any) {
+      console.error("Error adding vehicle:", error);
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ error: "Invalid vehicle data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to add vehicle" });
+    }
+  });
+
+  app.delete("/api/vehicles/:registrationNumber", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { registrationNumber } = req.params;
+      
+      const deleted = await storage.deleteVehicle(user.id, registrationNumber);
+      if (!deleted) {
+        return res.status(404).json({ error: "Vehicle not found" });
+      }
+      
+      res.json({ success: true, message: "Vehicle deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting vehicle:", error);
+      res.status(500).json({ error: "Failed to delete vehicle" });
+    }
+  });
 
   // Chat endpoint with streaming support - now protected
   app.post("/api/chat", authenticateJWT, async (req, res) => {

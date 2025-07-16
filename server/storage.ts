@@ -1,5 +1,5 @@
-import { users, systemPrompts, type User, type InsertUser, type SystemPrompt, type InsertSystemPrompt } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { users, systemPrompts, vehicles, type User, type InsertUser, type SystemPrompt, type InsertSystemPrompt, type Vehicle, type InsertVehicle } from "@shared/schema";
+import { eq, desc, and } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -10,6 +10,10 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   getSystemPrompt(): Promise<string>;
   updateSystemPrompt(prompt: string): Promise<void>;
+  getUserVehicles(userId: number): Promise<Vehicle[]>;
+  addVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
+  deleteVehicle(userId: number, registrationNumber: string): Promise<boolean>;
+  getVehicleCount(userId: number): Promise<number>;
 }
 
 export class MemStorage implements IStorage {
@@ -46,6 +50,33 @@ export class MemStorage implements IStorage {
 
   async updateSystemPrompt(prompt: string): Promise<void> {
     this.systemPrompt = prompt;
+  }
+
+  async getUserVehicles(userId: number): Promise<Vehicle[]> {
+    // Mock implementation for MemStorage
+    return [];
+  }
+
+  async addVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
+    // Mock implementation for MemStorage
+    const newVehicle: Vehicle = {
+      id: Date.now(),
+      ...vehicle,
+      make: vehicle.make || null,
+      model: vehicle.model || null,
+      createdAt: new Date(),
+    };
+    return newVehicle;
+  }
+
+  async deleteVehicle(userId: number, registrationNumber: string): Promise<boolean> {
+    // Mock implementation for MemStorage
+    return true;
+  }
+
+  async getVehicleCount(userId: number): Promise<number> {
+    // Mock implementation for MemStorage
+    return 0;
   }
 }
 
@@ -126,6 +157,59 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error updating system prompt in database:', error);
       throw new Error('Failed to update system prompt');
+    }
+  }
+
+  async getUserVehicles(userId: number): Promise<Vehicle[]> {
+    try {
+      const { db } = await import("./db");
+      const userVehicles = await db.select()
+        .from(vehicles)
+        .where(eq(vehicles.userId, userId))
+        .orderBy(desc(vehicles.createdAt));
+      return userVehicles;
+    } catch (error) {
+      console.error('Error getting user vehicles:', error);
+      throw new Error('Failed to get user vehicles');
+    }
+  }
+
+  async addVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
+    try {
+      const { db } = await import("./db");
+      const [newVehicle] = await db.insert(vehicles).values(vehicle).returning();
+      return newVehicle;
+    } catch (error) {
+      console.error('Error adding vehicle:', error);
+      throw new Error('Failed to add vehicle');
+    }
+  }
+
+  async deleteVehicle(userId: number, registrationNumber: string): Promise<boolean> {
+    try {
+      const { db } = await import("./db");
+      const result = await db.delete(vehicles)
+        .where(and(
+          eq(vehicles.userId, userId),
+          eq(vehicles.registrationNumber, registrationNumber)
+        ));
+      return (result.rowCount || 0) > 0;
+    } catch (error) {
+      console.error('Error deleting vehicle:', error);
+      throw new Error('Failed to delete vehicle');
+    }
+  }
+
+  async getVehicleCount(userId: number): Promise<number> {
+    try {
+      const { db } = await import("./db");
+      const userVehicles = await db.select()
+        .from(vehicles)
+        .where(eq(vehicles.userId, userId));
+      return userVehicles.length;
+    } catch (error) {
+      console.error('Error getting vehicle count:', error);
+      throw new Error('Failed to get vehicle count');
     }
   }
 }

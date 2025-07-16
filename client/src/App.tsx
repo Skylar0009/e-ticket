@@ -11,11 +11,13 @@ import MobileLayout from "@/components/ui/MobileLayout";
 import Login from "@/pages/Login";
 import Chat from "@/pages/Chat";
 import AdminPanel from "@/pages/AdminPanel";
+import VehicleManagement from "@/pages/VehicleManagement";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Login} />
+      <Route path="/vehicles" component={() => <ProtectedRoute><VehicleManagement /></ProtectedRoute>} />
       <Route path="/chat" component={() => <ProtectedRoute><Chat /></ProtectedRoute>} />
       <Route path="/admin-panel" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
       <Route component={NotFound} />

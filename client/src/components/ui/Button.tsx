@@ -2,7 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'option' | 'outline';
+  variant?: 'primary' | 'secondary' | 'option' | 'outline' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   children: React.ReactNode;
@@ -24,6 +24,7 @@ const Button: React.FC<ButtonProps> = ({
     secondary: 'btn-secondary',
     option: 'btn-option',
     outline: 'btn-outline',
+    ghost: 'bg-transparent hover:bg-gray-100 text-gray-700 border-0 shadow-none',
   };
 
   const sizes = {

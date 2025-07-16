@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import ChatBubble from "@/components/ui/ChatBubble";
+import { Card } from "@/components/ui/card";
 import PageContainer, { Header, MainContent, Footer } from "@/components/ui/PageContainer";
-import { Send, Bot, User, Mic, Paperclip, LogOut, Settings } from "lucide-react";
+import { Send, Bot, User, Mic, Paperclip, LogOut, Settings, Car } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
 import { Link } from "wouter";
@@ -172,20 +173,30 @@ export default function Chat() {
               <p className="text-sm font-medium">{user?.fullName}</p>
               <p className="text-xs text-green-100">CNIC: {user?.cnic}</p>
             </div>
+            <Link href="/vehicles">
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-white border-white hover:bg-white hover:text-green-600 transition-colors"
+              >
+                <Car className="w-4 h-4 mr-1" />
+                Vehicles
+              </Button>
+            </Link>
             <Link href="/admin-panel">
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                className="text-white hover:bg-green-700 hover:text-white"
+                className="text-white border-white hover:bg-white hover:text-green-600 transition-colors"
               >
                 <Settings className="w-4 h-4" />
               </Button>
             </Link>
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={logout}
-              className="text-white hover:bg-green-700 hover:text-white"
+              className="text-white border-white hover:bg-white hover:text-green-600 transition-colors"
             >
               <LogOut className="w-4 h-4" />
             </Button>
@@ -300,18 +311,18 @@ export default function Chat() {
             <div className="absolute right-3 top-1/2 transform -translate-y-1/2 flex gap-1">
               <Button 
                 type="button" 
-                variant="ghost" 
+                variant="outline" 
                 size="sm"
-                className="h-8 w-8 p-0 text-gray-400 hover:text-green-600 transition-colors"
+                className="h-8 w-8 p-0 text-gray-400 hover:text-green-600 transition-colors border-0 shadow-none"
                 disabled={isLoading}
               >
                 <Paperclip className="w-4 h-4" />
               </Button>
               <Button 
                 type="button" 
-                variant="ghost" 
+                variant="outline" 
                 size="sm"
-                className="h-8 w-8 p-0 text-gray-400 hover:text-green-600 transition-colors"
+                className="h-8 w-8 p-0 text-gray-400 hover:text-green-600 transition-colors border-0 shadow-none"
                 disabled={isLoading}
               >
                 <Mic className="w-4 h-4" />
