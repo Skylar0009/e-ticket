@@ -193,16 +193,38 @@ const Login: React.FC = () => {
 
   return (
     <PageContainer>
-      <MainContent className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-slate-900">
-        <Card className="w-full max-w-sm mx-4">
-          <CardHeader>
-            <CardTitle className="text-2xl text-center font-bold text-slate-800 dark:text-slate-200">
-              E-Challan Assistant
-            </CardTitle>
-            <p className="text-center text-slate-600 dark:text-slate-400 text-sm mt-2">
-              Punjab Traffic Management System
-            </p>
-          </CardHeader>
+      <MainContent className="flex items-center justify-center min-h-screen bg-gradient-to-br from-green-50 to-slate-50 dark:from-slate-900 dark:to-slate-800">
+        <div className="w-full max-w-md mx-4 space-y-8">
+          {/* Logo/Brand Section */}
+          <div className="text-center space-y-4">
+            <div className="inline-flex items-center justify-center w-20 h-20 bg-green-600 rounded-full shadow-lg">
+              <svg className="w-10 h-10 text-white" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 2C5.58 2 2 5.58 2 10s3.58 8 8 8 8-3.58 8-8-3.58-8-8-8zm3.707 6.293a1 1 0 00-1.414-1.414L9 10.172 7.707 8.88a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+              </svg>
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-200">
+                E-Challan Assistant
+              </h1>
+              <p className="text-slate-600 dark:text-slate-400 mt-2 text-lg">
+                Punjab Traffic Management System
+              </p>
+            </div>
+          </div>
+
+          <Card className="shadow-xl border-0 bg-white backdrop-blur-sm dark:bg-slate-800">
+            <CardHeader className="text-center space-y-2 pb-4">
+              <CardTitle className="text-xl font-semibold text-slate-800 dark:text-slate-200">
+                {step === 'cnic' && 'Get Started'}
+                {step === 'login' && 'Welcome Back'}
+                {step === 'register' && 'Create Account'}
+              </CardTitle>
+              <p className="text-slate-600 dark:text-slate-400 text-sm">
+                {step === 'cnic' && 'Enter your CNIC number to continue'}
+                {step === 'login' && 'Please enter your credentials'}
+                {step === 'register' && 'Fill in your details to register'}
+              </p>
+            </CardHeader>
           <CardContent className="space-y-6">
             {error && (
               <Alert className="border-red-200 bg-red-50 text-red-800 dark:bg-red-900 dark:text-red-200 dark:border-red-700">
@@ -218,27 +240,37 @@ const Login: React.FC = () => {
 
           {step === 'cnic' && (
             <form onSubmit={cnicForm.handleSubmit(handleCnicSubmit)} className="space-y-6">
-              <Input
-                label="CNIC Number"
-                id="cnic"
-                type="text"
-                placeholder="3520084929282"
-                maxLength={13}
-                {...cnicForm.register('cnic')}
-                onInput={(e) => {
-                  // Only allow numeric input
-                  e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '');
-                }}
-                error={cnicForm.formState.errors.cnic?.message}
-              />
-              <Button type="submit" className="w-full text-[#ffffff]" isLoading={isLoading}>
+              <div className="space-y-2">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Enter your 13-digit CNIC number to get started
+                </p>
+                <Input
+                  label="CNIC Number"
+                  id="cnic"
+                  type="text"
+                  placeholder="3520084929282"
+                  maxLength={13}
+                  {...cnicForm.register('cnic')}
+                  onInput={(e) => {
+                    // Only allow numeric input
+                    e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '');
+                  }}
+                  error={cnicForm.formState.errors.cnic?.message}
+                />
+              </div>
+              <Button type="submit" className="w-full text-[#ffffff] bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 shadow-lg" isLoading={isLoading}>
                 {isLoading ? 'Checking...' : 'Continue'}
               </Button>
             </form>
           )}
 
           {step === 'login' && (
-            <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
+            <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-5">
+              <div className="space-y-2">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Enter your password to access your account
+                </p>
+              </div>
               <div>
                 <Label htmlFor="cnic-display">CNIC Number</Label>
                 <Input
@@ -263,11 +295,11 @@ const Login: React.FC = () => {
                   </p>
                 )}
               </div>
-              <div className="flex space-x-2">
+              <div className="flex space-x-3 pt-2">
                 <Button type="button" variant="outline" onClick={handleBack} className="flex-1">
                   Back
                 </Button>
-                <Button type="submit" className="flex-1" disabled={isLoading}>
+                <Button type="submit" className="flex-1 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 shadow-lg" disabled={isLoading}>
                   {isLoading ? 'Logging in...' : 'Login'}
                 </Button>
               </div>
@@ -356,15 +388,16 @@ const Login: React.FC = () => {
                 <Button type="button" variant="outline" onClick={handleBack} className="flex-1">
                   Back
                 </Button>
-                <Button type="submit" className="flex-1" disabled={isLoading}>
+                <Button type="submit" className="flex-1 bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 shadow-lg" disabled={isLoading}>
                   {isLoading ? 'Creating Account...' : 'Register'}
                 </Button>
               </div>
             </form>
           )}
-        </CardContent>
-      </Card>
-    </MainContent>
+          </CardContent>
+          </Card>
+        </div>
+      </MainContent>
     </PageContainer>
   );
 };
