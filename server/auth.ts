@@ -57,8 +57,14 @@ export const registerAuthRoutes = (app: any) => {
       const user = await storage.getUserByCnic(cnic);
       
       res.json({ exists: !!user });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Check CNIC error:', error);
+      
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0];
+        return res.status(400).json({ error: firstError.message });
+      }
+      
       res.status(400).json({ error: 'Invalid CNIC format' });
     }
   });
@@ -89,8 +95,14 @@ export const registerAuthRoutes = (app: any) => {
           phoneNumber: user.phoneNumber 
         } 
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Login error:', error);
+      
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0];
+        return res.status(400).json({ error: firstError.message });
+      }
+      
       res.status(400).json({ error: 'Invalid request data' });
     }
   });
@@ -128,8 +140,14 @@ export const registerAuthRoutes = (app: any) => {
           phoneNumber: newUser.phoneNumber 
         } 
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Registration error:', error);
+      
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0];
+        return res.status(400).json({ error: firstError.message });
+      }
+      
       res.status(400).json({ error: 'Invalid request data' });
     }
   });

@@ -11,20 +11,41 @@ import { useAuth } from '@/components/AuthContext';
 import { apiRequest } from '@/lib/queryClient';
 
 const cnicSchema = z.object({
-  cnic: z.string().min(13, 'CNIC must be 13 digits').max(13, 'CNIC must be 13 digits'),
+  cnic: z.string()
+    .min(13, 'CNIC must be exactly 13 digits')
+    .max(13, 'CNIC must be exactly 13 digits')
+    .regex(/^\d{13}$/, 'CNIC must contain only digits'),
 });
 
 const loginSchema = z.object({
-  cnic: z.string().min(13, 'CNIC must be 13 digits').max(13, 'CNIC must be 13 digits'),
-  password: z.string().min(1, 'Password is required'),
+  cnic: z.string()
+    .min(13, 'CNIC must be exactly 13 digits')
+    .max(13, 'CNIC must be exactly 13 digits')
+    .regex(/^\d{13}$/, 'CNIC must contain only digits'),
+  password: z.string()
+    .min(1, 'Password is required')
+    .max(50, 'Password cannot exceed 50 characters'),
 });
 
 const registerSchema = z.object({
-  cnic: z.string().min(13, 'CNIC must be 13 digits').max(13, 'CNIC must be 13 digits'),
-  fullName: z.string().min(1, 'Full name is required'),
-  phoneNumber: z.string().min(10, 'Phone number must be at least 10 digits'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  confirmPassword: z.string().min(6, 'Confirm password is required'),
+  cnic: z.string()
+    .min(13, 'CNIC must be exactly 13 digits')
+    .max(13, 'CNIC must be exactly 13 digits')
+    .regex(/^\d{13}$/, 'CNIC must contain only digits'),
+  fullName: z.string()
+    .min(2, 'Full name must be at least 2 characters')
+    .max(50, 'Full name cannot exceed 50 characters')
+    .regex(/^[a-zA-Z\s]+$/, 'Full name can only contain letters and spaces'),
+  phoneNumber: z.string()
+    .min(10, 'Phone number must be at least 10 digits')
+    .max(15, 'Phone number cannot exceed 15 digits')
+    .regex(/^\d{10,15}$/, 'Phone number must contain only digits'),
+  password: z.string()
+    .min(6, 'Password must be at least 6 characters')
+    .max(50, 'Password cannot exceed 50 characters')
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, 'Password must contain at least one uppercase letter, one lowercase letter, and one number'),
+  confirmPassword: z.string()
+    .min(1, 'Please confirm your password'),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ["confirmPassword"],
@@ -38,6 +59,7 @@ const Login: React.FC = () => {
   const { login } = useAuth();
   const [step, setStep] = useState<'cnic' | 'login' | 'register'>('cnic');
   const [error, setError] = useState<string>('');
+  const [success, setSuccess] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [currentCnic, setCurrentCnic] = useState('');
 
@@ -59,6 +81,7 @@ const Login: React.FC = () => {
   const handleCnicSubmit = async (data: CnicForm) => {
     setIsLoading(true);
     setError('');
+    setSuccess('');
 
     try {
       const response = await apiRequest('/api/auth/check-cnic', 'POST', {
@@ -70,14 +93,17 @@ const Login: React.FC = () => {
         setCurrentCnic(data.cnic);
         
         if (result.exists) {
+          setSuccess('CNIC found! Please enter your password.');
           loginForm.setValue('cnic', data.cnic);
-          setStep('login');
+          setTimeout(() => setStep('login'), 500);
         } else {
+          setSuccess('New user detected! Please complete registration.');
           registerForm.setValue('cnic', data.cnic);
-          setStep('register');
+          setTimeout(() => setStep('register'), 500);
         }
       } else {
-        setError('Invalid CNIC format');
+        const errorData = await response.json();
+        setError(errorData.error || 'Invalid CNIC format');
       }
     } catch (error) {
       setError('Network error. Please try again.');
@@ -89,6 +115,7 @@ const Login: React.FC = () => {
   const handleLogin = async (data: LoginForm) => {
     setIsLoading(true);
     setError('');
+    setSuccess('');
 
     try {
       const response = await apiRequest('/api/auth/login', 'POST', {
@@ -98,7 +125,10 @@ const Login: React.FC = () => {
 
       if (response.ok) {
         const result = await response.json();
-        login(result.token, result.user);
+        setSuccess('Login successful! Redirecting...');
+        setTimeout(() => {
+          login(result.token, result.user);
+        }, 500);
       } else {
         const errorData = await response.json();
         setError(errorData.error || 'Invalid credentials');
@@ -113,6 +143,7 @@ const Login: React.FC = () => {
   const handleRegister = async (data: RegisterForm) => {
     setIsLoading(true);
     setError('');
+    setSuccess('');
 
     try {
       const response = await apiRequest('/api/auth/register', 'POST', {
@@ -125,7 +156,10 @@ const Login: React.FC = () => {
 
       if (response.ok) {
         const result = await response.json();
-        login(result.token, result.user);
+        setSuccess('Registration successful! Redirecting...');
+        setTimeout(() => {
+          login(result.token, result.user);
+        }, 500);
       } else {
         const errorData = await response.json();
         setError(errorData.error || 'Registration failed');
@@ -140,6 +174,7 @@ const Login: React.FC = () => {
   const handleBack = () => {
     setStep('cnic');
     setError('');
+    setSuccess('');
     setCurrentCnic('');
     cnicForm.reset();
     loginForm.reset();
@@ -160,6 +195,12 @@ const Login: React.FC = () => {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
+          
+          {success && (
+            <Alert className="border-green-200 bg-green-50 text-green-800">
+              <AlertDescription>{success}</AlertDescription>
+            </Alert>
+          )}
 
           {step === 'cnic' && (
             <form onSubmit={cnicForm.handleSubmit(handleCnicSubmit)} className="space-y-4">
@@ -171,6 +212,10 @@ const Login: React.FC = () => {
                   placeholder="3520084929282"
                   maxLength={13}
                   {...cnicForm.register('cnic')}
+                  onInput={(e) => {
+                    // Only allow numeric input
+                    e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '');
+                  }}
                 />
                 {cnicForm.formState.errors.cnic && (
                   <p className="text-red-500 text-sm mt-1">
@@ -239,7 +284,12 @@ const Login: React.FC = () => {
                   id="fullName"
                   type="text"
                   placeholder="Enter your full name"
+                  maxLength={50}
                   {...registerForm.register('fullName')}
+                  onInput={(e) => {
+                    // Only allow letters and spaces
+                    e.currentTarget.value = e.currentTarget.value.replace(/[^a-zA-Z\s]/g, '');
+                  }}
                 />
                 {registerForm.formState.errors.fullName && (
                   <p className="text-red-500 text-sm mt-1">
@@ -253,7 +303,12 @@ const Login: React.FC = () => {
                   id="phoneNumber"
                   type="tel"
                   placeholder="03001234567"
+                  maxLength={15}
                   {...registerForm.register('phoneNumber')}
+                  onInput={(e) => {
+                    // Only allow numeric input
+                    e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '');
+                  }}
                 />
                 {registerForm.formState.errors.phoneNumber && (
                   <p className="text-red-500 text-sm mt-1">

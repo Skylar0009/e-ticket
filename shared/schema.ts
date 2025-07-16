@@ -41,17 +41,42 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
 });
 
-export const loginSchema = createInsertSchema(users).pick({
-  cnic: true,
-  password: true,
+export const loginSchema = z.object({
+  cnic: z.string()
+    .min(13, 'CNIC must be exactly 13 digits')
+    .max(13, 'CNIC must be exactly 13 digits')
+    .regex(/^\d{13}$/, 'CNIC must contain only digits'),
+  password: z.string()
+    .min(1, 'Password is required')
+    .max(50, 'Password cannot exceed 50 characters'),
 });
 
-export const checkCnicSchema = createInsertSchema(users).pick({
-  cnic: true,
+export const checkCnicSchema = z.object({
+  cnic: z.string()
+    .min(13, 'CNIC must be exactly 13 digits')
+    .max(13, 'CNIC must be exactly 13 digits')
+    .regex(/^\d{13}$/, 'CNIC must contain only digits'),
 });
 
-export const registerSchema = insertUserSchema.extend({
-  confirmPassword: z.string(),
+export const registerSchema = z.object({
+  cnic: z.string()
+    .min(13, 'CNIC must be exactly 13 digits')
+    .max(13, 'CNIC must be exactly 13 digits')
+    .regex(/^\d{13}$/, 'CNIC must contain only digits'),
+  fullName: z.string()
+    .min(2, 'Full name must be at least 2 characters')
+    .max(50, 'Full name cannot exceed 50 characters')
+    .regex(/^[a-zA-Z\s]+$/, 'Full name can only contain letters and spaces'),
+  phoneNumber: z.string()
+    .min(10, 'Phone number must be at least 10 digits')
+    .max(15, 'Phone number cannot exceed 15 digits')
+    .regex(/^\d{10,15}$/, 'Phone number must contain only digits'),
+  password: z.string()
+    .min(6, 'Password must be at least 6 characters')
+    .max(50, 'Password cannot exceed 50 characters')
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, 'Password must contain at least one uppercase letter, one lowercase letter, and one number'),
+  confirmPassword: z.string()
+    .min(1, 'Please confirm your password'),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ["confirmPassword"],
