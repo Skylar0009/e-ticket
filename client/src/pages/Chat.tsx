@@ -178,49 +178,17 @@ export default function Chat() {
               </div>
             </div>
 
-            {/* User Info and Actions */}
-            <div className="flex items-center gap-4">
-              {/* User Profile */}
-              <div className="hidden md:flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-2xl px-4 py-3 border border-white/20">
-                <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-                  <User className="w-4 h-4 text-white" />
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-white">{user?.fullName}</p>
-                  <p className="text-xs text-green-100">CNIC: {user?.cnic}</p>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2">
-                <Link href="/vehicles">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-                  >
-                    <Car className="w-4 h-4 mr-2" />
-                    <span className="hidden sm:inline">Vehicles</span>
-                  </Button>
-                </Link>
-                <Link href="/admin-panel">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-                  >
-                    <Settings className="w-4 h-4" />
-                  </Button>
-                </Link>
+            {/* Settings Button */}
+            <div className="flex items-center">
+              <Link href="/admin-panel">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={logout}
-                  className="bg-white/10 text-white border-white/30 hover:bg-red-500 hover:text-white hover:border-red-500 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                  className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <Settings className="w-5 h-5" />
                 </Button>
-              </div>
+              </Link>
             </div>
           </div>
         </div>
