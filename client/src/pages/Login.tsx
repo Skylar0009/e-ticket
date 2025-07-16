@@ -7,6 +7,7 @@ import PageContainer, { MainContent } from '@/components/ui/PageContainer';
 import Card, { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useAuth } from '@/components/AuthContext';
 import { apiRequest } from '@/lib/queryClient';
