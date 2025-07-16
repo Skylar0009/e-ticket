@@ -81,11 +81,25 @@ export class DatabaseStorage implements IStorage {
   async updateSystemPrompt(prompt: string): Promise<void> {
     const { db } = await import("./db");
     
-    // Insert new prompt record
-    await db.insert(systemPrompts).values({
-      prompt,
-      updatedAt: new Date()
-    });
+    // Check if there's an existing prompt
+    const [existingPrompt] = await db.select().from(systemPrompts).orderBy(desc(systemPrompts.updatedAt)).limit(1);
+    
+    if (existingPrompt) {
+      // Update the existing prompt
+      await db.update(systemPrompts)
+        .set({
+          prompt,
+          updatedAt: new Date()
+        })
+        .where(eq(systemPrompts.id, existingPrompt.id));
+    } else {
+      // Insert new prompt record
+      await db.insert(systemPrompts).values({
+        prompt,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+    }
   }
 }
 

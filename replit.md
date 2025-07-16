@@ -95,6 +95,13 @@ The application uses an abstraction layer for data operations:
 
 ## Changelog
 
+- July 16, 2025: Migrated System Prompt Storage to Database
+  - Added system_prompts table to PostgreSQL database schema
+  - Updated IStorage interface to include system prompt operations
+  - Created DatabaseStorage class with database persistence for prompts
+  - Replaced file-based prompt storage with database operations
+  - Updated API routes to use storage interface instead of file system
+  - Enabled persistent prompt storage that survives code deployments
 - July 7, 2025: Added Complete Docker Configuration
   - Created comprehensive Docker setup with multi-environment support
   - Added production and development Docker Compose configurations
