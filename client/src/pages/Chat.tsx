@@ -150,58 +150,83 @@ export default function Chat() {
   return (
     <div className="flex flex-col h-screen bg-gradient-to-b from-green-50 to-white">
       {/* Header */}
-      <div className="bg-green-600 text-white p-4 shadow-lg border-b border-green-700">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white rounded-xl p-1 shadow-sm">
-              <img 
-                src={logoPath} 
-                alt="E-Challan Assistant Logo" 
-                className="w-full h-full object-contain rounded-lg"
-              />
+      <div className="bg-gradient-to-r from-green-600 via-green-700 to-green-800 text-white shadow-xl border-b border-green-500/20">
+        <div className="px-6 py-4">
+          <div className="flex items-center justify-between">
+            {/* Logo and App Info */}
+            <div className="flex items-center gap-4">
+              <div className="relative">
+                <div className="w-12 h-12 bg-white/95 rounded-2xl p-2 shadow-lg backdrop-blur-sm">
+                  <img 
+                    src={logoPath} 
+                    alt="E-Challan Assistant Logo" 
+                    className="w-full h-full object-contain rounded-xl"
+                  />
+                </div>
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse"></div>
+              </div>
+              <div className="flex flex-col">
+                <h1 className="font-bold text-xl tracking-tight">E-Challan Assistant</h1>
+                <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center gap-1">
+                    <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></span>
+                    <span className="text-green-100 text-sm font-medium">Online</span>
+                  </div>
+                  <span className="text-green-200/70 text-sm">•</span>
+                  <span className="text-green-100 text-sm">Pakistan Traffic Helper</span>
+                </div>
+              </div>
             </div>
-            <div>
-              <h1 className="font-semibold text-lg">E-Challan Assistant</h1>
-              <p className="text-green-100 text-sm flex items-center gap-1">
-                <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></span>
-                Pakistan Traffic Helper
-              </p>
+
+            {/* User Info and Actions */}
+            <div className="flex items-center gap-4">
+              {/* User Profile */}
+              <div className="hidden md:flex items-center gap-3 bg-white/10 backdrop-blur-sm rounded-2xl px-4 py-3 border border-white/20">
+                <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
+                  <User className="w-4 h-4 text-white" />
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-semibold text-white">{user?.fullName}</p>
+                  <p className="text-xs text-green-100">CNIC: {user?.cnic}</p>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2">
+                <Link href="/vehicles">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                  >
+                    <Car className="w-4 h-4 mr-2" />
+                    <span className="hidden sm:inline">Vehicles</span>
+                  </Button>
+                </Link>
+                <Link href="/admin-panel">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                  >
+                    <Settings className="w-4 h-4" />
+                  </Button>
+                </Link>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={logout}
+                  className="bg-white/10 text-white border-white/30 hover:bg-red-500 hover:text-white hover:border-red-500 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                >
+                  <LogOut className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-sm font-medium">{user?.fullName}</p>
-              <p className="text-xs text-green-100">CNIC: {user?.cnic}</p>
-            </div>
-            <Link href="/vehicles">
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-white border-white hover:bg-white hover:text-green-600 transition-colors"
-              >
-                <Car className="w-4 h-4 mr-1" />
-                Vehicles
-              </Button>
-            </Link>
-            <Link href="/admin-panel">
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-white border-white hover:bg-white hover:text-green-600 transition-colors"
-              >
-                <Settings className="w-4 h-4" />
-              </Button>
-            </Link>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={logout}
-              className="text-white border-white hover:bg-white hover:text-green-600 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </Button>
           </div>
         </div>
+        
+        {/* Bottom accent line */}
+        <div className="h-1 bg-gradient-to-r from-green-400 via-green-300 to-green-500"></div>
       </div>
 
       {/* Messages */}
