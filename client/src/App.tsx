@@ -6,14 +6,17 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { AuthProvider } from "@/components/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import MobileLayout from "@/components/ui/MobileLayout";
 
+import Login from "@/pages/Login";
 import Chat from "@/pages/Chat";
 import AdminPanel from "@/pages/AdminPanel";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={() => <ProtectedRoute><Chat /></ProtectedRoute>} />
+      <Route path="/" component={Login} />
+      <Route path="/chat" component={() => <ProtectedRoute><Chat /></ProtectedRoute>} />
       <Route path="/admin-panel" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
@@ -25,8 +28,10 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <TooltipProvider>
-          <Toaster />
-          <Router />
+          <MobileLayout>
+            <Toaster />
+            <Router />
+          </MobileLayout>
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>

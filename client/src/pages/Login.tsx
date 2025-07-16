@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useLocation } from 'wouter';
+import PageContainer, { MainContent } from '@/components/ui/PageContainer';
+import Card, { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useAuth } from '@/components/AuthContext';
 import { apiRequest } from '@/lib/queryClient';
@@ -56,12 +57,20 @@ type LoginForm = z.infer<typeof loginSchema>;
 type RegisterForm = z.infer<typeof registerSchema>;
 
 const Login: React.FC = () => {
-  const { login } = useAuth();
+  const { login, isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
   const [step, setStep] = useState<'cnic' | 'login' | 'register'>('cnic');
   const [error, setError] = useState<string>('');
   const [success, setSuccess] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [currentCnic, setCurrentCnic] = useState('');
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      setLocation('/chat');
+    }
+  }, [isAuthenticated, setLocation]);
 
   const cnicForm = useForm<CnicForm>({
     resolver: zodResolver(cnicSchema),
@@ -182,48 +191,46 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl text-center">
-            E-Challan Assistant
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {error && (
-            <Alert className="border-red-200 bg-red-50 text-red-800">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-          
-          {success && (
-            <Alert className="border-green-200 bg-green-50 text-green-800">
-              <AlertDescription>{success}</AlertDescription>
-            </Alert>
-          )}
+    <PageContainer>
+      <MainContent className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-slate-900">
+        <Card className="w-full max-w-sm mx-4">
+          <CardHeader>
+            <CardTitle className="text-2xl text-center font-bold text-slate-800 dark:text-slate-200">
+              E-Challan Assistant
+            </CardTitle>
+            <p className="text-center text-slate-600 dark:text-slate-400 text-sm mt-2">
+              Punjab Traffic Management System
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {error && (
+              <Alert className="border-red-200 bg-red-50 text-red-800 dark:bg-red-900 dark:text-red-200 dark:border-red-700">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            
+            {success && (
+              <Alert className="border-green-200 bg-green-50 text-green-800 dark:bg-green-900 dark:text-green-200 dark:border-green-700">
+                <AlertDescription>{success}</AlertDescription>
+              </Alert>
+            )}
 
           {step === 'cnic' && (
-            <form onSubmit={cnicForm.handleSubmit(handleCnicSubmit)} className="space-y-4">
-              <div>
-                <Label htmlFor="cnic">CNIC Number</Label>
-                <Input
-                  id="cnic"
-                  type="text"
-                  placeholder="3520084929282"
-                  maxLength={13}
-                  {...cnicForm.register('cnic')}
-                  onInput={(e) => {
-                    // Only allow numeric input
-                    e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '');
-                  }}
-                />
-                {cnicForm.formState.errors.cnic && (
-                  <p className="text-red-500 text-sm mt-1">
-                    {cnicForm.formState.errors.cnic.message}
-                  </p>
-                )}
-              </div>
-              <Button type="submit" className="w-full" disabled={isLoading}>
+            <form onSubmit={cnicForm.handleSubmit(handleCnicSubmit)} className="space-y-6">
+              <Input
+                label="CNIC Number"
+                id="cnic"
+                type="text"
+                placeholder="3520084929282"
+                maxLength={13}
+                {...cnicForm.register('cnic')}
+                onInput={(e) => {
+                  // Only allow numeric input
+                  e.currentTarget.value = e.currentTarget.value.replace(/[^0-9]/g, '');
+                }}
+                error={cnicForm.formState.errors.cnic?.message}
+              />
+              <Button type="submit" className="w-full" isLoading={isLoading}>
                 {isLoading ? 'Checking...' : 'Continue'}
               </Button>
             </form>
@@ -356,7 +363,8 @@ const Login: React.FC = () => {
           )}
         </CardContent>
       </Card>
-    </div>
+    </MainContent>
+    </PageContainer>
   );
 };
 

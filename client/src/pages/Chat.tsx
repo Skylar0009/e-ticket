@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import ChatBubble from "@/components/ui/ChatBubble";
+import PageContainer, { Header, MainContent, Footer } from "@/components/ui/PageContainer";
 import { Send, Bot, User, Mic, Paperclip, LogOut, Settings } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
