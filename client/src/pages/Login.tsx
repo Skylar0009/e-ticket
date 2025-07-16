@@ -230,7 +230,7 @@ const Login: React.FC = () => {
                 }}
                 error={cnicForm.formState.errors.cnic?.message}
               />
-              <Button type="submit" className="w-full" isLoading={isLoading}>
+              <Button type="submit" className="w-full text-[#ffffff]" isLoading={isLoading}>
                 {isLoading ? 'Checking...' : 'Continue'}
               </Button>
             </form>
