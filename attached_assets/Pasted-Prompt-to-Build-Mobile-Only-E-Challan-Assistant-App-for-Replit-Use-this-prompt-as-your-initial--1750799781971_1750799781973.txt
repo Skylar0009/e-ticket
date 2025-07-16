@@ -1,0 +1,99 @@
+Prompt to Build Mobile-Only E-Challan Assistant App (for Replit)
+⚠️ Use this prompt as your initial system message in Replit AI or Ghostwriter to kick off development.
+
+Prompt:
+
+I want to build a mobile-only web application called E-Challan Assistant for Pakistan using React (frontend) and Node.js/Express (backend) inside Replit. I’ve already imported the Figma design. Please follow these instructions strictly:
+
+✅ App Concept:
+This is a mobile chatbot assistant to help drivers inquire about their traffic e-challans. The chatbot will answer questions using Google Gemini API. The assistant should always greet the user and show them 5 default options they can ask about.
+
+The user can ask:
+View details of the fine
+
+Dispute the fine
+
+View evidence (photo/video)
+
+Pay the fine
+
+Get more information
+
+⚙️ Frontend (React + Tailwind CSS):
+Design should be mobile-first only.
+
+Create a full-screen chat interface for the user.
+
+Use a fixed bottom input bar with a text input and send button.
+
+On app load, display a greeting message and the 5 suggested options as clickable buttons.
+
+Each message (user and assistant) should appear in chat bubbles with timestamps.
+
+Add loading animation when the assistant is thinking.
+
+Use a separate /admin-panel route for admin interface.
+
+🧠 Chatbot Logic:
+Integrate Gemini API (Google Generative AI) to handle chat responses.
+
+Store the system prompt in a backend file (e.g., prompt.json) or database.
+
+Always prepend the system prompt before sending user messages to Gemini.
+
+Include recent chat history (last 3–5 messages) in the prompt for context.
+
+User messages must be sent to backend via API, and response from Gemini must be streamed or shown on frontend.
+
+🔐 Admin Panel (/admin-panel):
+Create a simple interface where admin can:
+
+View current system prompt
+
+Edit and save system prompt
+
+Saved prompt should immediately apply to the chatbot context.
+
+Use a basic password or token-based protection (hardcoded for now).
+
+🔗 Backend (Node.js/Express):
+API routes:
+
+POST /api/chat — Receives user input, gets current system prompt, calls Gemini API, returns response.
+
+GET /api/prompt — Get current system prompt.
+
+POST /api/prompt — Update system prompt.
+
+Store prompts in a local file like prompt.json.
+
+Use dotenv to securely load Gemini API key.
+
+🧪 Data Simulation (Temporary):
+For now, simulate challan data:
+
+If user types a vehicle number like “LEA-1234”, show dummy fine details and a placeholder image.
+
+Add mock responses for violation details, evidence, payment link, etc.
+
+Later, this can be connected to a real database (MongoDB, Firebase, etc.).
+
+🔐 Gemini Integration:
+Load Gemini API key securely from .env
+
+Use the latest Gemini LLM endpoint.
+
+Ensure system prompt + user message + recent history is sent in the request.
+
+Response from Gemini should be returned cleanly and displayed in chat UI.
+
+💡 Notes:
+Everything should be responsive on mobile and look like a modern assistant.
+
+Avoid unnecessary boilerplate — stick to minimal setup.
+
+Keep code modular and clean, use React components where needed.
+
+Once setup is done, add basic error handling and loading states.
+
+🧩 Let me know when you're done scaffolding the project so I can move to connecting real APIs and authentication later.

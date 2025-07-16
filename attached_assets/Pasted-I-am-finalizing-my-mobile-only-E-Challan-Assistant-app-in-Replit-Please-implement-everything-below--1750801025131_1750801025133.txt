@@ -1,0 +1,103 @@
+I am finalizing my mobile-only E-Challan Assistant app in Replit. Please implement everything below carefully. I will manually provide the Gemini API key.
+
+✅ 1. Gemini API Integration (Using My API Key)
+I will provide the Gemini API key, save it securely in a .env file:
+
+env
+Copy
+Edit
+GEMINI_API_KEY=your_actual_key_here
+Use @google/generative-ai for Gemini Pro integration:
+
+bash
+Copy
+Edit
+npm install @google/generative-ai
+Setup Gemini like this:
+
+js
+Copy
+Edit
+import { GoogleGenerativeAI } from "@google/generative-ai";
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+✅ 2. Always Use the System Prompt (from Admin Panel)
+When the user sends a message:
+
+Load the latest prompt from system_prompt.txt or prompt.json
+
+Combine it with chat history and the current message
+
+Send all of that to Gemini
+
+✅ Example payload:
+
+txt
+Copy
+Edit
+System Prompt: [loaded from file]
+
+User: What was my violation?
+✅ 3. Personalized Results Using My Database
+If a user provides:
+
+Vehicle number (e.g. "LEA-1234")
+
+CNIC
+
+Challan ID
+→ Query my database to get relevant e-challan details.
+
+Inject this structured data into the Gemini prompt as part of the context.
+
+✅ Format:
+
+txt
+Copy
+Edit
+System Prompt: [admin-defined instructions]
+
+User Info:
+- Vehicle: LEA-1234
+- Violation: Red light
+- Time: 9:45 AM
+- Date: June 5
+- Location: Lahore Mall Road
+- Evidence: challans/lea1234.png
+
+User Question: "Why was I fined?"
+✅ 4. Stream Responses to Frontend
+Implement streaming from Gemini API using its .sendMessageStream() method.
+
+Send back chunks to the frontend as soon as they're available.
+
+✅ Backend (Node.js / Express):
+
+js
+Copy
+Edit
+res.setHeader('Content-Type', 'text/event-stream');
+res.setHeader('Cache-Control', 'no-cache');
+
+const result = await model.generateContentStream({ contents: prompt });
+for await (const chunk of result.stream) {
+  res.write(`data: ${chunk.text}\n\n`);
+}
+res.end();
+✅ Frontend:
+
+Use EventSource or a streaming fetch/Axios setup
+
+Append incoming chunks to chat UI in real time
+
+✅ 5. Force Plain Text Only (No Markdown Formatting)
+In the system prompt, always include:
+
+“Please respond only in plain text without markdown. Do not use symbols like *, #, _, or code blocks.”
+
+Optionally strip markdown characters from the Gemini response before sending to frontend:
+
+js
+Copy
+Edit
+const plain = geminiResponse.replace(/[_*`#\-]/g, '');

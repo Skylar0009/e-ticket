@@ -1,0 +1,100 @@
+Best Approach: Hybrid Retrieval + LLM Generation
+📌 Step-by-Step Logic for /api/chat
+User sends a message
+(e.g., "Why was I fined for vehicle LEA-1234?")
+
+Backend extracts possible lookup keys
+
+Try to detect plate number, CNIC, challan ID using regex or simple NLP
+
+If a keyword is found → proceed to next step
+
+✅ Example check:
+
+js
+Copy
+Edit
+const vehicleRegex = /[A-Z]{2,3}-\d{3,4}/gi;
+const found = message.match(vehicleRegex);
+Query your database
+
+Check if the provided value (e.g., "LEA-1234") exists
+
+If found → format the data into a clean string and inject into Gemini's context
+
+Build Gemini Prompt
+
+Always prepend with system prompt from /admin-panel
+
+Add "User Information" block with DB result if found
+
+Add original user message
+
+✅ Example:
+
+txt
+Copy
+Edit
+System Prompt: [from admin panel]
+
+If you are provided structured user information, use it to give clear and polite replies in plain English. If no data is available, kindly inform the user and help them with next steps.
+
+---
+User Info:
+Vehicle: LEA-1234
+Violation: Red Light Jumping
+Location: MM Alam Road, Lahore
+Fine: Rs. 750
+Time: 10:35 AM on May 12
+Evidence: /images/challan-lea1234.jpg
+
+User Message: Why was I fined?
+❌ If no data found:
+
+txt
+Copy
+Edit
+System Prompt: [from admin panel]
+
+No user info was found for this request.
+
+User Message: Why was I fined for vehicle LEA-1234?
+Let Gemini Handle the Response
+
+Gemini now replies in a humanized, helpful tone
+
+You can even instruct it in the system prompt:
+
+"If the data is missing, please explain kindly, offer help, and suggest uploading correct info or contacting support."
+
+Stream the response to the frontend as you already set up.
+
+🧠 How to Make It Feel “Humanized”
+In your system prompt (via /admin-panel), always include:
+
+txt
+Copy
+Edit
+You are a friendly and professional assistant helping drivers understand their traffic fines. If you are provided real user data (like vehicle info or challan details), respond based on it.
+
+If data is **not found**, never guess. Kindly inform the user and suggest helpful next steps, like:
+- Rechecking the vehicle number
+- Contacting support
+- Uploading a screenshot of their challan
+
+Respond in plain, polite English with empathy.
+Do not return markdown or symbols like *, #, or _.
+✅ Example Gemini Output
+If Data Found:
+
+Based on our records, vehicle LEA-1234 was fined for red light jumping at MM Alam Road, Lahore on May 12 at 10:35 AM.
+The total fine is Rs. 750.
+
+If you believe this was issued in error, you can file a dispute. Would you like help with that?
+
+If Data Not Found:
+
+I wasn’t able to find any record for the vehicle number LEA-9999.
+Please double-check the number you entered.
+If you have a screenshot of the challan or more details, feel free to share them, and I’ll try to help!
+
