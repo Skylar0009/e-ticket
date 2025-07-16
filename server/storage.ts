@@ -49,6 +49,87 @@ export class MemStorage implements IStorage {
   }
 }
 
+export class DatabaseStorage implements IStorage {
+  async getUser(id: number): Promise<User | undefined> {
+    const { db } = await import("./db");
+    const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return user;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const { db } = await import("./db");
+    const [user] = await db.select().from(users).where(eq(users.username, username)).limit(1);
+    return user;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const { db } = await import("./db");
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+
+  async getSystemPrompt(): Promise<string> {
+    try {
+      const { db } = await import("./db");
+      
+      // Get the most recent system prompt from database
+      const [latestPrompt] = await db.select()
+        .from(systemPrompts)
+        .orderBy(desc(systemPrompts.updatedAt))
+        .limit(1);
+      
+      if (latestPrompt?.prompt) {
+        return latestPrompt.prompt;
+      }
+      
+      // Fallback to default prompt if none exists
+      const defaultPrompt = 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
+      
+      // Insert default prompt into database
+      await db.insert(systemPrompts).values({
+        prompt: defaultPrompt,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+      
+      return defaultPrompt;
+    } catch (error) {
+      console.error('Error getting system prompt from database:', error);
+      // Return fallback prompt
+      return 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
+    }
+  }
+
+  async updateSystemPrompt(prompt: string): Promise<void> {
+    try {
+      const { db } = await import("./db");
+      
+      // Check if there's an existing prompt
+      const [existingPrompt] = await db.select().from(systemPrompts).orderBy(desc(systemPrompts.updatedAt)).limit(1);
+      
+      if (existingPrompt) {
+        // Update the existing prompt
+        await db.update(systemPrompts)
+          .set({
+            prompt,
+            updatedAt: new Date()
+          })
+          .where(eq(systemPrompts.id, existingPrompt.id));
+      } else {
+        // Insert new prompt record
+        await db.insert(systemPrompts).values({
+          prompt,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+      }
+    } catch (error) {
+      console.error('Error updating system prompt in database:', error);
+      throw new Error('Failed to update system prompt');
+    }
+  }
+}
+
 // Database storage implementation
 export class DatabaseStorage implements IStorage {
   async getUser(id: number): Promise<User | undefined> {
@@ -79,26 +160,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateSystemPrompt(prompt: string): Promise<void> {
-    const { db } = await import("./db");
-    
-    // Check if there's an existing prompt
-    const [existingPrompt] = await db.select().from(systemPrompts).orderBy(desc(systemPrompts.updatedAt)).limit(1);
-    
-    if (existingPrompt) {
-      // Update the existing prompt
-      await db.update(systemPrompts)
-        .set({
+    try {
+      const { db } = await import("./db");
+      
+      // Check if there's an existing prompt
+      const [existingPrompt] = await db.select().from(systemPrompts).orderBy(desc(systemPrompts.updatedAt)).limit(1);
+      
+      if (existingPrompt) {
+        // Update the existing prompt
+        await db.update(systemPrompts)
+          .set({
+            prompt,
+            updatedAt: new Date()
+          })
+          .where(eq(systemPrompts.id, existingPrompt.id));
+      } else {
+        // Insert new prompt record
+        await db.insert(systemPrompts).values({
           prompt,
+          createdAt: new Date(),
           updatedAt: new Date()
-        })
-        .where(eq(systemPrompts.id, existingPrompt.id));
-    } else {
-      // Insert new prompt record
-      await db.insert(systemPrompts).values({
-        prompt,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      });
+        });
+      }
+    } catch (error) {
+      console.error('Error updating system prompt in database:', error);
+      throw new Error('Failed to update system prompt');
     }
   }
 }
