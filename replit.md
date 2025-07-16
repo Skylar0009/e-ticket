@@ -17,12 +17,13 @@ A JWT-based authenticated E-Challan Assistant application that helps users in Pu
 - ✅ Implemented detailed error messages and success feedback
 - ✅ Added input validation for CNIC format, phone numbers, and names
 - ✅ Enhanced password strength requirements with regex validation
-- ✅ Implemented strict mobile-first design system (max-width: 384px)
-- ✅ Added desktop warning message for screens > 768px
+- ✅ Implemented responsive design system with mobile-first approach
+- ✅ Added progressive enhancement for larger screens (sm→md→lg→xl→2xl)
 - ✅ Created centralized design system with CSS variables and utility classes
 - ✅ Built reusable components (Button, Input, Card, ChatBubble, PageContainer)
 - ✅ Implemented consistent green color scheme throughout the app
 - ✅ Added mobile-optimized layout with proper spacing and typography
+- ✅ Removed desktop warning - app now works on all screen sizes
 
 ## Project Architecture
 
@@ -67,9 +68,9 @@ A JWT-based authenticated E-Challan Assistant application that helps users in Pu
 
 ## User Preferences
 - Users access the system through CNIC-based authentication
-- **Strict mobile-first design** - app is mobile-only (max-width: 384px)
+- **Responsive design** - mobile-first approach that works on all screen sizes
 - Clean, professional interface with green color scheme (#16a34a primary)
-- Desktop users see warning message to use mobile device
+- Progressive enhancement: mobile (384px) → tablet (512px) → desktop (768px+)
 - Secure logout functionality available in header
 - Consistent rounded corners (1rem) and smooth transitions (300ms)
 - Standardized spacing (p-4, m-2) and typography system
@@ -81,7 +82,7 @@ A JWT-based authenticated E-Challan Assistant application that helps users in Pu
 - **Authentication**: JWT tokens, bcrypt password hashing
 - **UI**: Custom mobile-first design system + Shadcn/ui components
 - **Design System**: Centralized CSS variables, reusable components
-- **Layout**: Strict mobile-first (max-w-sm), desktop warning system
+- **Layout**: Responsive mobile-first (max-w-sm to max-w-3xl), progressive enhancement
 
 ## Current Status
 The JWT authentication system is fully implemented and functional. Users can:
