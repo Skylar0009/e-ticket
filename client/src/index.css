@@ -157,12 +157,12 @@
   
   /* Secondary Button */
   .btn-secondary {
-    @apply bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium py-3 px-6 rounded-2xl shadow-sm transition-all duration-300 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-slate-600 hover:bg-slate-700 text-white font-medium py-3 px-6 rounded-2xl shadow-sm transition-all duration-300 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
   }
   
   /* Option Button */
   .btn-option {
-    @apply bg-white hover:bg-green-50 text-slate-800 font-medium py-4 px-6 rounded-2xl shadow-sm border-2 border-green-200 hover:border-green-300 transition-all duration-300 active:scale-95;
+    @apply bg-green-600 hover:bg-green-700 text-white font-medium py-4 px-6 rounded-2xl shadow-sm border-2 border-green-200 hover:border-green-300 transition-all duration-300 active:scale-95;
   }
   
   /* Input Field */
