@@ -6,7 +6,7 @@ import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByCnic(cnic: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   getSystemPrompt(): Promise<string>;
   updateSystemPrompt(prompt: string): Promise<void>;
@@ -27,15 +27,15 @@ export class MemStorage implements IStorage {
     return this.users.get(id);
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
+  async getUserByCnic(cnic: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(
-      (user) => user.username === username,
+      (user) => user.cnic === cnic,
     );
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.currentId++;
-    const user: User = { ...insertUser, id };
+    const user: User = { ...insertUser, id, createdAt: new Date() };
     this.users.set(id, user);
     return user;
   }
@@ -56,9 +56,9 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
+  async getUserByCnic(cnic: string): Promise<User | undefined> {
     const { db } = await import("./db");
-    const [user] = await db.select().from(users).where(eq(users.username, username)).limit(1);
+    const [user] = await db.select().from(users).where(eq(users.cnic, cnic)).limit(1);
     return user;
   }
 

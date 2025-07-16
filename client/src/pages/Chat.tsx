@@ -2,8 +2,10 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { Send, Bot, User, Mic, Paperclip } from "lucide-react";
+import { Send, Bot, User, Mic, Paperclip, LogOut, Settings } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
+import { useAuth } from "@/components/AuthContext";
+import { Link } from "wouter";
 
 interface Message {
   id: string;
@@ -21,10 +23,11 @@ const SUGGESTED_OPTIONS = [
 ];
 
 export default function Chat() {
+  const { user, logout, token } = useAuth();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "1",
-      content: "السلام علیکم! Welcome to E-Challan Assistant. I'm here to help you with your traffic e-challans. Please select one of the options below or ask me anything:",
+      content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. I'm here to help you with your traffic e-challans. Please select one of the options below or ask me anything:`,
       isUser: false,
       timestamp: new Date()
     }
@@ -71,6 +74,7 @@ export default function Chat() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
         },
         body: JSON.stringify({
           message: content.trim(),
@@ -145,20 +149,45 @@ export default function Chat() {
     <div className="flex flex-col h-screen bg-gradient-to-b from-green-50 to-white">
       {/* Header */}
       <div className="bg-green-600 text-white p-4 shadow-lg border-b border-green-700">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-white rounded-xl p-1 shadow-sm">
-            <img 
-              src={logoPath} 
-              alt="E-Challan Assistant Logo" 
-              className="w-full h-full object-contain rounded-lg"
-            />
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-white rounded-xl p-1 shadow-sm">
+              <img 
+                src={logoPath} 
+                alt="E-Challan Assistant Logo" 
+                className="w-full h-full object-contain rounded-lg"
+              />
+            </div>
+            <div>
+              <h1 className="font-semibold text-lg">E-Challan Assistant</h1>
+              <p className="text-green-100 text-sm flex items-center gap-1">
+                <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></span>
+                Pakistan Traffic Helper
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="font-semibold text-lg">E-Challan Assistant</h1>
-            <p className="text-green-100 text-sm flex items-center gap-1">
-              <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></span>
-              Pakistan Traffic Helper
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <p className="text-sm font-medium">{user?.fullName}</p>
+              <p className="text-xs text-green-100">CNIC: {user?.cnic}</p>
+            </div>
+            <Link href="/admin-panel">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-white hover:bg-green-700 hover:text-white"
+              >
+                <Settings className="w-4 h-4" />
+              </Button>
+            </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              className="text-white hover:bg-green-700 hover:text-white"
+            >
+              <LogOut className="w-4 h-4" />
+            </Button>
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import { registerDatabaseRoutes } from "./database-routes";
 import swaggerUi from "swagger-ui-express";
 import { specs } from "./swagger";
 import { storage } from "./storage";
+import { registerAuthRoutes, authenticateJWT } from "./auth";
 
 // Initialize Gemini AI
 const genAI = process.env.GEMINI_API_KEY ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY) : null;
@@ -45,8 +46,11 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Chat endpoint with streaming support
-  app.post("/api/chat", async (req, res) => {
+  // Register authentication routes
+  registerAuthRoutes(app);
+
+  // Chat endpoint with streaming support - now protected
+  app.post("/api/chat", authenticateJWT, async (req, res) => {
     try {
       const { message, history } = req.body;
       
@@ -265,8 +269,8 @@ Would you like me to help you with:
     }
   });
 
-  // Get current system prompt
-  app.get("/api/prompt", async (req, res) => {
+  // Get current system prompt - now protected
+  app.get("/api/prompt", authenticateJWT, async (req, res) => {
     try {
       const systemPrompt = await storage.getSystemPrompt();
       res.json({ systemPrompt });
@@ -276,8 +280,8 @@ Would you like me to help you with:
     }
   });
 
-  // Update system prompt
-  app.post("/api/prompt", async (req, res) => {
+  // Update system prompt - now protected
+  app.post("/api/prompt", authenticateJWT, async (req, res) => {
     try {
       const { systemPrompt } = req.body;
       
@@ -328,7 +332,7 @@ Would you like me to help you with:
 
       await client.end();
       res.json({ success: true, message: "Database initialized successfully", promptCount: count });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Database initialization error:', error);
       res.status(500).json({ error: "Failed to initialize database", details: error.message });
     }

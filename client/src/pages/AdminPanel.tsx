@@ -5,11 +5,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Settings, Save, Eye, EyeOff } from "lucide-react";
+import { Settings, Save, Eye, EyeOff, LogOut, ArrowLeft } from "lucide-react";
+import { useAuth } from "@/components/AuthContext";
+import { apiRequest } from "@/lib/queryClient";
+import { Link } from "wouter";
 
 export default function AdminPanel() {
+  const { user, logout } = useAuth();
   const [password, setPassword] = useState("");
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -18,24 +22,24 @@ export default function AdminPanel() {
   const ADMIN_PASSWORD = "admin123"; // Hardcoded for now
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAdminAuthenticated) {
       loadSystemPrompt();
     }
-  }, [isAuthenticated]);
+  }, [isAdminAuthenticated]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleAdminLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (password === ADMIN_PASSWORD) {
-      setIsAuthenticated(true);
+      setIsAdminAuthenticated(true);
       setMessage("");
     } else {
-      setMessage("Invalid password");
+      setMessage("Invalid admin password");
     }
   };
 
   const loadSystemPrompt = async () => {
     try {
-      const response = await fetch("/api/prompt");
+      const response = await apiRequest("/api/prompt");
       if (response.ok) {
         const data = await response.json();
         setSystemPrompt(data.systemPrompt);
@@ -48,13 +52,7 @@ export default function AdminPanel() {
   const saveSystemPrompt = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch("/api/prompt", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ systemPrompt }),
-      });
+      const response = await apiRequest("/api/prompt", "POST", { systemPrompt });
 
       if (response.ok) {
         setMessage("System prompt updated successfully!");
@@ -69,7 +67,7 @@ export default function AdminPanel() {
     }
   };
 
-  if (!isAuthenticated) {
+  if (!isAdminAuthenticated) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
@@ -79,7 +77,7 @@ export default function AdminPanel() {
             <CardDescription>Enter password to access admin controls</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form onSubmit={handleAdminLogin} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
                 <div className="relative">
@@ -127,13 +125,29 @@ export default function AdminPanel() {
     <div className="min-h-screen bg-gray-50 p-4">
       <div className="max-w-4xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Settings className="w-6 h-6 text-green-600" />
-            Admin Panel
-          </h1>
-          <p className="text-gray-600 mt-1">
-            Manage the E-Challan Assistant system prompt
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <Settings className="w-6 h-6 text-green-600" />
+                Admin Panel
+              </h1>
+              <p className="text-gray-600 mt-1">
+                Logged in as: {user?.fullName} ({user?.cnic})
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Link href="/">
+                <Button variant="outline" size="sm">
+                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  Back to Chat
+                </Button>
+              </Link>
+              <Button variant="outline" size="sm" onClick={logout}>
+                <LogOut className="w-4 h-4 mr-2" />
+                Logout
+              </Button>
+            </div>
+          </div>
         </div>
 
         <Card>
@@ -186,11 +200,11 @@ export default function AdminPanel() {
               <Button 
                 variant="outline"
                 onClick={() => {
-                  setIsAuthenticated(false);
+                  setIsAdminAuthenticated(false);
                   setPassword("");
                 }}
               >
-                Logout
+                Admin Logout
               </Button>
             </div>
           </CardContent>

@@ -4,8 +4,11 @@ import { z } from "zod";
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
+  cnic: text("cnic").notNull().unique(),
+  fullName: text("full_name").notNull(),
+  phoneNumber: text("phone_number").notNull(),
   password: text("password").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const challans = pgTable("challans", {
@@ -32,8 +35,26 @@ export const systemPrompts = pgTable("system_prompts", {
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
+  cnic: true,
+  fullName: true,
+  phoneNumber: true,
   password: true,
+});
+
+export const loginSchema = createInsertSchema(users).pick({
+  cnic: true,
+  password: true,
+});
+
+export const checkCnicSchema = createInsertSchema(users).pick({
+  cnic: true,
+});
+
+export const registerSchema = insertUserSchema.extend({
+  confirmPassword: z.string(),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"],
 });
 
 export const insertChallanSchema = createInsertSchema(challans).omit({
@@ -49,6 +70,9 @@ export const insertSystemPromptSchema = createInsertSchema(systemPrompts).omit({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type Login = z.infer<typeof loginSchema>;
+export type CheckCnic = z.infer<typeof checkCnicSchema>;
+export type Register = z.infer<typeof registerSchema>;
 export type InsertChallan = z.infer<typeof insertChallanSchema>;
 export type Challan = typeof challans.$inferSelect;
 export type InsertSystemPrompt = z.infer<typeof insertSystemPromptSchema>;

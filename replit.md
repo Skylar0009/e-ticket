@@ -1,139 +1,75 @@
-# Replit.md
+# E-Challan Assistant
 
 ## Overview
+A JWT-based authenticated E-Challan Assistant application that helps users in Punjab, Pakistan manage their traffic fines and challans. The system provides a secure authentication flow followed by an AI-powered chatbot interface.
 
-E-Challan Assistant is a mobile-first web application for Pakistan's traffic system, built with React frontend and Express.js backend. The app serves as an AI-powered chatbot that helps drivers inquire about their traffic e-challans (electronic traffic violation tickets). It features Google Gemini AI integration for intelligent responses, admin panel for system management, and mock data simulation for Pakistan's traffic system.
+## Recent Changes (July 16, 2025)
+- ✅ Implemented JWT-based authentication system with CNIC-based login
+- ✅ Added user registration and login with password hashing (bcrypt)
+- ✅ Created protected routes for chat and admin panel
+- ✅ Updated database schema to support CNIC, full name, and phone number
+- ✅ Added authentication middleware for API protection
+- ✅ Implemented secure token storage and verification
+- ✅ Added user information display in chat interface
+- ✅ Created logout functionality with token cleanup
 
-## System Architecture
+## Project Architecture
 
-### Frontend Architecture
-- **React 18** with TypeScript for the user interface
-- **Vite** as the build tool and development server
-- **shadcn/ui** component library built on Radix UI primitives
-- **Tailwind CSS** for styling with custom CSS variables
-- **TanStack Query** (React Query) for server state management
-- **Wouter** for client-side routing
-- **React Hook Form** with Zod validation for form handling
+### Authentication Flow
+1. **CNIC Check**: User enters CNIC number (e.g., 3520084929282)
+2. **Backend Validation**: `/api/auth/check-cnic` checks if CNIC exists in database
+3. **Login/Register Path**: 
+   - If CNIC exists: Show password field for login
+   - If CNIC doesn't exist: Show registration form (Full Name, Phone, Password, Confirm Password)
+4. **JWT Token Generation**: Upon successful authentication, server generates JWT token
+5. **Protected Access**: All chat and admin endpoints require valid JWT token
 
-### Backend Architecture
-- **Express.js** with TypeScript for the REST API
-- **Node.js 20** runtime environment
-- **ESM modules** (ES6 imports/exports)
-- RESTful API design with `/api` prefix for all endpoints
-- Custom middleware for request logging and error handling
+### Database Schema
+- **Users Table**: `cnic` (unique), `fullName`, `phoneNumber`, `password` (hashed), `createdAt`
+- **Challans Table**: Vehicle-based traffic violation records
+- **System Prompts**: AI chatbot configuration
 
-### Database Layer
-- **Drizzle ORM** for database operations and schema management
-- **PostgreSQL 16** as the primary database (configured via Neon serverless)
-- Database migrations handled through Drizzle Kit
-- Type-safe database operations with Drizzle and Zod schemas
+### Security Features
+- Password hashing using bcrypt with 12 salt rounds
+- JWT tokens with 7-day expiration
+- Authorization middleware for protected routes
+- Secure token storage in localStorage
+- Automatic token verification on app load
 
-## Key Components
+### API Endpoints
+- `POST /api/auth/check-cnic` - Check if CNIC exists
+- `POST /api/auth/login` - Authenticate user with CNIC + password
+- `POST /api/auth/register` - Register new user
+- `GET /api/auth/verify` - Verify JWT token validity
+- `POST /api/chat` - Protected chat endpoint
+- `GET/POST /api/prompt` - Protected system prompt management
 
-### Storage Interface
-The application uses an abstraction layer for data operations:
-- `IStorage` interface defines CRUD operations
-- `MemStorage` class provides in-memory implementation for development
-- Database operations are centralized through the storage interface
-- Schema validation using Drizzle-Zod integration
-
-### Authentication & User Management
-- User schema with username/password fields
-- Type-safe user operations through the storage interface
-- Prepared for session management with connect-pg-simple
-
-### UI Components
-- Comprehensive shadcn/ui component library
-- Custom styled components with Tailwind CSS
-- Responsive design with mobile-first approach
-- Accessible components using Radix UI primitives
-
-## Data Flow
-
-1. **Client Requests**: React frontend makes HTTP requests to Express backend
-2. **API Layer**: Express routes handle requests and delegate to storage interface
-3. **Storage Layer**: Storage implementation performs database operations
-4. **Response**: Data flows back through the layers to the client
-5. **State Management**: TanStack Query manages server state and caching
-
-## External Dependencies
-
-### Database
-- **Neon Database**: Serverless PostgreSQL provider
-- Connection configured via `DATABASE_URL` environment variable
-- Drizzle ORM for database operations and migrations
-
-### UI & Styling
-- **Radix UI**: Accessible component primitives
-- **Tailwind CSS**: Utility-first CSS framework
-- **Lucide React**: Icon library
-- **class-variance-authority**: Component variant styling
-
-### Development Tools
-- **Vite**: Fast build tool with HMR
-- **TypeScript**: Type safety and development experience
-- **ESBuild**: Production bundling for server code
-
-## Deployment Strategy
-
-### Development
-- Vite dev server serves the frontend with HMR
-- Express server runs concurrently for API requests
-- PostgreSQL database provisioned through Replit modules
-
-### Production
-- Frontend built with Vite and served as static files
-- Express server bundled with ESBuild
-- Deployed to Replit's autoscale infrastructure
-- Environment variables managed through Replit secrets
-
-### Configuration
-- Port 5000 for the application server
-- Database URL required for operation
-- Build process: `npm run build`
-- Start command: `npm run start`
-
-## Changelog
-
-- July 16, 2025: Migrated System Prompt Storage to Database
-  - Added system_prompts table to PostgreSQL database schema
-  - Updated IStorage interface to include system prompt operations
-  - Created DatabaseStorage class with database persistence for prompts
-  - Replaced file-based prompt storage with database operations
-  - Updated API routes to use storage interface instead of file system
-  - Enabled persistent prompt storage that survives code deployments
-- July 7, 2025: Added Complete Docker Configuration
-  - Created comprehensive Docker setup with multi-environment support
-  - Added production and development Docker Compose configurations
-  - Implemented health checks for all services (app, database, Redis)
-  - Created automated deployment scripts for easy Docker management
-  - Added .env file with all required secrets and configuration variables
-  - Implemented PostgreSQL and Redis services with persistent data volumes
-  - Added database initialization and backup/restore capabilities
-  - Created detailed Docker documentation with troubleshooting guide
-- July 7, 2025: Successful Migration from Replit Agent to Replit Environment
-  - Completed full migration with PostgreSQL database integration
-  - Successfully imported 162+ authentic Pakistani traffic violation records
-  - Verified all core functionalities: chat interface, admin panel, database operations
-  - Confirmed proper client/server separation and security practices
-  - Application running cleanly on Replit infrastructure
-- June 24, 2025: PostgreSQL Database Migration and Integration
-  - Migrated all challan data from CSV to PostgreSQL database
-  - Created comprehensive challans table with proper schema and constraints
-  - Implemented database routes for CRUD operations and statistics
-  - Added real-time challan lookup functionality using PostgreSQL
-  - Updated backend to use Drizzle ORM with PostgreSQL instead of Replit Database
-  - Created database management API endpoints for admin operations
-  - Verified 245+ authentic Pakistan traffic violation records successfully imported
-- January 24, 2025: Transformed project into E-Challan Assistant mobile app
-  - Created mobile-first chat interface with React
-  - Implemented backend API routes for chat and prompt management  
-  - Set up Gemini AI integration for intelligent responses
-  - Created admin panel for system prompt management
-  - Added mock challan data simulation for Pakistan traffic system
-  - Configured persistent file-based prompt storage
-- June 24, 2025: Initial project setup
+### Frontend Components
+- **AuthContext**: Global authentication state management
+- **ProtectedRoute**: Route guard component
+- **Login**: Multi-step authentication interface
+- **Chat**: Main chatbot interface with user info display
+- **AdminPanel**: System configuration with dual authentication
 
 ## User Preferences
+- Users access the system through CNIC-based authentication
+- Clean, professional interface with green color scheme
+- Mobile-friendly responsive design
+- Secure logout functionality available in header
 
-Preferred communication style: Simple, everyday language.
+## Technical Stack
+- **Frontend**: React, TypeScript, Tailwind CSS, Wouter (routing)
+- **Backend**: Express.js, JWT, bcrypt
+- **Database**: PostgreSQL with Drizzle ORM
+- **Authentication**: JWT tokens, bcrypt password hashing
+- **UI**: Shadcn/ui components
+
+## Current Status
+The JWT authentication system is fully implemented and functional. Users can:
+- Register with CNIC, full name, phone number, and password
+- Login with CNIC and password
+- Access protected chat and admin interfaces
+- Logout securely with token cleanup
+- Navigate between chat and admin panel
+
+All endpoints are protected and require valid JWT authentication tokens.
