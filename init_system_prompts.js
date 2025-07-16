@@ -1,6 +1,6 @@
 
-const { Client } = require('pg');
-const fs = require('fs');
+import { Client } from 'pg';
+import { readFileSync } from 'fs';
 
 async function initializeSystemPrompts() {
   const client = new Client({
@@ -29,7 +29,7 @@ async function initializeSystemPrompts() {
       // Read the default prompt from the JSON file
       let defaultPrompt = '';
       try {
-        const promptData = JSON.parse(fs.readFileSync('./server/prompt.json', 'utf8'));
+        const promptData = JSON.parse(readFileSync('./server/prompt.json', 'utf8'));
         defaultPrompt = promptData.systemPrompt;
       } catch (error) {
         console.log('Could not read prompt.json, using basic default');
