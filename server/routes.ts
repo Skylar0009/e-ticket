@@ -293,6 +293,47 @@ Would you like me to help you with:
     }
   });
 
+  // Database initialization endpoint
+  app.post("/api/init-db", async (req, res) => {
+    try {
+      const { Client } = await import('pg');
+      const client = new Client({
+        connectionString: process.env.DATABASE_URL
+      });
+
+      await client.connect();
+      
+      // Create system_prompts table if it doesn't exist
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS "system_prompts" (
+          "id" serial PRIMARY KEY NOT NULL,
+          "prompt" text NOT NULL,
+          "created_at" timestamp DEFAULT now() NOT NULL,
+          "updated_at" timestamp DEFAULT now() NOT NULL
+        );
+      `);
+
+      // Check if we have any system prompts
+      const result = await client.query('SELECT COUNT(*) FROM system_prompts');
+      const count = parseInt(result.rows[0].count);
+
+      if (count === 0) {
+        const defaultPrompt = 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
+        
+        await client.query(
+          'INSERT INTO system_prompts (prompt, created_at, updated_at) VALUES ($1, now(), now())',
+          [defaultPrompt]
+        );
+      }
+
+      await client.end();
+      res.json({ success: true, message: "Database initialized successfully", promptCount: count });
+    } catch (error) {
+      console.error('Database initialization error:', error);
+      res.status(500).json({ error: "Failed to initialize database", details: error.message });
+    }
+  });
+
   // Health check endpoint
   app.get("/api/health", (req, res) => {
     res.json({ 
