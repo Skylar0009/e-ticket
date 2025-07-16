@@ -1,0 +1,110 @@
+I want to implement a JWT-based authentication flow in my E-Challan Assistant app. Please follow this exact flow:
+
+✅ Authentication Flow (CNIC + Password)
+On App Load (Frontend)
+
+Show a login screen asking for CNIC only (example placeholder: 3520084929282)
+
+Backend Endpoint: /api/auth/check-cnic
+
+POST the entered CNIC to this endpoint
+
+Check if CNIC exists in the database
+
+If exists: return { exists: true }
+
+If not: return { exists: false }
+
+If CNIC Exists:
+
+Prompt user for Password (on same screen, without reload)
+
+Validate CNIC + Password via backend endpoint: /api/auth/login
+
+If valid:
+
+Generate and return a JWT token
+
+Save user session in local storage or cookies
+
+If invalid:
+
+Show error: “Incorrect password. Please try again.”
+
+If CNIC Does Not Exist:
+
+Show Registration Form:
+
+Full Name
+
+Phone Number
+
+Password
+
+Confirm Password
+
+Submit registration to backend endpoint: /api/auth/register
+
+Backend should:
+
+Save CNIC, full name, phone number, hashed password (use bcrypt) in the database
+
+Return a JWT token upon successful registration
+
+Post Login/Register:
+
+Once logged in, store the JWT token securely (localStorage or HTTP-only cookie)
+
+Route user to the chatbot automatically (protected route)
+
+✅ Backend (Node.js/Express)
+Use jsonwebtoken and bcrypt
+
+Use CNIC as the unique identifier (database key)
+
+Protect all sensitive API endpoints (/api/chat, /api/prompt, etc.) using JWT middleware
+
+✅ Example JWT middleware:
+
+
+const jwt = require('jsonwebtoken');
+
+function authenticateJWT(req, res, next) {
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) return res.status(401).json({ error: 'Unauthorized' });
+
+  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+    if (err) return res.status(403).json({ error: 'Forbidden' });
+    req.user = user;
+    next();
+  });
+}
+✅ API Endpoints Required
+Endpoint  Method  Description
+/api/auth/check-cnic  POST  Check if CNIC exists
+/api/auth/login  POST  Validate CNIC + Password, return JWT
+/api/auth/register  POST  Register user, return JWT
+
+✅ Security
+Hash passwords using bcrypt before storing
+
+Use .env file for JWT_SECRET
+
+Protect all sensitive endpoints using JWT
+
+✅ Frontend (React)
+Create Login/Register component with:
+
+Smooth, single-screen transition
+
+First step: CNIC entry
+
+Second step (if exists): password input
+
+Second step (if not exists): registration form
+
+Store JWT securely on client after login/register
+
+Use protected routing: block chatbot unless user has valid token
+
+ 
