@@ -120,6 +120,7 @@ const Login: React.FC = () => {
         fullName: data.fullName,
         phoneNumber: data.phoneNumber,
         password: data.password,
+        confirmPassword: data.confirmPassword,
       });
 
       if (response.ok) {

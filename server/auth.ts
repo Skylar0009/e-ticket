@@ -98,7 +98,7 @@ export const registerAuthRoutes = (app: any) => {
   // Register endpoint
   app.post('/api/auth/register', async (req: Request, res: Response) => {
     try {
-      const { cnic, fullName, phoneNumber, password } = registerSchema.parse(req.body);
+      const { cnic, fullName, phoneNumber, password, confirmPassword } = registerSchema.parse(req.body);
       
       // Check if user already exists
       const existingUser = await storage.getUserByCnic(cnic);
