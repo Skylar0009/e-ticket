@@ -58,10 +58,7 @@ export default function ProfileSettings() {
 
   // Update profile mutation
   const updateProfileMutation = useMutation({
-    mutationFn: (data: ProfileForm) => apiRequest('/api/auth/update-profile', {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
+    mutationFn: (data: ProfileForm) => apiRequest('/api/auth/update-profile', 'PUT', data),
     onSuccess: () => {
       toast({ title: 'Profile updated successfully' });
       setIsEditingProfile(false);
@@ -74,10 +71,7 @@ export default function ProfileSettings() {
 
   // Add vehicle mutation
   const addVehicleMutation = useMutation({
-    mutationFn: (data: VehicleForm) => apiRequest('/api/vehicles', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+    mutationFn: (data: VehicleForm) => apiRequest('/api/vehicles', 'POST', data),
     onSuccess: () => {
       toast({ title: 'Vehicle added successfully' });
       setIsAddingVehicle(false);
@@ -91,9 +85,7 @@ export default function ProfileSettings() {
 
   // Delete vehicle mutation
   const deleteVehicleMutation = useMutation({
-    mutationFn: (registrationNumber: string) => apiRequest(`/api/vehicles/${registrationNumber}`, {
-      method: 'DELETE',
-    }),
+    mutationFn: (registrationNumber: string) => apiRequest(`/api/vehicles/${registrationNumber}`, 'DELETE'),
     onSuccess: () => {
       toast({ title: 'Vehicle deleted successfully' });
       queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });

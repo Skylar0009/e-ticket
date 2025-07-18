@@ -3,7 +3,19 @@
 ## Project Overview
 A mobile-first E-Challan Assistant application designed to streamline digital traffic violation management and payment processes. The application now includes a comprehensive Vehicle Management system that allows authenticated users to manage up to 5 registered vehicles.
 
-## Recent Changes (January 16, 2025)
+## Recent Changes (January 18, 2025)
+
+### ✅ Profile Settings Page Implementation
+- Created comprehensive `/profile-settings` route with dedicated page
+- Simplified Chat header to use single settings button (no dropdown)
+- Added profile editing functionality with validation
+- Integrated vehicle management within settings page
+- Added `PUT /api/auth/update-profile` endpoint with JWT protection
+- Implemented updateUser method in storage interface and DatabaseStorage
+- Fixed API request calls to match correct function signature
+- Added proper error handling and loading states
+
+## Previous Changes (January 16, 2025)
 
 ### ✅ Vehicle Management Module Implementation
 - Added complete vehicle management functionality
