@@ -3,6 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ChatBubble from "@/components/ui/ChatBubble";
 import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import PageContainer, {
   Header,
   MainContent,
@@ -17,6 +24,7 @@ import {
   LogOut,
   Settings,
   Car,
+  ChevronDown,
 } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
@@ -205,17 +213,51 @@ export default function Chat() {
               </div>
             </div>
 
-            {/* Settings Button */}
+            {/* Settings Dropdown */}
             <div className="flex items-center">
-              <Link href="/admin-panel">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-                >
-                  <Settings className="w-5 h-5" />
-                </Button>
-              </Link>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                  >
+                    <Settings className="w-4 h-4 mr-1" />
+                    <ChevronDown className="w-3 h-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56 bg-white/95 backdrop-blur-sm border-green-200">
+                  {/* Profile Information */}
+                  <div className="px-3 py-2 border-b border-gray-100">
+                    <p className="text-sm font-medium text-gray-900">{user?.fullName}</p>
+                    <p className="text-xs text-gray-500">CNIC: {user?.cnic}</p>
+                  </div>
+                  
+                  <DropdownMenuItem asChild>
+                    <Link href="/vehicles" className="flex items-center w-full px-3 py-2 text-sm hover:bg-green-50 cursor-pointer">
+                      <Car className="w-4 h-4 mr-2" />
+                      Manage Vehicles
+                    </Link>
+                  </DropdownMenuItem>
+                  
+                  <DropdownMenuItem asChild>
+                    <Link href="/admin-panel" className="flex items-center w-full px-3 py-2 text-sm hover:bg-green-50 cursor-pointer">
+                      <Settings className="w-4 h-4 mr-2" />
+                      Admin Panel
+                    </Link>
+                  </DropdownMenuItem>
+                  
+                  <DropdownMenuSeparator />
+                  
+                  <DropdownMenuItem 
+                    onClick={logout}
+                    className="flex items-center w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Logout
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </div>
