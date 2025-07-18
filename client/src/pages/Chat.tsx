@@ -211,9 +211,9 @@ export default function Chat() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="bg-white/10 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                  className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
                 >
-                  <Settings className="w-5 h-5 text-white hover:text-green-700" />
+                  <Settings className="w-5 h-5" />
                 </Button>
               </Link>
             </div>
