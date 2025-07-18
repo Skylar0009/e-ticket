@@ -12,6 +12,7 @@ import Login from "@/pages/Login";
 import Chat from "@/pages/Chat";
 import AdminPanel from "@/pages/AdminPanel";
 import VehicleManagement from "@/pages/VehicleManagement";
+import ProfileSettings from "@/pages/ProfileSettings";
 
 function Router() {
   return (
@@ -20,6 +21,7 @@ function Router() {
       <Route path="/vehicles" component={() => <ProtectedRoute><VehicleManagement /></ProtectedRoute>} />
       <Route path="/chat" component={() => <ProtectedRoute><Chat /></ProtectedRoute>} />
       <Route path="/admin-panel" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
+      <Route path="/profile-settings" component={() => <ProtectedRoute><ProfileSettings /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
   );

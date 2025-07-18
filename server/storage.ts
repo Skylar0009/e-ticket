@@ -8,6 +8,7 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByCnic(cnic: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, updates: Partial<Pick<User, 'fullName' | 'phoneNumber'>>): Promise<User>;
   getSystemPrompt(): Promise<string>;
   updateSystemPrompt(prompt: string): Promise<void>;
   getUserVehicles(userId: number): Promise<Vehicle[]>;
@@ -42,6 +43,16 @@ export class MemStorage implements IStorage {
     const user: User = { ...insertUser, id, createdAt: new Date() };
     this.users.set(id, user);
     return user;
+  }
+
+  async updateUser(id: number, updates: Partial<Pick<User, 'fullName' | 'phoneNumber'>>): Promise<User> {
+    const user = this.users.get(id);
+    if (!user) {
+      throw new Error('User not found');
+    }
+    const updatedUser = { ...user, ...updates };
+    this.users.set(id, updatedUser);
+    return updatedUser;
   }
 
   async getSystemPrompt(): Promise<string> {
@@ -97,6 +108,20 @@ export class DatabaseStorage implements IStorage {
     const { db } = await import("./db");
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async updateUser(id: number, updates: Partial<Pick<User, 'fullName' | 'phoneNumber'>>): Promise<User> {
+    const { db } = await import("./db");
+    const [updatedUser] = await db.update(users)
+      .set(updates)
+      .where(eq(users.id, id))
+      .returning();
+    
+    if (!updatedUser) {
+      throw new Error('User not found');
+    }
+    
+    return updatedUser;
   }
 
   async getSystemPrompt(): Promise<string> {

@@ -158,8 +158,44 @@ export const registerAuthRoutes = (app: any) => {
       user: { 
         id: req.user?.id, 
         cnic: req.user?.cnic, 
-        fullName: req.user?.fullName 
+        fullName: req.user?.fullName,
+        phoneNumber: req.user?.phoneNumber
       } 
     });
+  });
+
+  // Update profile endpoint
+  app.put('/api/auth/update-profile', authenticateJWT, async (req: AuthRequest, res: Response) => {
+    try {
+      const updateSchema = z.object({
+        fullName: z.string().min(2, 'Full name must be at least 2 characters'),
+        phoneNumber: z.string().min(10, 'Phone number must be at least 10 digits'),
+      });
+
+      const { fullName, phoneNumber } = updateSchema.parse(req.body);
+      
+      const updatedUser = await storage.updateUser(req.user!.id, {
+        fullName,
+        phoneNumber,
+      });
+
+      res.json({ 
+        user: { 
+          id: updatedUser.id, 
+          cnic: updatedUser.cnic, 
+          fullName: updatedUser.fullName, 
+          phoneNumber: updatedUser.phoneNumber 
+        } 
+      });
+    } catch (error: any) {
+      console.error('Profile update error:', error);
+      
+      if (error.name === 'ZodError') {
+        const firstError = error.errors[0];
+        return res.status(400).json({ error: firstError.message });
+      }
+      
+      res.status(400).json({ error: 'Invalid request data' });
+    }
   });
 };
