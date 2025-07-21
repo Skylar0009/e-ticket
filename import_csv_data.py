@@ -71,7 +71,8 @@ def import_csv_data():
     
     # Get count
     cur.execute("SELECT COUNT(*) FROM challans")
-    count = cur.fetchone()[0]
+    result = cur.fetchone()
+    count = result[0] if result else 0
     print(f"Successfully imported {count} challans")
     
     cur.close()
