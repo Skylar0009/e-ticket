@@ -99,15 +99,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUserByCnic(cnic: string): Promise<User | undefined> {
-    const { db } = await import("./db");
-    const [user] = await db.select().from(users).where(eq(users.cnic, cnic)).limit(1);
-    return user;
+    try {
+      const { db, withRetry } = await import("./db");
+      return await withRetry(async () => {
+        const [user] = await db.select().from(users).where(eq(users.cnic, cnic)).limit(1);
+        return user;
+      });
+    } catch (error) {
+      console.error('Error fetching user by CNIC:', error);
+      throw new Error('Failed to fetch user');
+    }
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const { db } = await import("./db");
-    const [user] = await db.insert(users).values(insertUser).returning();
-    return user;
+  async createUser(user: InsertUser): Promise<User> {
+    try {
+      const { db, withRetry } = await import("./db");
+      return await withRetry(async () => {
+        const [newUser] = await db.insert(users).values(user).returning();
+        return newUser[0];
+      });
+    } catch (error) {
+      console.error('Error creating user:', error);
+      throw new Error('Failed to create user');
+    }
   }
 
   async updateUser(id: number, updates: Partial<Pick<User, 'fullName' | 'phoneNumber'>>): Promise<User> {
@@ -116,38 +130,38 @@ export class DatabaseStorage implements IStorage {
       .set(updates)
       .where(eq(users.id, id))
       .returning();
-    
+
     if (!updatedUser) {
       throw new Error('User not found');
     }
-    
+
     return updatedUser;
   }
 
   async getSystemPrompt(): Promise<string> {
     try {
       const { db } = await import("./db");
-      
+
       // Get the most recent system prompt from database
       const [latestPrompt] = await db.select()
         .from(systemPrompts)
         .orderBy(desc(systemPrompts.updatedAt))
         .limit(1);
-      
+
       if (latestPrompt?.prompt) {
         return latestPrompt.prompt;
       }
-      
+
       // Fallback to default prompt if none exists
       const defaultPrompt = 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
-      
+
       // Insert default prompt into database
       await db.insert(systemPrompts).values({
         prompt: defaultPrompt,
         createdAt: new Date(),
         updatedAt: new Date()
       });
-      
+
       return defaultPrompt;
     } catch (error) {
       console.error('Error getting system prompt from database:', error);
@@ -159,10 +173,10 @@ export class DatabaseStorage implements IStorage {
   async updateSystemPrompt(prompt: string): Promise<void> {
     try {
       const { db } = await import("./db");
-      
+
       // Check if there's an existing prompt
       const [existingPrompt] = await db.select().from(systemPrompts).orderBy(desc(systemPrompts.updatedAt)).limit(1);
-      
+
       if (existingPrompt) {
         // Update the existing prompt
         await db.update(systemPrompts)
@@ -187,12 +201,14 @@ export class DatabaseStorage implements IStorage {
 
   async getUserVehicles(userId: number): Promise<Vehicle[]> {
     try {
-      const { db } = await import("./db");
-      const userVehicles = await db.select()
-        .from(vehicles)
-        .where(eq(vehicles.userId, userId))
-        .orderBy(desc(vehicles.createdAt));
-      return userVehicles;
+      const { db, withRetry } = await import("./db");
+      return await withRetry(async () => {
+        const userVehicles = await db.select()
+          .from(vehicles)
+          .where(eq(vehicles.userId, userId))
+          .orderBy(desc(vehicles.createdAt));
+        return userVehicles;
+      });
     } catch (error) {
       console.error('Error getting user vehicles:', error);
       throw new Error('Failed to get user vehicles');
