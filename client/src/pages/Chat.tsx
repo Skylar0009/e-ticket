@@ -99,7 +99,16 @@ export default function Chat() {
   // Initialize welcome message and update when vehicle is selected
   useEffect(() => {
     if (selectedVehicle && !challansLoading) {
-      if (vehicleChallans && vehicleChallans.totalChallans > 0) {
+      if (vehicleChallans && vehicleChallans.authorized === false) {
+        // Handle unauthorized access with confidentiality message
+        const unauthorizedMessage: Message = {
+          id: "unauthorized-access",
+          content: vehicleChallans.message || "I'm sorry, I cannot provide information for this vehicle as it contains confidential details registered under a different CNIC. Vehicle information is protected for privacy and security reasons.",
+          isUser: false,
+          timestamp: new Date(),
+        };
+        setMessages([unauthorizedMessage]);
+      } else if (vehicleChallans && vehicleChallans.totalChallans > 0) {
         const welcomeMessage: Message = {
           id: "vehicle-selected",
           content: `Now showing ${selectedVehicle}. I found ${vehicleChallans.totalChallans} challan(s) for this vehicle. Ask me anything about these challans!`,

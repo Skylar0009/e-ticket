@@ -54,7 +54,7 @@ export async function verifyVehicleAccess(
         authorized: false,
         isOwner: false,
         isRegistered: false,
-        message: "You are not authorized to view details for this vehicle as it is registered under a different CNIC."
+        message: "I'm sorry, I cannot provide information for this vehicle as it contains confidential details registered under a different CNIC. Vehicle information is protected for privacy and security reasons."
       };
     }
 
