@@ -9,6 +9,8 @@ import swaggerUi from "swagger-ui-express";
 import { specs } from "./swagger";
 import { storage } from "./storage";
 import { registerAuthRoutes, authenticateJWT } from "./auth";
+import { verifyVehicleAccess, checkVehicleExists } from "./vehicle-verification";
+import { ChatVehicleHandler, VEHICLE_VERIFICATION_PROMPT } from "./chat-vehicle-handler";
 
 // Initialize Gemini AI
 const genAI = process.env.GEMINI_API_KEY
@@ -174,7 +176,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         contextData = `Current Vehicle: ${vehicleNumber}\n`;
         contextData += `Total Challans: ${vehicleChallans.length}\n\n`;
         
-        vehicleChallans.forEach((challan, index) => {
+        vehicleChallans.forEach((challan: any, index: number) => {
           contextData += `Challan ${index + 1}:\n`;
           contextData += `- Challan No: ${challan.challanNo}\n`;
           contextData += `- Violation: ${challan.violationType}\n`;

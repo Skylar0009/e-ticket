@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { db } from "./db";
 import { challans } from "../shared/schema";
 import { eq, like, sql, desc, asc } from "drizzle-orm";
+import { verifyVehicleAccess } from "./vehicle-verification";
 
 export function registerDatabaseRoutes(app: Express) {
   // Get all challans with pagination
@@ -107,10 +108,11 @@ export function registerDatabaseRoutes(app: Express) {
     }
   });
 
-  // Get all challans for a specific vehicle number
+  // Get all challans for a specific vehicle number with CNIC verification
   app.get("/api/challans/vehicle/:vehicleNumber", async (req, res) => {
     try {
       const vehicleNumber = req.params.vehicleNumber.toUpperCase().trim();
+      const userCnic = req.query.cnic as string;
       console.log(`Looking for challans for vehicle: "${vehicleNumber}"`);
       
       const challansForVehicle = await db
@@ -121,14 +123,45 @@ export function registerDatabaseRoutes(app: Express) {
 
       console.log(`Found ${challansForVehicle.length} challans for ${vehicleNumber}`);
 
-      // Always return a success response, even if no challans found
+      if (challansForVehicle.length === 0) {
+        return res.json({
+          vehicleNumber,
+          challans: [],
+          totalChallans: 0,
+          paidChallans: 0,
+          unpaidChallans: 0,
+          totalPenalty: 0,
+          authorized: true // No challans found, so no ownership issue
+        });
+      }
+
+      // Check CNIC ownership if userCnic is provided
+      if (userCnic) {
+        const firstChallan = challansForVehicle[0];
+        if (firstChallan.cnic !== userCnic) {
+          console.log(`CNIC verification failed. User CNIC: ${userCnic}, Vehicle CNIC: ${firstChallan.cnic}`);
+          return res.json({
+            vehicleNumber,
+            challans: [],
+            totalChallans: 0,
+            paidChallans: 0,
+            unpaidChallans: 0,
+            totalPenalty: 0,
+            authorized: false,
+            message: "You are not authorized to view details for this vehicle as it is registered under a different CNIC."
+          });
+        }
+      }
+
+      // Always return a success response with authorized challans
       const result = { 
         vehicleNumber,
         challans: challansForVehicle,
         totalChallans: challansForVehicle.length,
         paidChallans: challansForVehicle.filter(c => c.paid).length,
         unpaidChallans: challansForVehicle.filter(c => !c.paid).length,
-        totalPenalty: challansForVehicle.reduce((sum, c) => sum + c.penalty, 0)
+        totalPenalty: challansForVehicle.reduce((sum, c) => sum + c.penalty, 0),
+        authorized: true
       };
 
       res.json(result);

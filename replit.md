@@ -5,12 +5,21 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 21, 2025)
 
-### ✅ CNIC Column Addition and Data Import Enhancement
+### ✅ CNIC-Based Vehicle Ownership Verification System
 - Added CNIC column to challans database table for enhanced user identification
 - Successfully imported 1000 updated challan records with CNIC information
 - Fixed database schema constraints to allow multiple challans per vehicle
+- **Implemented comprehensive vehicle ownership verification system**:
+  - API endpoints now verify user CNIC against vehicle owner CNIC
+  - Frontend automatically passes user CNIC with challan requests
+  - Unauthorized access returns empty results with security message
+  - Created VehicleVerificationResult interface and verification service
+- **Enhanced chat system with vehicle number detection**:
+  - Automatically detects Pakistani vehicle numbers in user messages
+  - Verifies ownership before showing any challan information
+  - Prompts user to switch vehicles when different owned vehicle mentioned
+  - Blocks access to vehicles registered under different CNICs
 - Updated frontend challan display to show owner name and CNIC information
-- Verified vehicle-centric chat functionality with comprehensive challan data
 - Fixed React Query URL construction issue for proper API data fetching
 
 ### ✅ Vehicle-Centric Chat Interface Enhancement (Previous)

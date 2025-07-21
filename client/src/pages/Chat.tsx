@@ -63,6 +63,8 @@ interface VehicleChallansData {
   paidChallans: number;
   unpaidChallans: number;
   totalPenalty: number;
+  authorized?: boolean;
+  message?: string;
 }
 
 export default function Chat() {
@@ -79,10 +81,10 @@ export default function Chat() {
     enabled: !!token,
   });
 
-  // Fetch challans for selected vehicle
+  // Fetch challans for selected vehicle with CNIC verification
   const { data: vehicleChallans, isLoading: challansLoading, error } = useQuery<VehicleChallansData>({
-    queryKey: [`/api/challans/vehicle/${encodeURIComponent(selectedVehicle || '')}`],
-    enabled: !!selectedVehicle,
+    queryKey: [`/api/challans/vehicle/${encodeURIComponent(selectedVehicle || '')}?cnic=${user?.cnic || ''}`],
+    enabled: !!selectedVehicle && !!user?.cnic,
     retry: 1, // Only retry once on failure
     staleTime: 0, // Always fetch fresh data
     refetchOnWindowFocus: false,
