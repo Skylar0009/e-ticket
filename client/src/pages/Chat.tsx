@@ -464,15 +464,27 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
               </div>
             </div>
 
-            <Link href="/profile-settings">
-              <Button
-                variant="outline"
-                size="sm"
-                className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-              >
-                <Settings className="w-5 h-5" />
-              </Button>
-            </Link>
+            <div className="flex gap-2">
+              <Link href="/chat-history">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="Chat History"
+                  className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                >
+                  <FileText className="w-5 h-5" />
+                </Button>
+              </Link>
+              <Link href="/profile-settings">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                >
+                  <Settings className="w-5 h-5" />
+                </Button>
+              </Link>
+            </div>
           </div>
         </div>
         <div className="h-1 bg-gradient-to-r from-green-400 via-green-300 to-green-500"></div>

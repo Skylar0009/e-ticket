@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -43,6 +43,55 @@ export const vehicles = pgTable("vehicles", {
   model: text("model"),
   vehicleType: text("vehicle_type").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Chat History Tables for Personalized Context
+export const chatSessions = pgTable("chat_sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  vehicleNumber: text("vehicle_number"), // Optional - if chat was vehicle-specific
+  sessionTitle: text("session_title"), // Auto-generated or user-defined
+  startedAt: timestamp("started_at").defaultNow(),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+  messageCount: integer("message_count").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const chatMessages = pgTable("chat_messages", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id").notNull().references(() => chatSessions.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  isUser: boolean("is_user").notNull(), // true for user messages, false for bot responses
+  vehicleContext: text("vehicle_context"), // Vehicle number if message was vehicle-specific
+  messageType: text("message_type").notNull().default("chat"), // chat, query, command, etc.
+  metadata: jsonb("metadata"), // Additional context: query results, actions taken, etc.
+  timestamp: timestamp("timestamp").defaultNow(),
+});
+
+export const userPreferences = pgTable("user_preferences", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  preferredLanguage: text("preferred_language").notNull().default("english"),
+  communicationStyle: text("communication_style").notNull().default("formal"), // formal, casual, technical
+  frequentTopics: jsonb("frequent_topics").default("[]"), // Array of topics user asks about
+  favoriteVehicles: jsonb("favorite_vehicles").default("[]"), // Array of frequently queried vehicles
+  chatSettings: jsonb("chat_settings").default("{}"), // Custom chat preferences
+  lastActiveVehicle: text("last_active_vehicle"), // Remember last selected vehicle
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const userInteractionPatterns = pgTable("user_interaction_patterns", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id).unique(),
+  totalSessions: integer("total_sessions").notNull().default(0),
+  totalMessages: integer("total_messages").notNull().default(0),
+  averageSessionLength: integer("average_session_length").notNull().default(0), // in minutes
+  mostActiveHours: jsonb("most_active_hours").default("[]"), // Array of hours user is most active
+  commonQueries: jsonb("common_queries").default("{}"), // Frequency map of query types
+  vehicleQueryFrequency: jsonb("vehicle_query_frequency").default("{}"), // How often user queries each vehicle
+  lastLoginAt: timestamp("last_login_at"),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -130,3 +179,35 @@ export type InsertSystemPrompt = z.infer<typeof insertSystemPromptSchema>;
 export type SystemPrompt = typeof systemPrompts.$inferSelect;
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
+
+// Chat History Types
+export type ChatSession = typeof chatSessions.$inferSelect;
+export type InsertChatSession = typeof chatSessions.$inferInsert;
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertChatMessage = typeof chatMessages.$inferInsert;
+export type UserPreferences = typeof userPreferences.$inferSelect;
+export type InsertUserPreferences = typeof userPreferences.$inferInsert;
+export type UserInteractionPatterns = typeof userInteractionPatterns.$inferSelect;
+export type InsertUserInteractionPatterns = typeof userInteractionPatterns.$inferInsert;
+
+// Chat History Schemas for Validation
+export const insertChatSessionSchema = createInsertSchema(chatSessions).omit({
+  id: true,
+  startedAt: true,
+  lastMessageAt: true,
+});
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
+  id: true,
+  timestamp: true,
+});
+
+export const insertUserPreferencesSchema = createInsertSchema(userPreferences).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export const insertUserInteractionPatternsSchema = createInsertSchema(userInteractionPatterns).omit({
+  id: true,
+  updatedAt: true,
+});
