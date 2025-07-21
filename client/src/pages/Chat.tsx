@@ -79,11 +79,19 @@ export default function Chat() {
   });
 
   // Fetch challans for selected vehicle
-  const { data: vehicleChallans, isLoading: challansLoading } = useQuery<VehicleChallansData>({
+  const { data: vehicleChallans, isLoading: challansLoading, error } = useQuery<VehicleChallansData>({
     queryKey: ["/api/challans/vehicle", selectedVehicle],
     enabled: !!selectedVehicle,
     retry: 1, // Only retry once on failure
+    staleTime: 0, // Always fetch fresh data
+    refetchOnWindowFocus: false,
   });
+
+  // Debug logging
+  console.log("Selected vehicle:", selectedVehicle);
+  console.log("Vehicle challans data:", vehicleChallans);
+  console.log("Challans loading:", challansLoading);
+  console.log("Error:", error);
 
   // Initialize welcome message and update when vehicle is selected
   useEffect(() => {
@@ -99,16 +107,16 @@ export default function Chat() {
       } else {
         const noChallansMessage: Message = {
           id: "no-challans",
-          content: `Great news! Vehicle ${selectedVehicle} has no traffic challans on record. This vehicle is violation-free! 🎉
+          content: `Great news! Vehicle ${selectedVehicle} has no traffic challans on record. This vehicle is violation-free!
 
 You can still ask me questions about traffic rules, challan procedures, or general information.
 
-If you want to test with vehicles that have challans, you can add these vehicle numbers:
-• WDH 2359 (1 paid challan)
-• AAF 1914 (1 unpaid challan)  
-• LGA 1172 (1 challan)
-
-Add them through Profile Settings > Vehicle Management.`,
+**To test the challan functionality:**
+Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Management. This vehicle has 1 paid challan that will display with full details including:
+- Challan number: #22831982
+- Violation: Wrong Lane Driving 
+- Status: PAID
+- Penalty: PKR 2000`,
           isUser: false,
           timestamp: new Date(),
         };
