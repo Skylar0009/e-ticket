@@ -86,14 +86,31 @@ export default function Chat() {
 
   // Initialize welcome message and update when vehicle is selected
   useEffect(() => {
-    if (selectedVehicle && vehicleChallans) {
-      const welcomeMessage: Message = {
-        id: "vehicle-selected",
-        content: `Now showing ${selectedVehicle}. I found ${vehicleChallans.totalChallans} challan(s) for this vehicle. Ask me anything about these challans!`,
-        isUser: false,
-        timestamp: new Date(),
-      };
-      setMessages([welcomeMessage]);
+    if (selectedVehicle && !challansLoading) {
+      if (vehicleChallans && vehicleChallans.totalChallans > 0) {
+        const welcomeMessage: Message = {
+          id: "vehicle-selected",
+          content: `Now showing ${selectedVehicle}. I found ${vehicleChallans.totalChallans} challan(s) for this vehicle. Ask me anything about these challans!`,
+          isUser: false,
+          timestamp: new Date(),
+        };
+        setMessages([welcomeMessage]);
+      } else {
+        const noChallansMessage: Message = {
+          id: "no-challans",
+          content: `Good news! Vehicle ${selectedVehicle} has no traffic challans on record. This vehicle appears to be violation-free.
+
+To test the challan features, try adding one of these vehicles that have challans:
+• AAF 1914 (1 unpaid challan)
+• LGA 1172 (1 challan)  
+• TDE 2468 (1 challan)
+
+You can add these from your profile settings.`,
+          isUser: false,
+          timestamp: new Date(),
+        };
+        setMessages([noChallansMessage]);
+      }
     } else if (!selectedVehicle && !vehiclesLoading) {
       const initialMessage: Message = {
         id: "welcome",
@@ -103,7 +120,7 @@ export default function Chat() {
       };
       setMessages([initialMessage]);
     }
-  }, [selectedVehicle, vehicleChallans, user?.fullName, vehiclesLoading]);
+  }, [selectedVehicle, vehicleChallans, challansLoading, user?.fullName, vehiclesLoading]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -439,7 +456,14 @@ export default function Chat() {
       </div>
 
       {/* Challan Summary */}
-      {vehicleChallans && (
+      {challansLoading ? (
+        <div className="bg-white border-b border-gray-100 p-4">
+          <div className="flex justify-center">
+            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
+            <span className="ml-2 text-sm text-gray-500">Loading challans...</span>
+          </div>
+        </div>
+      ) : vehicleChallans && vehicleChallans.totalChallans > 0 ? (
         <div className="bg-white border-b border-gray-100 p-4">
           <div className="grid grid-cols-2 gap-4">
             <Card className="p-3 bg-gradient-to-r from-blue-50 to-blue-100 border-blue-200">
@@ -463,33 +487,49 @@ export default function Chat() {
           </div>
 
           {/* Challan List */}
-          <div className="mt-4 space-y-2 max-h-32 overflow-y-auto">
-            {vehicleChallans.challans.slice(0, 3).map((challan) => (
-              <div key={challan.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-2">
+          <div className="mt-4 space-y-2 max-h-40 overflow-y-auto">
+            <h4 className="text-sm font-medium text-gray-700 mb-2">Recent Challans:</h4>
+            {vehicleChallans.challans.map((challan) => (
+              <div key={challan.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border">
+                <div className="flex items-center gap-3">
                   {challan.paid ? (
-                    <CheckCircle className="w-4 h-4 text-green-500" />
+                    <CheckCircle className="w-5 h-5 text-green-500" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-red-500" />
+                    <AlertTriangle className="w-5 h-5 text-red-500" />
                   )}
                   <div>
-                    <p className="text-xs font-medium">{challan.violationType}</p>
-                    <p className="text-xs text-gray-500">{formatDate(challan.dueDate)}</p>
+                    <p className="text-sm font-medium text-gray-800">{challan.challanNo}</p>
+                    <p className="text-xs text-gray-600">{challan.violationType}</p>
+                    <p className="text-xs text-gray-500">
+                      <MapPin className="w-3 h-3 inline mr-1" />
+                      {challan.placeOfViolation}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      <Calendar className="w-3 h-3 inline mr-1" />
+                      Due: {formatDate(challan.dueDate)}
+                    </p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold">{formatCurrency(challan.penalty)}</p>
-                  <p className={`text-xs ${challan.paid ? 'text-green-600' : 'text-red-600'}`}>
+                  <p className="text-lg font-bold text-gray-800">{formatCurrency(challan.penalty)}</p>
+                  <Badge 
+                    className={`text-xs ${challan.paid ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+                  >
                     {challan.paid ? 'Paid' : 'Unpaid'}
-                  </p>
+                  </Badge>
                 </div>
               </div>
             ))}
-            {vehicleChallans.challans.length > 3 && (
-              <p className="text-xs text-gray-500 text-center py-1">
-                +{vehicleChallans.challans.length - 3} more challans
-              </p>
-            )}
+          </div>
+        </div>
+      ) : (
+        <div className="bg-yellow-50 border-b border-yellow-100 p-4">
+          <div className="flex items-center gap-3">
+            <CheckCircle className="w-8 h-8 text-green-500" />
+            <div>
+              <h4 className="font-medium text-green-700">No Challans Found</h4>
+              <p className="text-sm text-green-600">This vehicle has no traffic violations on record.</p>
+            </div>
           </div>
         </div>
       )}
