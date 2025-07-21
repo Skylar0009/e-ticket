@@ -1,4 +1,4 @@
-import { neon, neonConfig } from "@neondb/serverless";
+import { neon, neonConfig } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 
 if (!process.env.DATABASE_URL) {
