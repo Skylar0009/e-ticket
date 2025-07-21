@@ -52,7 +52,8 @@ interface Challan {
   make: string;
   year: string;
   paid: boolean;
-  createdAt: Date;
+  cnic: string;
+  createdAt: string;
 }
 
 interface VehicleChallansData {
@@ -525,6 +526,14 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                       <p className="text-xs text-gray-500 flex items-center">
                         <Calendar className="w-3 h-3 mr-1" />
                         {formatDate(challan.dueDate)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 mt-1">
+                      <p className="text-xs text-gray-500">
+                        <span className="font-medium">Owner:</span> {challan.owner}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        <span className="font-medium">CNIC:</span> {challan.cnic}
                       </p>
                     </div>
                   </div>

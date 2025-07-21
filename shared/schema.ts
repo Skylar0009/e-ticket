@@ -13,8 +13,8 @@ export const users = pgTable("users", {
 
 export const challans = pgTable("challans", {
   id: serial("id").primaryKey(),
-  vehicleNumber: text("vehicle_number").notNull().unique(),
-  challanNo: text("challan_no").notNull().unique(),
+  vehicleNumber: text("vehicle_number").notNull(),
+  challanNo: text("challan_no").notNull(),
   penalty: integer("penalty").notNull(),
   dueDate: text("due_date").notNull(),
   offenseTime: text("offense_time").notNull(),
@@ -24,6 +24,7 @@ export const challans = pgTable("challans", {
   make: text("make").notNull(),
   year: text("year").notNull(),
   paid: boolean("paid").notNull().default(false),
+  cnic: text("cnic").notNull(), // Added CNIC column
   createdAt: timestamp("created_at").defaultNow(),
 });
 

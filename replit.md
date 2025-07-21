@@ -5,12 +5,21 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 21, 2025)
 
-### ✅ Vehicle-Centric Chat Interface Enhancement
+### ✅ CNIC Column Addition and Data Import Enhancement
+- Added CNIC column to challans database table for enhanced user identification
+- Successfully imported 1000 updated challan records with CNIC information
+- Fixed database schema constraints to allow multiple challans per vehicle
+- Updated frontend challan display to show owner name and CNIC information
+- Verified vehicle-centric chat functionality with comprehensive challan data
+- Fixed React Query URL construction issue for proper API data fetching
+
+### ✅ Vehicle-Centric Chat Interface Enhancement (Previous)
 - Implemented vehicle selection interface with card-based vehicle selection
 - Enhanced chat to be vehicle-specific with contextual challans information
 - Added comprehensive challan display showing:
   - Challan number, violation type, penalty amount
   - Location, due date, and payment status
+  - Owner name and CNIC information
   - Visual status indicators (paid/unpaid)
 - Added loading states and proper error handling for empty challan results
 - Improved user experience with back navigation between vehicle selection and chat
