@@ -80,7 +80,7 @@ export default function Chat() {
 
   // Fetch challans for selected vehicle
   const { data: vehicleChallans, isLoading: challansLoading, error } = useQuery<VehicleChallansData>({
-    queryKey: ["/api/challans/vehicle", selectedVehicle],
+    queryKey: [`/api/challans/vehicle/${encodeURIComponent(selectedVehicle || '')}`],
     enabled: !!selectedVehicle,
     retry: 1, // Only retry once on failure
     staleTime: 0, // Always fetch fresh data
