@@ -30,10 +30,25 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
       allVehicles.map((v) => v.vehicleNumber),
     );
 
-    const [challan] = await db
+    // Try exact match first
+    let [challan] = await db
       .select()
       .from(challans)
       .where(eq(challans.vehicleNumber, cleanVehicle));
+
+    // If no exact match, try flexible matching (remove spaces and compare)
+    if (!challan) {
+      const cleanSearch = cleanVehicle.replace(/\s+/g, '');
+      console.log(`🔍 Trying flexible search for: "${cleanSearch}"`);
+      
+      const allChallans = await db
+        .select()
+        .from(challans);
+      
+      challan = allChallans.find(c => 
+        c.vehicleNumber.replace(/\s+/g, '').toUpperCase() === cleanSearch
+      );
+    }
 
     if (challan) {
       console.log(`✅ Database found challan for "${cleanVehicle}":`, {
@@ -212,29 +227,31 @@ Respond in plain, polite English with empathy.
 ---
 `;
 
-          // Update the conversation context building section for multiple vehicles
-          if (foundChallans.length > 0) {
-            conversationContext += `User Information - ${foundChallans.length} Vehicle(s) Found:
+          // Add vehicle and challan context if provided
+          if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
+            conversationContext += `User Information - Vehicle: ${vehicleNumber}
+Total Challans Found: ${vehicleChallans.length}
+
+Challan Details:
 `;
 
-            foundChallans.forEach((challan, index) => {
+            vehicleChallans.forEach((challan, index) => {
               conversationContext += `
-Vehicle ${index + 1}:
-Vehicle: ${challan.vehicleNumber}
-Violation: ${challan.violationType}
-Location: ${challan.location}
-Fine: ${challan.fineAmount}
-Time: ${challan.dateTime}
-Status: ${challan.status}
-Challan Number: ${challan.challanNumber}
-Evidence: ${challan.evidenceAvailable ? "Photo/video evidence available" : "No evidence available"}
-Payment Link: ${challan.paymentLink}
+Challan ${index + 1}:
+- Vehicle: ${challan.vehicleNumber}
+- Challan Number: ${challan.challanNo}
+- Violation: ${challan.violationType}
+- Fine Amount: PKR ${challan.penalty}
+- Location: ${challan.placeOfViolation}
+- Date: ${challan.dueDate}
+- Status: ${challan.paid ? "PAID" : "UNPAID"}
+- Owner: ${challan.owner}
+- Vehicle Details: ${challan.make} ${challan.year}
 
 `;
             });
           } else {
-            conversationContext +=
-              "No user info was found for this request.\n\n";
+            conversationContext += "No specific vehicle/challan information provided.\n\n";
           }
 
           if (history && history.length > 0) {
@@ -312,50 +329,43 @@ Payment Link: ${challan.paymentLink}
           res.end();
         }
       } else {
-        // Fallback responses when no API key - updated for multiple vehicles
+        // Fallback responses when no API key
         let response = "";
         const lowerMessage = message.toLowerCase();
 
-        if (foundChallans.length > 1) {
-          response = `I found details for ${foundChallans.length} vehicles:\n\n`;
+        if (vehicleChallans && vehicleChallans.length > 1) {
+          response = `I found ${vehicleChallans.length} challans for vehicle ${vehicleNumber}:\n\n`;
 
-          foundChallans.forEach((challan, index) => {
-            response += `=== Vehicle ${index + 1}: ${challan.vehicleNumber} ===
-• Challan Number: ${challan.challanNumber}
+          vehicleChallans.forEach((challan, index) => {
+            response += `=== Challan ${index + 1} ===
+• Challan Number: ${challan.challanNo}
 • Violation: ${challan.violationType}
-• Fine Amount: ${challan.fineAmount}
-• Location: ${challan.location}
-• Date & Time: ${challan.dateTime}
-• Status: ${challan.status}
-${challan.evidenceAvailable ? "• Evidence: Photo/video available" : ""}
-• Payment Link: ${challan.paymentLink}
+• Fine Amount: PKR ${challan.penalty}
+• Location: ${challan.placeOfViolation}
+• Date: ${challan.dueDate}
+• Status: ${challan.paid ? "PAID" : "UNPAID"}
 
 `;
           });
 
-          response +=
-            "Would you like specific details about any of these vehicles or help with payment/dispute processes?";
-        } else if (foundChallans.length === 1) {
-          const challan = foundChallans[0];
-          response = `Here are the details for vehicle ${challan.vehicleNumber}:
+          response += "Would you like help with payment or dispute processes for any of these challans?";
+        } else if (vehicleChallans && vehicleChallans.length === 1) {
+          const challan = vehicleChallans[0];
+          response = `Here are the details for vehicle ${vehicleNumber}:
 
 Challan Details:
-• Challan Number: ${challan.challanNumber}
+• Challan Number: ${challan.challanNo}
 • Violation: ${challan.violationType}
-• Fine Amount: ${challan.fineAmount}
-• Location: ${challan.location}
-• Date & Time: ${challan.dateTime}
-• Status: ${challan.status}
-
-${challan.evidenceAvailable ? "Photo/video evidence is available for this violation." : ""}
-
-Payment Options:
-You can pay online at: ${challan.paymentLink}
+• Fine Amount: PKR ${challan.penalty}
+• Location: ${challan.placeOfViolation}
+• Date: ${challan.dueDate}
+• Status: ${challan.paid ? "PAID" : "UNPAID"}
+• Owner: ${challan.owner}
+• Vehicle: ${challan.make} ${challan.year}
 
 Would you like me to help you with:
-• Viewing the evidence
-• Starting a dispute process
 • Payment assistance
+• Starting a dispute process
 • More information about this violation?`;
         } else if (
           lowerMessage.includes("fine") ||
