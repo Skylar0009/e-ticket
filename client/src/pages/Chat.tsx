@@ -82,6 +82,7 @@ export default function Chat() {
   const { data: vehicleChallans, isLoading: challansLoading } = useQuery<VehicleChallansData>({
     queryKey: ["/api/challans/vehicle", selectedVehicle],
     enabled: !!selectedVehicle,
+    retry: 1, // Only retry once on failure
   });
 
   // Initialize welcome message and update when vehicle is selected
@@ -98,14 +99,16 @@ export default function Chat() {
       } else {
         const noChallansMessage: Message = {
           id: "no-challans",
-          content: `Good news! Vehicle ${selectedVehicle} has no traffic challans on record. This vehicle appears to be violation-free.
+          content: `Great news! Vehicle ${selectedVehicle} has no traffic challans on record. This vehicle is violation-free! 🎉
 
-To test the challan features, try adding one of these vehicles that have challans:
-• AAF 1914 (1 unpaid challan)
-• LGA 1172 (1 challan)  
-• TDE 2468 (1 challan)
+You can still ask me questions about traffic rules, challan procedures, or general information.
 
-You can add these from your profile settings.`,
+If you want to test with vehicles that have challans, you can add these vehicle numbers:
+• WDH 2359 (1 paid challan)
+• AAF 1914 (1 unpaid challan)  
+• LGA 1172 (1 challan)
+
+Add them through Profile Settings > Vehicle Management.`,
           isUser: false,
           timestamp: new Date(),
         };
@@ -488,35 +491,46 @@ You can add these from your profile settings.`,
 
           {/* Challan List */}
           <div className="mt-4 space-y-2 max-h-40 overflow-y-auto">
-            <h4 className="text-sm font-medium text-gray-700 mb-2">Recent Challans:</h4>
-            {vehicleChallans.challans.map((challan) => (
-              <div key={challan.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border">
+            <h4 className="text-sm font-medium text-gray-700 mb-3">Challan Records:</h4>
+            {vehicleChallans.challans.map((challan, index) => (
+              <div key={challan.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border mb-2 hover:bg-gray-100 transition-colors">
                 <div className="flex items-center gap-3">
-                  {challan.paid ? (
-                    <CheckCircle className="w-5 h-5 text-green-500" />
-                  ) : (
-                    <AlertTriangle className="w-5 h-5 text-red-500" />
-                  )}
+                  <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-600 text-xs font-bold">
+                    {index + 1}
+                  </div>
                   <div>
-                    <p className="text-sm font-medium text-gray-800">{challan.challanNo}</p>
-                    <p className="text-xs text-gray-600">{challan.violationType}</p>
-                    <p className="text-xs text-gray-500">
-                      <MapPin className="w-3 h-3 inline mr-1" />
-                      {challan.placeOfViolation}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      <Calendar className="w-3 h-3 inline mr-1" />
-                      Due: {formatDate(challan.dueDate)}
-                    </p>
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-lg font-bold text-gray-800">#{challan.challanNo}</p>
+                      <Badge 
+                        className={`text-xs font-medium ${challan.paid ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}
+                        variant="outline"
+                      >
+                        {challan.paid ? 'PAID' : 'UNPAID'}
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-gray-600 font-medium">{challan.violationType}</p>
+                    <div className="flex items-center gap-4 mt-2">
+                      <p className="text-xs text-gray-500 flex items-center">
+                        <MapPin className="w-3 h-3 mr-1" />
+                        {challan.placeOfViolation}
+                      </p>
+                      <p className="text-xs text-gray-500 flex items-center">
+                        <Calendar className="w-3 h-3 mr-1" />
+                        {formatDate(challan.dueDate)}
+                      </p>
+                    </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-lg font-bold text-gray-800">{formatCurrency(challan.penalty)}</p>
-                  <Badge 
-                    className={`text-xs ${challan.paid ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
-                  >
-                    {challan.paid ? 'Paid' : 'Unpaid'}
-                  </Badge>
+                <div className="text-right flex items-center">
+                  {challan.paid ? (
+                    <CheckCircle className="w-6 h-6 text-green-500 mr-3" />
+                  ) : (
+                    <AlertTriangle className="w-6 h-6 text-red-500 mr-3" />
+                  )}
+                  <div>
+                    <p className="text-xl font-bold text-gray-800">{formatCurrency(challan.penalty)}</p>
+                    <p className="text-xs text-gray-500">Penalty</p>
+                  </div>
                 </div>
               </div>
             ))}

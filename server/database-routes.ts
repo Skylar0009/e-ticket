@@ -110,25 +110,28 @@ export function registerDatabaseRoutes(app: Express) {
   // Get all challans for a specific vehicle number
   app.get("/api/challans/vehicle/:vehicleNumber", async (req, res) => {
     try {
-      const vehicleNumber = req.params.vehicleNumber.toUpperCase();
+      const vehicleNumber = req.params.vehicleNumber.toUpperCase().trim();
+      console.log(`Looking for challans for vehicle: "${vehicleNumber}"`);
+      
       const challansForVehicle = await db
         .select()
         .from(challans)
         .where(eq(challans.vehicleNumber, vehicleNumber))
         .orderBy(desc(challans.createdAt));
 
-      if (!challansForVehicle.length) {
-        return res.status(404).json({ error: 'No challans found for this vehicle' });
-      }
+      console.log(`Found ${challansForVehicle.length} challans for ${vehicleNumber}`);
 
-      res.json({ 
+      // Always return a success response, even if no challans found
+      const result = { 
         vehicleNumber,
         challans: challansForVehicle,
         totalChallans: challansForVehicle.length,
         paidChallans: challansForVehicle.filter(c => c.paid).length,
         unpaidChallans: challansForVehicle.filter(c => !c.paid).length,
         totalPenalty: challansForVehicle.reduce((sum, c) => sum + c.penalty, 0)
-      });
+      };
+
+      res.json(result);
     } catch (error) {
       console.error('Error fetching vehicle challans:', error);
       res.status(500).json({ error: 'Internal server error' });
@@ -136,7 +139,7 @@ export function registerDatabaseRoutes(app: Express) {
   });
 
   // Get specific challan by vehicle number (backward compatibility)
-  app.get("/api/challans/:vehicleNumber", async (req, res) => {
+  app.get("/api/challan/:vehicleNumber", async (req, res) => {
     try {
       const vehicleNumber = req.params.vehicleNumber.toUpperCase();
       const [challan] = await db
