@@ -1,25 +1,26 @@
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import ChatBubble from "@/components/ui/ChatBubble";
 import { Card } from "@/components/ui/card";
-import PageContainer, {
-  Header,
-  MainContent,
-  Footer,
-} from "@/components/ui/PageContainer";
+import { Badge } from "@/components/ui/badge";
 import {
   Send,
   Bot,
   User,
-  Mic,
-  Paperclip,
-  LogOut,
-  Settings,
   Car,
+  ArrowLeft,
+  Clock,
+  MapPin,
+  Calendar,
+  CreditCard,
+  AlertTriangle,
+  CheckCircle,
+  Settings,
+  FileText,
 } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 
 interface Message {
@@ -29,27 +30,80 @@ interface Message {
   timestamp: Date;
 }
 
-const SUGGESTED_OPTIONS = [
-  "View details of the fine",
-  "Dispute the fine",
-  "View evidence (photo/video)",
-  "Pay the fine",
-  "Get more information",
-];
+interface Vehicle {
+  id: number;
+  registrationNumber: string;
+  make?: string;
+  model?: string;
+  vehicleType: string;
+  createdAt: Date;
+}
+
+interface Challan {
+  id: number;
+  vehicleNumber: string;
+  challanNo: string;
+  penalty: number;
+  dueDate: string;
+  offenseTime: string;
+  violationType: string;
+  placeOfViolation: string;
+  owner: string;
+  make: string;
+  year: string;
+  paid: boolean;
+  createdAt: Date;
+}
+
+interface VehicleChallansData {
+  vehicleNumber: string;
+  challans: Challan[];
+  totalChallans: number;
+  paidChallans: number;
+  unpaidChallans: number;
+  totalPenalty: number;
+}
 
 export default function Chat() {
-  const { user, logout, token } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. I'm here to help you with your traffic e-challans. Please select one of the options below or ask me anything:`,
-      isUser: false,
-      timestamp: new Date(),
-    },
-  ]);
+  const { user, token } = useAuth();
+  const [selectedVehicle, setSelectedVehicle] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Fetch user's vehicles
+  const { data: vehicles, isLoading: vehiclesLoading } = useQuery<Vehicle[]>({
+    queryKey: ["/api/vehicles"],
+    enabled: !!token,
+  });
+
+  // Fetch challans for selected vehicle
+  const { data: vehicleChallans, isLoading: challansLoading } = useQuery<VehicleChallansData>({
+    queryKey: ["/api/challans/vehicle", selectedVehicle],
+    enabled: !!selectedVehicle,
+  });
+
+  // Initialize welcome message and update when vehicle is selected
+  useEffect(() => {
+    if (selectedVehicle && vehicleChallans) {
+      const welcomeMessage: Message = {
+        id: "vehicle-selected",
+        content: `Now showing ${selectedVehicle}. I found ${vehicleChallans.totalChallans} challan(s) for this vehicle. Ask me anything about these challans!`,
+        isUser: false,
+        timestamp: new Date(),
+      };
+      setMessages([welcomeMessage]);
+    } else if (!selectedVehicle && !vehiclesLoading) {
+      const initialMessage: Message = {
+        id: "welcome",
+        content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. Please select one of your vehicles below to view its challans.`,
+        isUser: false,
+        timestamp: new Date(),
+      };
+      setMessages([initialMessage]);
+    }
+  }, [selectedVehicle, vehicleChallans, user?.fullName, vehiclesLoading]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -60,7 +114,7 @@ export default function Chat() {
   }, [messages]);
 
   const sendMessage = async (content: string) => {
-    if (!content.trim()) return;
+    if (!content.trim() || !selectedVehicle) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -93,7 +147,9 @@ export default function Chat() {
         },
         body: JSON.stringify({
           message: content.trim(),
-          history: messages, // Send full conversation history for context
+          vehicleNumber: selectedVehicle,
+          vehicleChallans: vehicleChallans?.challans || [],
+          history: messages,
         }),
       });
 
@@ -120,7 +176,6 @@ export default function Chat() {
                 if (data.chunk) {
                   accumulatedContent += data.chunk;
 
-                  // Update the message in real-time
                   setMessages((prev) =>
                     prev.map((msg) =>
                       msg.id === assistantMessageId
@@ -134,27 +189,22 @@ export default function Chat() {
                   setIsLoading(false);
                   break;
                 }
-              } catch (parseError) {
-                console.error("Error parsing SSE data:", parseError);
+              } catch (e) {
+                console.error("Error parsing SSE data:", e);
               }
             }
           }
         }
       }
     } catch (error) {
-      console.error("Chat error:", error);
+      console.error("Error:", error);
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === assistantMessageId
-            ? {
-                ...msg,
-                content:
-                  "Sorry, I'm having trouble connecting right now. Please try again.",
-              }
+            ? { ...msg, content: "Sorry, I encountered an error. Please try again." }
             : msg,
         ),
       );
-    } finally {
       setIsLoading(false);
     }
   };
@@ -164,49 +214,70 @@ export default function Chat() {
     sendMessage(inputValue);
   };
 
-  const handleSuggestedClick = (option: string) => {
-    sendMessage(option);
+  const handleVehicleSelect = (vehicleNumber: string) => {
+    setSelectedVehicle(vehicleNumber);
+    setMessages([]); // Clear previous messages
   };
 
-  return (
-    <div className="flex flex-col h-screen bg-gradient-to-b from-green-50 to-white">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-green-600 via-green-700 to-green-800 text-white shadow-xl border-b border-green-500/20">
-        <div className="px-6 py-4">
-          <div className="flex items-center justify-between">
-            {/* Logo and App Info */}
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                <div className="w-12 h-12 bg-white/95 rounded-2xl p-2 shadow-lg backdrop-blur-sm">
-                  <img
-                    src={logoPath}
-                    alt="E-Challan Assistant Logo"
-                    className="w-full h-full object-contain rounded-xl"
-                  />
+  const handleBackToVehicles = () => {
+    setSelectedVehicle(null);
+    setMessages([]);
+  };
+
+  const formatDate = (dateString: string) => {
+    try {
+      return new Date(dateString).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    } catch {
+      return dateString;
+    }
+  };
+
+  const formatCurrency = (amount: number) => {
+    return `PKR ${amount.toLocaleString()}`;
+  };
+
+  // Vehicle Selection View
+  if (!selectedVehicle) {
+    return (
+      <div className="flex flex-col h-screen bg-gradient-to-b from-green-50 to-white">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-green-600 via-green-700 to-green-800 text-white shadow-xl border-b border-green-500/20">
+          <div className="px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="relative">
+                  <div className="w-12 h-12 bg-white/95 rounded-2xl p-2 shadow-lg backdrop-blur-sm">
+                    <img
+                      src={logoPath}
+                      alt="E-Challan Assistant Logo"
+                      className="w-full h-full object-contain rounded-xl"
+                    />
+                  </div>
+                  <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse"></div>
                 </div>
-                <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse"></div>
-              </div>
-              <div className="flex flex-col">
-                <h1 className="font-bold tracking-tight text-[#ffffff]">
-                  E-Challan Assistant
-                </h1>
-                <div className="flex items-center gap-2 mt-1">
-                  <div className="flex items-center gap-1">
-                    <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></span>
-                    <span className="text-green-100 text-sm font-medium">
-                      Online
+                <div className="flex flex-col">
+                  <h1 className="font-bold tracking-tight text-[#ffffff]">
+                    E-Challan Assistant
+                  </h1>
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="flex items-center gap-1">
+                      <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></span>
+                      <span className="text-green-100 text-sm font-medium">
+                        Online
+                      </span>
+                    </div>
+                    <span className="text-green-200/70 text-sm">•</span>
+                    <span className="text-green-100 text-sm">
+                      Select Your Vehicle
                     </span>
                   </div>
-                  <span className="text-green-200/70 text-sm">•</span>
-                  <span className="text-green-100 text-sm">
-                    Pakistan Traffic Helper
-                  </span>
                 </div>
               </div>
-            </div>
 
-            {/* Settings Button */}
-            <div className="flex items-center">
               <Link href="/profile-settings">
                 <Button
                   variant="outline"
@@ -218,11 +289,210 @@ export default function Chat() {
               </Link>
             </div>
           </div>
+          <div className="h-1 bg-gradient-to-r from-green-400 via-green-300 to-green-500"></div>
         </div>
 
-        {/* Bottom accent line */}
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={`flex ${message.isUser ? "justify-end" : "justify-start"}`}
+            >
+              <div className={`max-w-[85%] ${message.isUser ? "ml-4" : "mr-4"}`}>
+                <Card
+                  className={`p-4 shadow-sm transition-all duration-200 hover:shadow-md ${
+                    message.isUser
+                      ? "bg-green-600 text-white rounded-2xl rounded-br-md border-0"
+                      : "bg-white border border-gray-100 rounded-2xl rounded-bl-md"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {!message.isUser && (
+                      <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Bot className="w-3.5 h-3.5 text-green-600" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
+                        {message.content}
+                      </p>
+                      <p
+                        className={`text-xs mt-2 ${
+                          message.isUser ? "text-green-100" : "text-gray-400"
+                        }`}
+                      >
+                        {message.timestamp.toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                    </div>
+                    {message.isUser && (
+                      <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <User className="w-3.5 h-3.5 text-white" />
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              </div>
+            </div>
+          ))}
+
+          {/* Vehicle Selection Cards */}
+          {!vehiclesLoading && vehicles && (
+            <div className="px-2">
+              <p className="text-sm text-gray-500 mb-4 text-center font-medium">
+                Select a vehicle to view its challans:
+              </p>
+              <div className="grid gap-3">
+                {vehicles.map((vehicle: Vehicle) => (
+                  <Card
+                    key={vehicle.id}
+                    className="p-4 border border-green-200 hover:bg-green-50 hover:border-green-400 transition-all duration-200 rounded-xl shadow-sm hover:shadow-md cursor-pointer"
+                    onClick={() => handleVehicleSelect(vehicle.registrationNumber)}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                        <Car className="w-5 h-5 text-green-600" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-green-700">
+                          {vehicle.registrationNumber}
+                        </h3>
+                        <p className="text-sm text-gray-500">
+                          {vehicle.vehicleType} {vehicle.make && `• ${vehicle.make}`} {vehicle.model && `${vehicle.model}`}
+                        </p>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {vehiclesLoading && (
+            <div className="flex justify-center items-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
+        </div>
+      </div>
+    );
+  }
+
+  // Chat View with Selected Vehicle
+  return (
+    <div className="flex flex-col h-screen bg-gradient-to-b from-green-50 to-white">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-green-600 via-green-700 to-green-800 text-white shadow-xl border-b border-green-500/20">
+        <div className="px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleBackToVehicles}
+                className="text-white hover:bg-white/20 p-2 rounded-lg"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Button>
+              <div className="relative">
+                <div className="w-10 h-10 bg-white/95 rounded-lg p-2 shadow-lg backdrop-blur-sm">
+                  <Car className="w-full h-full text-green-600" />
+                </div>
+                <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full border border-white"></div>
+              </div>
+              <div className="flex flex-col">
+                <h1 className="font-bold tracking-tight text-[#ffffff]">
+                  {selectedVehicle}
+                </h1>
+                {vehicleChallans && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <Badge variant="secondary" className="bg-white/20 text-white text-xs">
+                      {vehicleChallans.totalChallans} Challans
+                    </Badge>
+                    {vehicleChallans.unpaidChallans > 0 && (
+                      <Badge variant="destructive" className="bg-red-500/80 text-white text-xs">
+                        {vehicleChallans.unpaidChallans} Unpaid
+                      </Badge>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <Link href="/profile-settings">
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+              >
+                <Settings className="w-5 h-5" />
+              </Button>
+            </Link>
+          </div>
+        </div>
         <div className="h-1 bg-gradient-to-r from-green-400 via-green-300 to-green-500"></div>
       </div>
+
+      {/* Challan Summary */}
+      {vehicleChallans && (
+        <div className="bg-white border-b border-gray-100 p-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Card className="p-3 bg-gradient-to-r from-blue-50 to-blue-100 border-blue-200">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-blue-600" />
+                <div>
+                  <p className="text-xs text-blue-600 font-medium">Total Challans</p>
+                  <p className="text-lg font-bold text-blue-700">{vehicleChallans.totalChallans}</p>
+                </div>
+              </div>
+            </Card>
+            <Card className="p-3 bg-gradient-to-r from-orange-50 to-orange-100 border-orange-200">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-orange-600" />
+                <div>
+                  <p className="text-xs text-orange-600 font-medium">Total Penalty</p>
+                  <p className="text-lg font-bold text-orange-700">{formatCurrency(vehicleChallans.totalPenalty)}</p>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Challan List */}
+          <div className="mt-4 space-y-2 max-h-32 overflow-y-auto">
+            {vehicleChallans.challans.slice(0, 3).map((challan) => (
+              <div key={challan.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  {challan.paid ? (
+                    <CheckCircle className="w-4 h-4 text-green-500" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-red-500" />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium">{challan.violationType}</p>
+                    <p className="text-xs text-gray-500">{formatDate(challan.dueDate)}</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold">{formatCurrency(challan.penalty)}</p>
+                  <p className={`text-xs ${challan.paid ? 'text-green-600' : 'text-red-600'}`}>
+                    {challan.paid ? 'Paid' : 'Unpaid'}
+                  </p>
+                </div>
+              </div>
+            ))}
+            {vehicleChallans.challans.length > 3 && (
+              <p className="text-xs text-gray-500 text-center py-1">
+                +{vehicleChallans.challans.length - 3} more challans
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -271,56 +541,18 @@ export default function Chat() {
           </div>
         ))}
 
-        {/* Suggested Options (show only after welcome message) */}
-        {messages.length === 1 && (
-          <div className="px-2">
-            <p className="text-sm text-gray-500 mb-4 text-center font-medium">
-              Quick options to get started:
-            </p>
-            <div className="grid gap-3">
-              {SUGGESTED_OPTIONS.map((option, index) => (
-                <Button
-                  key={index}
-                  variant="outline"
-                  className="text-left justify-start h-auto p-4 border-green-200 hover:bg-green-50 hover:border-green-400 transition-all duration-200 rounded-xl shadow-sm hover:shadow-md group"
-                  onClick={() => handleSuggestedClick(option)}
-                >
-                  <div className="flex items-center gap-3 w-full">
-                    <div className="w-2 h-2 bg-green-500 rounded-full group-hover:bg-green-600 transition-colors"></div>
-                    <span className="text-sm font-medium text-gray-700 group-hover:text-green-700 transition-colors">
-                      {option}
-                    </span>
-                  </div>
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Loading indicator */}
         {isLoading && (
           <div className="flex justify-start">
-            <div className="mr-4 max-w-[85%]">
-              <Card className="bg-white border border-gray-100 shadow-sm p-4 rounded-2xl rounded-bl-md">
+            <div className="max-w-[85%] mr-4">
+              <Card className="p-4 bg-white border border-gray-100 rounded-2xl rounded-bl-md">
                 <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
                     <Bot className="w-3.5 h-3.5 text-green-600" />
                   </div>
-                  <div className="flex items-center gap-1">
-                    <span className="text-sm text-gray-500 mr-2">
-                      Assistant is typing
-                    </span>
-                    <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-green-500 rounded-full animate-bounce"></div>
-                      <div
-                        className="w-2 h-2 bg-green-500 rounded-full animate-bounce"
-                        style={{ animationDelay: "0.1s" }}
-                      ></div>
-                      <div
-                        className="w-2 h-2 bg-green-500 rounded-full animate-bounce"
-                        style={{ animationDelay: "0.2s" }}
-                      ></div>
-                    </div>
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-green-500 rounded-full animate-bounce"></div>
+                    <div className="w-2 h-2 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                    <div className="w-2 h-2 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
                   </div>
                 </div>
               </Card>
@@ -338,30 +570,10 @@ export default function Chat() {
             <Input
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Type your message or vehicle number..."
-              className="w-full px-4 py-3 pr-20 border-gray-200 focus:border-green-500 focus:ring-green-500 rounded-2xl text-sm shadow-sm transition-all duration-200 focus:shadow-md"
+              placeholder={`Ask about ${selectedVehicle}'s challans...`}
+              className="w-full px-4 py-3 pr-12 border-gray-200 focus:border-green-500 focus:ring-green-500 rounded-2xl text-sm shadow-sm transition-all duration-200 focus:shadow-md"
               disabled={isLoading}
             />
-            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 flex gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 p-0 text-gray-400 hover:text-green-600 transition-colors border-0 shadow-none"
-                disabled={isLoading}
-              >
-                <Paperclip className="w-4 h-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 w-8 p-0 text-gray-400 hover:text-green-600 transition-colors border-0 shadow-none"
-                disabled={isLoading}
-              >
-                <Mic className="w-4 h-4" />
-              </Button>
-            </div>
           </div>
           <Button
             type="submit"

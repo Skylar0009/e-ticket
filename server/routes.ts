@@ -140,21 +140,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Chat endpoint with streaming support - now protected and supports multiple vehicles
   app.post("/api/chat", authenticateJWT, async (req, res) => {
     try {
-      const { message, history } = req.body;
+      const { message, vehicleNumber, vehicleChallans, history } = req.body;
 
       if (!message) {
         return res.status(400).json({ error: "Message is required" });
       }
-
-      // Enhanced regex patterns for better detection
-      const vehicleRegex = /[A-Z]{2,3}[-\s]?\d{3,4}/gi;
-      const cnicRegex = /\d{5}[-\s]?\d{7}[-\s]?\d{1}/g;
-      const challanRegex = /CH[-\s]?\d{4}[-\s]?\d{6}/gi;
-
-      // Extract all possible lookup keys
-      const vehicleMatches = message.match(vehicleRegex);
-      const cnicMatches = message.match(cnicRegex);
-      const challanMatches = message.match(challanRegex);
 
       // Set up streaming headers
       res.setHeader("Content-Type", "text/event-stream");
@@ -163,80 +153,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "Cache-Control");
 
-      // REPLACED WITH DEBUG VERSION: Vehicle lookup section
+      // Build context data for vehicle challans
       let contextData = "";
-      let foundChallans = [];
-
-      // Enhanced lookup logic with debugging
-      if (vehicleMatches && vehicleMatches.length > 0) {
-        console.log("🔍 Detected vehicle numbers:", vehicleMatches);
-
-        // Try each detected vehicle number
-        for (const vehicleMatch of vehicleMatches) {
-          const normalizedVehicle = vehicleMatch
-            .replace(/[-\s]/g, " ")
-            .toUpperCase();
-          console.log(
-            `🔍 Processing vehicle: "${vehicleMatch}" → normalized: "${normalizedVehicle}"`,
-          );
-
-          const challan = await getChallanByVehicleNumber(normalizedVehicle);
-
-          if (challan) {
-            console.log(`✅ Found challan for ${normalizedVehicle}:`, challan);
-            foundChallans.push(challan);
-          } else {
-            console.log(`❌ No challan found for ${normalizedVehicle}`);
-
-            // Let's also try some variations to debug format issues
-            const variations = [
-              vehicleMatch.toUpperCase(), // Original format
-              vehicleMatch.replace(/[-\s]/g, "").toUpperCase(), // No spaces/dashes
-              vehicleMatch.replace(/[-\s]/g, "-").toUpperCase(), // With dashes
-              vehicleMatch.replace(/\s/g, "").toUpperCase(), // No spaces only
-            ];
-
-            console.log(
-              `🔍 Trying variations for ${vehicleMatch}:`,
-              variations,
-            );
-
-            for (const variation of variations) {
-              if (variation !== normalizedVehicle) {
-                // Don't repeat the same query
-                console.log(` Testing: "${variation}"`);
-                const variationResult =
-                  await getChallanByVehicleNumber(variation);
-                if (variationResult) {
-                  console.log(
-                    `✅ Found with variation "${variation}":`,
-                    variationResult,
-                  );
-                  foundChallans.push(variationResult);
-                  break;
-                }
-              }
-            }
-          }
-        }
-      }
-
-      // Build context data for all found challans
-      if (foundChallans.length > 0) {
-        contextData = `Found ${foundChallans.length} vehicle(s):\n`;
-
-        foundChallans.forEach((challan, index) => {
-          contextData += `
-Vehicle ${index + 1}: ${challan.vehicleNumber}
-- Violation: ${challan.violationType}
-- Fine Amount: ${challan.fineAmount}
-- Location: ${challan.location}
-- Date & Time: ${challan.dateTime}
-- Status: ${challan.status}
-- Challan Number: ${challan.challanNumber}
-- Evidence Available: ${challan.evidenceAvailable ? "Yes - Photo/video evidence available" : "No evidence available"}
-- Payment Link: ${challan.paymentLink}
-`;
+      if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
+        contextData = `Current Vehicle: ${vehicleNumber}\n`;
+        contextData += `Total Challans: ${vehicleChallans.length}\n\n`;
+        
+        vehicleChallans.forEach((challan, index) => {
+          contextData += `Challan ${index + 1}:\n`;
+          contextData += `- Challan No: ${challan.challanNo}\n`;
+          contextData += `- Violation: ${challan.violationType}\n`;
+          contextData += `- Fine Amount: PKR ${challan.penalty}\n`;
+          contextData += `- Location: ${challan.placeOfViolation}\n`;
+          contextData += `- Date: ${challan.dueDate}\n`;
+          contextData += `- Status: ${challan.paid ? "PAID" : "UNPAID"}\n`;
+          contextData += `- Owner: ${challan.owner}\n`;
+          contextData += `- Vehicle: ${challan.make} ${challan.year}\n\n`;
         });
       }
 

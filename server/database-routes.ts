@@ -15,7 +15,7 @@ export function registerDatabaseRoutes(app: Express) {
       let query = db.select().from(challans);
       
       if (search) {
-        query = query.where(
+        query = db.select().from(challans).where(
           sql`${challans.vehicleNumber} ILIKE ${`%${search}%`} OR 
               ${challans.owner} ILIKE ${`%${search}%`} OR 
               ${challans.violationType} ILIKE ${`%${search}%`}`
@@ -107,7 +107,35 @@ export function registerDatabaseRoutes(app: Express) {
     }
   });
 
-  // Get specific challan by vehicle number
+  // Get all challans for a specific vehicle number
+  app.get("/api/challans/vehicle/:vehicleNumber", async (req, res) => {
+    try {
+      const vehicleNumber = req.params.vehicleNumber.toUpperCase();
+      const challansForVehicle = await db
+        .select()
+        .from(challans)
+        .where(eq(challans.vehicleNumber, vehicleNumber))
+        .orderBy(desc(challans.createdAt));
+
+      if (!challansForVehicle.length) {
+        return res.status(404).json({ error: 'No challans found for this vehicle' });
+      }
+
+      res.json({ 
+        vehicleNumber,
+        challans: challansForVehicle,
+        totalChallans: challansForVehicle.length,
+        paidChallans: challansForVehicle.filter(c => c.paid).length,
+        unpaidChallans: challansForVehicle.filter(c => !c.paid).length,
+        totalPenalty: challansForVehicle.reduce((sum, c) => sum + c.penalty, 0)
+      });
+    } catch (error) {
+      console.error('Error fetching vehicle challans:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // Get specific challan by vehicle number (backward compatibility)
   app.get("/api/challans/:vehicleNumber", async (req, res) => {
     try {
       const vehicleNumber = req.params.vehicleNumber.toUpperCase();
