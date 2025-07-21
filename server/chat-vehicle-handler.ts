@@ -4,7 +4,7 @@ import { verifyVehicleAccess, checkVehicleExists, getVehicleOwnerCnic } from "./
  * Enhanced chat handler for vehicle number queries with ownership verification
  */
 export class ChatVehicleHandler {
-  
+
   /**
    * Check if user message contains a vehicle number query
    */
@@ -30,7 +30,7 @@ export class ChatVehicleHandler {
     authorized: boolean;
   }> {
     const queriedVehicle = this.containsVehicleNumber(message);
-    
+
     if (!queriedVehicle) {
       return {
         needsVehicleSwitch: false,
@@ -52,14 +52,18 @@ export class ChatVehicleHandler {
 
     // Verify ownership
     const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
-    
+
     if (!verification.authorized) {
       return {
         needsVehicleSwitch: false,
         vehicleNumber: queriedVehicle,
-        response: `I cannot show you details for vehicle ${queriedVehicle} as it is registered under a different CNIC. This information is confidential. 
+        response: `I'm sorry, but I cannot provide information about vehicle ${queriedVehicle} due to confidentiality and privacy protection policies. I can only show challan details for vehicles that are registered under your CNIC number.
 
-If you own this vehicle, please add it to your account through Profile Settings > Vehicle Management.`,
+If ${queriedVehicle} belongs to you, please add it to your account through Profile Settings > Vehicle Management. 
+
+The vehicle information I have access to is for ${currentVehicle || 'your registered vehicles only'}.
+
+Would you like me to help you with information about your registered vehicles instead?`,
         authorized: false
       };
     }
