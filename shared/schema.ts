@@ -131,8 +131,8 @@ export const vehicleFormSchema = z.object({
 });
 
 export const authFormSchema = z.object({
-  cnic: z.string().regex(/^\d{13}$/, "CNIC must be exactly 13 digits"),
+  cnic: cnicSchema,
   password: z.string().min(6, "Password must be at least 6 characters"),
   fullName: z.string().min(2, "Full name is required").optional(),
-  phoneNumber: z.string().regex(/^3\d{9}$/, "Invalid Pakistani phone number").optional(),
+  phoneNumber: z.string().regex(/^(\+92|0)?3\d{9}$/, "Invalid Pakistani phone number").optional(),
 });
