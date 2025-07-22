@@ -124,7 +124,7 @@ const VehicleManagement: React.FC = () => {
     );
   }
 
-  console.log('VehicleManagement component rendering');
+  // Remove debug log
   
   return (
     <PageContainer>

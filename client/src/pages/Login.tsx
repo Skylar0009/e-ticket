@@ -66,14 +66,14 @@ const Login: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [currentCnic, setCurrentCnic] = useState('');
 
-  // Redirect if already authenticated - always to vehicle selection for returning users
+  // Redirect if already authenticated - always to chat page (vehicle selection interface)
   useEffect(() => {
     if (isAuthenticated) {
-      console.log('User is authenticated, redirecting to vehicles page');
+      console.log('User is authenticated, redirecting to chat page');
       // Clear any existing vehicle selection to force user to choose again
       localStorage.removeItem('selectedVehicle');
       localStorage.removeItem('returnToChatAfterNavigation');
-      setLocation('/vehicles');
+      setLocation('/chat');
     }
   }, [isAuthenticated, setLocation]);
 
@@ -146,10 +146,10 @@ const Login: React.FC = () => {
           localStorage.removeItem('selectedVehicle');
           localStorage.removeItem('returnToChatAfterNavigation');
           login(result.token, result.user);
-          // Force navigation to vehicles page
+          // Force navigation to chat page (vehicle selection interface)
           setTimeout(() => {
-            console.log('Forcing navigation to /vehicles');
-            setLocation('/vehicles');
+            console.log('Forcing navigation to /chat');
+            setLocation('/chat');
           }, 100);
         }, 500);
       } else {
@@ -181,10 +181,15 @@ const Login: React.FC = () => {
         const result = await response.json();
         setSuccess('Registration successful! Redirecting...');
         setTimeout(() => {
-          // For new registrations, also redirect to vehicle selection
+          // For new registrations, also redirect to chat (vehicle selection interface)
           localStorage.removeItem('selectedVehicle');
           localStorage.removeItem('returnToChatAfterNavigation');
           login(result.token, result.user);
+          // Force navigation to chat page
+          setTimeout(() => {
+            console.log('Registration successful, forcing navigation to /chat');
+            setLocation('/chat');
+          }, 100);
         }, 500);
       } else {
         const errorData = await response.json();

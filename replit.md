@@ -5,11 +5,12 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 22, 2025)
 
-### ✅ Enhanced Navigation Flow Implementation
+### ✅ Enhanced Navigation Flow Implementation  
 - **Proper Navigation Logic**: Implemented exact user specification for navigation flow
-  - Sign Up → Vehicle Management → Assistant (Vehicle List) → Chatbot
+  - Sign Up → Chat (Vehicle Selection Interface) → Chatbot
+  - Login → Chat (Vehicle Selection Interface) → Chatbot  
   - Chat History/Settings return: Preserves selected vehicle and returns to chatbot query page
-  - Logout redirect: On next login, redirect to Assistant Page (Vehicle List)
+  - Logout redirect: On next login, redirect to Chat Page (Vehicle Selection Interface)
 - **Smart State Preservation**: Added localStorage flags to track navigation context
   - `returnToChatAfterNavigation`: Tracks when user navigated from chat to settings/history
   - `selectedVehicle`: Preserved across navigation to maintain chat context
