@@ -22,6 +22,10 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
   - Uses professional greetings and numbered options for user actions
   - Maintains Pakistan-specific context (JazzCash, Easypaisa, PKR currency)
   - Ends conversations with safety reminders ("Drive safely!", "Stay safe!")
+- **Removed Language Matching Logic**: AI responses now controlled entirely by system prompt
+  - No automatic language detection for response formatting
+  - Language handling controlled by the system prompt instructions
+  - Simplified codebase with cleaner prompt management
 - **Database Schema Fixes**: Added missing imports and type definitions for challans management in storage interface
 
 ### ✅ Humanized Chat System with Smart Validation (Previous)
