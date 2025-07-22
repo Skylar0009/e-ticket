@@ -314,13 +314,10 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     return `PKR ${amount.toLocaleString()}`;
   };
 
-  // Show loading if no vehicle is selected yet
+  // Redirect to vehicle selection if no vehicle is selected
   if (!selectedVehicle) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
-      </div>
-    );
+    window.location.href = '/vehicles';
+    return null;
   }
 
   // Chat View with Selected Vehicle
