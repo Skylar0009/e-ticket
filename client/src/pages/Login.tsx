@@ -71,6 +71,7 @@ const Login: React.FC = () => {
     if (isAuthenticated) {
       // Clear any existing vehicle selection to force user to choose again
       localStorage.removeItem('selectedVehicle');
+      localStorage.removeItem('returnToChatAfterNavigation');
       setLocation('/vehicles');
     }
   }, [isAuthenticated, setLocation]);
@@ -139,8 +140,9 @@ const Login: React.FC = () => {
         const result = await response.json();
         setSuccess('Login successful! Redirecting...');
         setTimeout(() => {
-          // Clear vehicle selection for returning users
+          // Clear vehicle selection and navigation flags for returning users
           localStorage.removeItem('selectedVehicle');
+          localStorage.removeItem('returnToChatAfterNavigation');
           login(result.token, result.user);
         }, 500);
       } else {
@@ -172,6 +174,9 @@ const Login: React.FC = () => {
         const result = await response.json();
         setSuccess('Registration successful! Redirecting...');
         setTimeout(() => {
+          // For new registrations, also redirect to vehicle selection
+          localStorage.removeItem('selectedVehicle');
+          localStorage.removeItem('returnToChatAfterNavigation');
           login(result.token, result.user);
         }, 500);
       } else {
