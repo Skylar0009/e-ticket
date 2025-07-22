@@ -49,7 +49,9 @@ export default function VehicleSelection() {
 
     localStorage.setItem('selectedVehicle', vehicleNumber);
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
-    setLocation('/chat');
+    
+    // Navigate to chat page
+    window.location.href = '/chat';
   };
 
   const handleAddVehicle = () => {
@@ -157,17 +159,6 @@ export default function VehicleSelection() {
                 </div>
               </Card>
             ))}
-            
-            {/* Add Vehicle Button */}
-            <Card
-              className="p-4 border-2 border-dashed border-green-300 hover:border-green-400 hover:bg-green-50 transition-all duration-200 rounded-xl cursor-pointer"
-              onClick={handleAddVehicle}
-            >
-              <div className="flex items-center justify-center gap-3 text-green-600">
-                <Plus className="w-5 h-5" />
-                <span className="font-medium">Add Another Vehicle</span>
-              </div>
-            </Card>
           </div>
         ) : (
           <div className="text-center py-8">
