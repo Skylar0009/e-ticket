@@ -362,7 +362,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               
               if (hasDisputeKeyword) {
                 if (challan.disputeRaised) {
-                  validationMessage = `You've already submitted a dispute for this challan. It is currently marked as ${challan.disputeStatus}.`;
+                  validationMessage = `You've already submitted a dispute for this challan. It is currently marked as ${challan.disputeStatus}. You'll be notified once it is reviewed.`;
                   break;
                 }
                 // For new disputes, provide basic challan information
@@ -372,7 +372,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 • Violation: ${challan.violationType}
 • Fine Amount: PKR ${challan.penalty}
 
-Please briefly state the reason for disputing this challan.`;
+Please briefly explain why you believe this challan is incorrect.`;
                 break;
               }
               
@@ -405,7 +405,7 @@ Please briefly state the reason for disputing this challan.`;
                     break;
                   }
                 } else {
-                  validationMessage = `Please provide a valid reason that clearly explains why this challan may be incorrect. The violation recorded is '${challan.violationType}'.`;
+                  validationMessage = `Please provide a valid reason that clearly explains why this challan may be incorrect. The recorded violation is '${challan.violationType}'.`;
                   break;
                 }
               }
@@ -418,9 +418,9 @@ Please briefly state the reason for disputing this challan.`;
               
               if (hasStatusKeyword) {
                 if (challan.disputeRaised) {
-                  validationMessage = `Your dispute for Challan No. ${challan.challanNo} is currently marked as ${challan.disputeStatus}. You'll be notified once it's resolved. Thank you for your patience.`;
+                  validationMessage = `Your dispute for Challan No. ${challan.challanNo} is currently marked as ${challan.disputeStatus}. You'll be notified once a decision is made.`;
                 } else {
-                  validationMessage = `No dispute has been submitted for this challan yet. Would you like to raise a dispute?`;
+                  validationMessage = `No dispute has been submitted for this challan yet. Would you like to raise one now?`;
                 }
                 break;
               }
