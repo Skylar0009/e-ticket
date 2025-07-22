@@ -28,6 +28,63 @@ const genAI = process.env.GEMINI_API_KEY
 
 // Use imported functions from humanized-prompts.ts
 
+// AI-powered dispute reason validation function
+async function validateDisputeReason(reason: string, challan: any): Promise<boolean> {
+  if (!genAI) {
+    // Basic validation when no AI available
+    const reasonLower = reason.toLowerCase();
+    const validIndicators = [
+      'was not', 'wasn\'t', 'incorrect', 'wrong', 'false', 'mistake', 'error',
+      'not guilty', 'not my fault', 'emergency', 'medical', 'stolen', 'borrowed',
+      'speed limit', 'max speed', 'technical', 'camera', 'malfunction'
+    ];
+    return validIndicators.some(indicator => reasonLower.includes(indicator)) && reason.length > 15;
+  }
+
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+    const validationPrompt = `
+You are validating a dispute reason for a traffic challan. Determine if the reason is valid and relevant.
+
+Challan Details:
+- Violation: ${challan.violationType}
+- Fine: PKR ${challan.penalty}
+- Vehicle: ${challan.vehicleNumber}
+- Location: ${challan.placeOfViolation}
+
+User's Dispute Reason: "${reason}"
+
+A valid reason should:
+1. Be specific and relevant to the violation type
+2. Provide a clear explanation of why the challan is disputed
+3. Not be vague or unrelated (like "I didn't do it" or "This is wrong")
+4. Show genuine grounds for dispute (technical issues, emergency situations, incorrect details, etc.)
+
+Examples of VALID reasons:
+- "I was not overspeeding, my vehicle's maximum speed is 60km/h and the limit was 80km/h"
+- "This was a medical emergency, I was rushing to hospital"
+- "The vehicle was stolen at the time of violation"
+- "The camera captured the wrong vehicle number"
+
+Examples of INVALID reasons:
+- "I don't agree"
+- "This is wrong"
+- "I didn't do it"
+- "Not fair"
+
+Respond with only "VALID" or "INVALID".
+`;
+
+    const result = await model.generateContent(validationPrompt);
+    const response = result.response.text().trim().toUpperCase();
+    return response.includes('VALID');
+  } catch (error) {
+    console.error('Error validating dispute reason:', error);
+    // Fallback to basic validation
+    return reason.length > 15 && !['wrong', 'incorrect', 'not fair', 'i didn\'t do it'].includes(reason.toLowerCase());
+  }
+}
+
 // Helper function to get challan data from PostgreSQL - UPDATED WITH DEBUG LOGGING
 async function getChallanByVehicleNumber(vehicleNumber: string) {
   try {
@@ -285,20 +342,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
               
               if (hasDisputeKeyword) {
                 if (challan.disputeRaised) {
-                  validationMessage = getDisputeValidationMessage(challan, message);
+                  validationMessage = `A dispute has already been submitted for this challan. It is currently marked as ${challan.disputeStatus}.`;
                   break;
                 }
-                // For new disputes, provide challan acknowledgment  
-                validationMessage = `I can help you dispute the challan for vehicle ${challan.vehicleNumber}.
-
-Challan Details:
-• Challan Number: ${challan.challanNo}
+                // For new disputes, provide basic challan information
+                validationMessage = `Challan Information:
+• Vehicle: ${challan.vehicleNumber}
 • Date: ${challan.dueDate}
 • Violation: ${challan.violationType}
 • Fine Amount: PKR ${challan.penalty}
-• Location: ${challan.placeOfViolation}
 
-To proceed with the dispute, please provide a brief reason for disputing this challan.`;
+Please briefly state the reason for disputing this challan.`;
                 break;
               }
               
@@ -315,27 +369,24 @@ To proceed with the dispute, please provide a brief reason for disputing this ch
               
               // If user is providing what seems like a dispute reason and challan exists
               if (hasDisputeReasonKeywords && !challan.disputeRaised && !challan.paid && message.length > 10) {
-                // This looks like a dispute reason - process it automatically
-                try {
-                  const disputeResult = await storage.raiseChallanDispute(challan.id, message);
-                  if (disputeResult) {
-                    validationMessage = `Thank you for the information. I'm submitting your dispute now...
-
-✅ Dispute submitted successfully!
-• Your dispute has been forwarded to:
-  - Evidence Verification Department
-  - Traffic Investigation Unit  
-  - Dispute Resolution Cell
-• Current Status: Pending
-• Reference: Challan #${challan.challanNo}
-• You'll receive updates on dispute progress
-
-Drive safely!`;
+                // Validate the reason with AI before processing
+                const isValidReason = await validateDisputeReason(message, challan);
+                
+                if (isValidReason) {
+                  try {
+                    const disputeResult = await storage.raiseChallanDispute(challan.id, message);
+                    if (disputeResult) {
+                      validationMessage = `Your dispute has been submitted successfully. It will be reviewed, and you'll receive an update within 72 hours.`;
+                      break;
+                    }
+                  } catch (error) {
+                    console.error('Error auto-submitting dispute:', error);
+                    validationMessage = `Unable to submit dispute at this time. Please try again later.`;
                     break;
                   }
-                } catch (error) {
-                  console.error('Error auto-submitting dispute:', error);
-                  // Continue with normal AI processing if auto-submission fails
+                } else {
+                  validationMessage = `Please provide a valid reason that clearly explains why you believe this challan is incorrect.`;
+                  break;
                 }
               }
               
@@ -346,20 +397,16 @@ Drive safely!`;
               );
               
               if (hasStatusKeyword && challan.disputeRaised) {
-                validationMessage = `Here's the current status of your dispute:
-
-Challan: ${challan.challanNo} (${challan.vehicleNumber})
-Dispute Status: ${challan.disputeStatus}
-Submitted: ${new Date(challan.disputeDate).toLocaleDateString()}
-
-${challan.disputeStatus === 'Pending' ? 
-  'Your dispute is being reviewed by our departments. You\'ll receive an update within 72 hours.' :
+                const statusMessage = challan.disputeStatus === 'Pending' ? 
+  'Your dispute is being reviewed. You\'ll receive an update within 72 hours.' :
   challan.disputeStatus === 'In Review' ? 
   'Your dispute is currently under investigation. We\'ll contact you with the decision soon.' :
-  'Your dispute has been processed.'
-}
+  'Your dispute has been processed.';
+                
+                validationMessage = `Dispute Status: ${challan.disputeStatus}
+Submitted: ${new Date(challan.disputeDate).toLocaleDateString()}
 
-Drive safely!`;
+${statusMessage}`;
                 break;
               }
             }

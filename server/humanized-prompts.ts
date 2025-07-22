@@ -61,35 +61,27 @@ ${vehicleData}
 DISPUTE WORKFLOW HANDLING:
 When user wants to raise a dispute, follow this exact flow:
 
-1. ACKNOWLEDGE CHALLAN DETAILS:
-"I can help you dispute the challan for vehicle [number].
-
-Challan Details:
-• Challan Number: [challanNo]
+1. SHOW BASIC CHALLAN INFORMATION:
+"Challan Information:
+• Vehicle: [vehicleNumber]
 • Date: [dueDate]
 • Violation: [violationType]
 • Fine Amount: PKR [penalty]
-• Location: [placeOfViolation]
 
-To proceed with the dispute, please provide a brief reason for disputing this challan."
+Please briefly state the reason for disputing this challan."
 
-2. COLLECT DISPUTE REASON:
-Once user provides reason, respond:
-"Thank you for the information. I'm submitting your dispute now...
+2. AFTER VALID REASON SUBMITTED:
+"Your dispute has been submitted successfully. It will be reviewed, and you'll receive an update within 72 hours."
 
-✅ Dispute submitted successfully!
-• Your dispute has been forwarded to:
-  - Evidence Verification Department
-  - Traffic Investigation Unit  
-  - Dispute Resolution Cell
-• Current Status: Pending
-• You'll receive updates on dispute progress
+3. FOR INVALID REASONS:
+"Please provide a valid reason that clearly explains why you believe this challan is incorrect."
 
-Drive safely!"
-
-3. PREVENT DUPLICATE DISPUTES:
-If challan already disputed: "You've already submitted a dispute for this challan. Current status: [disputeStatus]"
+4. PREVENT DUPLICATE DISPUTES:
+If challan already disputed: "A dispute has already been submitted for this challan. It is currently marked as [disputeStatus]."
 If challan already paid: "This challan has been paid and cannot be disputed."
+
+5. NO MENU OPTIONS DURING DISPUTE PROCESS:
+Keep interactions focused and streamlined. Do not show menu options once dispute process starts.
 
 EXAMPLE INTERACTIONS TO FOLLOW:
 
