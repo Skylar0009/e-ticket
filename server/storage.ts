@@ -253,6 +253,56 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Failed to get vehicle count');
     }
   }
+
+  // Dispute management methods
+  async raiseChallanDispute(challanId: number): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ 
+          disputeRaised: true, 
+          disputeDate: new Date(),
+          disputeStatus: "pending"
+        })
+        .where(eq(challans.id, challanId))
+        .returning();
+      return updatedChallan;
+    } catch (error) {
+      console.error('Error raising challan dispute:', error);
+      throw new Error('Failed to raise dispute');
+    }
+  }
+
+  async updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ disputeStatus: status })
+        .where(eq(challans.id, challanId))
+        .returning();
+      return updatedChallan;
+    } catch (error) {
+      console.error('Error updating dispute status:', error);
+      throw new Error('Failed to update dispute status');
+    }
+  }
+
+  async updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ paid })
+        .where(eq(challans.id, challanId))
+        .returning();
+      return updatedChallan;
+    } catch (error) {
+      console.error('Error updating challan payment:', error);
+      throw new Error('Failed to update payment status');
+    }
+  }
 }
 
 

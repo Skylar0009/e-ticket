@@ -12,6 +12,13 @@ import { registerAuthRoutes, authenticateJWT } from "./auth";
 import { verifyVehicleAccess, checkVehicleExists } from "./vehicle-verification";
 import { ChatVehicleHandler, VEHICLE_VERIFICATION_PROMPT } from "./chat-vehicle-handler";
 import { ChatHistoryService } from "./chat-history-service";
+import { 
+  getHumanizedSystemPrompt, 
+  getChallanStatusPrompt, 
+  getPaymentValidationMessage, 
+  getDisputeValidationMessage,
+  getConversationalResponse 
+} from "./humanized-prompts";
 
 // Initialize Gemini AI
 const genAI = process.env.GEMINI_API_KEY
@@ -238,24 +245,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
             throw new Error("No available Gemini models");
           }
 
-          // Build enhanced conversation context with user personalization
-          let conversationContext = systemPrompt + "\n\n";
+          // Check for payment/dispute validation first
+          let validationMessage = "";
+          if (vehicleChallans && vehicleChallans.length > 0) {
+            for (const challan of vehicleChallans) {
+              // Check for payment attempts on paid challans
+              if (message.toLowerCase().includes("pay") && challan.paid) {
+                validationMessage = getPaymentValidationMessage(challan);
+                break;
+              }
+              // Check for dispute attempts on already disputed challans
+              if (message.toLowerCase().includes("dispute") && challan.disputeRaised) {
+                validationMessage = getDisputeValidationMessage(challan);
+                break;
+              }
+            }
+          }
+
+          // If validation message exists, return it immediately
+          if (validationMessage) {
+            res.write(`data: ${JSON.stringify({ chunk: validationMessage, done: true, fullResponse: validationMessage })}\n\n`);
+            res.end();
+            return;
+          }
+
+          // Build enhanced conversation context with humanized prompts
+          let conversationContext = getHumanizedSystemPrompt(userContext, contextData);
           
-          // Add user personalization context
-          conversationContext += userContext + "\n\n";
+          // Add challan status warnings for AI context
+          if (vehicleChallans && vehicleChallans.length > 0) {
+            vehicleChallans.forEach((challan: any) => {
+              conversationContext += getChallanStatusPrompt(challan);
+            });
+          }
 
-          // Add specific instructions for humanized responses
-          conversationContext += `PERSONALIZATION INSTRUCTIONS:
-- Use the user's preferred communication style and language
-- Reference their previous queries and interaction patterns when relevant
-- Remember their frequently accessed vehicles and topics
-- Provide contextual responses based on their history
-- Be consistent with their established preferences
+          // Add conversation instructions
+          conversationContext += `
 
-If you are provided structured user information, use it to give clear and polite replies in plain English. If no data is available, kindly inform the user and help them with next steps.
-
-Do not return markdown or symbols like *, #, or _.
-Respond in plain, polite English with empathy.
+RESPONSE GUIDELINES:
+- Do not return markdown or symbols like *, #, or _.  
+- Respond in plain, polite English with empathy.
+- Use natural conversational flow without templates.
 
 ---
 `;

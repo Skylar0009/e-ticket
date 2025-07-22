@@ -25,6 +25,9 @@ export const challans = pgTable("challans", {
   year: text("year").notNull(),
   paid: boolean("paid").notNull().default(false),
   cnic: text("cnic").notNull(), // Added CNIC column
+  disputeRaised: boolean("dispute_raised").default(false),
+  disputeDate: timestamp("dispute_date"),
+  disputeStatus: text("dispute_status"), // pending, approved, rejected
   createdAt: timestamp("created_at").defaultNow(),
 });
 
