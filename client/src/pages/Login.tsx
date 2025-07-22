@@ -105,7 +105,7 @@ const Login: React.FC = () => {
       if (response.ok) {
         const result = await response.json();
         setCurrentCnic(data.cnic);
-        
+
         if (result.exists) {
           setSuccess('CNIC found! Please enter your password.');
           loginForm.setValue('cnic', data.cnic);
@@ -141,16 +141,12 @@ const Login: React.FC = () => {
         const result = await response.json();
         setSuccess('Login successful! Redirecting...');
         setTimeout(() => {
-
-          // Clear vehicle selection and navigation flags for returning users
+          console.log('Login successful, clearing localStorage and calling login function');
+          // Clear all vehicle-related data to prevent cross-user contamination
           localStorage.removeItem('selectedVehicle');
+          localStorage.removeItem('selectedVehicleUserCnic');
           localStorage.removeItem('returnToChatAfterNavigation');
           login(result.token, result.user);
-          // Force navigation to chat page (vehicle selection interface)
-          setTimeout(() => {
-
-            setLocation('/chat');
-          }, 100);
         }, 500);
       } else {
         const errorData = await response.json();
@@ -181,15 +177,11 @@ const Login: React.FC = () => {
         const result = await response.json();
         setSuccess('Registration successful! Redirecting...');
         setTimeout(() => {
-          // For new registrations, also redirect to chat (vehicle selection interface)
+          // Clear any existing vehicle data for new user
           localStorage.removeItem('selectedVehicle');
+          localStorage.removeItem('selectedVehicleUserCnic');
           localStorage.removeItem('returnToChatAfterNavigation');
           login(result.token, result.user);
-          // Force navigation to chat page
-          setTimeout(() => {
-
-            setLocation('/chat');
-          }, 100);
         }, 500);
       } else {
         const errorData = await response.json();
@@ -252,7 +244,7 @@ const Login: React.FC = () => {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            
+
             {success && (
               <Alert className="border-green-200 bg-green-50 text-green-800 dark:bg-green-900 dark:text-green-200 dark:border-green-700">
                 <AlertDescription>{success}</AlertDescription>

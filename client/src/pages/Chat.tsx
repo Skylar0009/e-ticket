@@ -86,7 +86,7 @@ export default function Chat() {
     if (user && vehicles && vehicles.length > 0) {
       const storedVehicle = localStorage.getItem('selectedVehicle');
       const storedUserCnic = localStorage.getItem('selectedVehicleUserCnic');
-      
+
       // Only restore selected vehicle if it belongs to current user and exists in their vehicle list
       if (storedVehicle && storedUserCnic === user.cnic && vehicles.find(v => v.registrationNumber === storedVehicle)) {
         setSelectedVehicle(storedVehicle);
@@ -278,11 +278,18 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
   };
 
   const handleVehicleSelect = (vehicleNumber: string) => {
+    if (!user) return;
+
+    // Verify this vehicle belongs to the current user
+    const vehicleExists = vehicles?.find(v => v.registrationNumber === vehicleNumber);
+    if (!vehicleExists) {
+      console.error('Attempted to select vehicle not owned by current user');
+      return;
+    }
+
     setSelectedVehicle(vehicleNumber);
-    // Store in localStorage with user CNIC to ensure it's user-specific
     localStorage.setItem('selectedVehicle', vehicleNumber);
-    localStorage.setItem('selectedVehicleUserCnic', user?.cnic || '');
-    setMessages([]); // Clear previous messages
+    localStorage.setItem('selectedVehicleUserCnic', user.cnic);
   };
 
   const handleBackToVehicles = () => {

@@ -113,7 +113,7 @@ export function registerDatabaseRoutes(app: Express) {
     try {
       const vehicleNumber = req.params.vehicleNumber.toUpperCase().trim();
       const userCnic = req.query.cnic as string;
-      console.log(`Looking for challans for vehicle: "${vehicleNumber}"`);
+      console.log(`🔍 Looking for challans for vehicle: "${vehicleNumber}" by user CNIC: ${userCnic}`);
       
       const challansForVehicle = await db
         .select()
@@ -121,7 +121,7 @@ export function registerDatabaseRoutes(app: Express) {
         .where(eq(challans.vehicleNumber, vehicleNumber))
         .orderBy(desc(challans.createdAt));
 
-      console.log(`Found ${challansForVehicle.length} challans for ${vehicleNumber}`);
+      console.log(`📊 Found ${challansForVehicle.length} challans for ${vehicleNumber}`);
 
       if (challansForVehicle.length === 0) {
         return res.json({
@@ -139,7 +139,7 @@ export function registerDatabaseRoutes(app: Express) {
       if (userCnic) {
         const firstChallan = challansForVehicle[0];
         if (firstChallan.cnic !== userCnic) {
-          console.log(`CNIC verification failed. User CNIC: ${userCnic}, Vehicle CNIC: ${firstChallan.cnic}`);
+          console.log(`🚫 CNIC verification failed. User CNIC: ${userCnic}, Vehicle Owner CNIC: ${firstChallan.cnic}`);
           return res.json({
             vehicleNumber,
             challans: [],
@@ -150,6 +150,8 @@ export function registerDatabaseRoutes(app: Express) {
             authorized: false,
             message: "I'm sorry, I cannot provide information for this vehicle as it contains confidential details registered under a different CNIC. Vehicle information is protected for privacy and security reasons."
           });
+        } else {
+          console.log(`✅ CNIC verification successful for ${vehicleNumber}`);
         }
       }
 
