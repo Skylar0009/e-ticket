@@ -168,21 +168,19 @@ export default function ChatHistory() {
               variant="outline" 
               size="sm"
               onClick={() => {
-                const shouldReturnToChat = localStorage.getItem('returnToChatAfterNavigation');
                 const selectedVehicle = localStorage.getItem('selectedVehicle');
                 
-                if (shouldReturnToChat === 'true' && selectedVehicle) {
+                if (selectedVehicle) {
                   // Return to chat with selected vehicle preserved
-                  localStorage.removeItem('returnToChatAfterNavigation');
                   window.location.href = '/chat';
                 } else {
-                  // Default navigation to vehicles page
+                  // Default navigation to vehicle selection page
                   window.location.href = '/vehicles';
                 }
               }}
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Chat
+              Back
             </Button>
             <h1 className="text-2xl font-bold">Chat History & Preferences</h1>
           </div>

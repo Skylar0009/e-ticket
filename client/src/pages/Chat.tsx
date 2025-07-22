@@ -314,145 +314,12 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     return `PKR ${amount.toLocaleString()}`;
   };
 
-  // Vehicle Selection View
+  // Redirect to vehicle selection if no vehicle is selected
   if (!selectedVehicle) {
+    window.location.href = '/vehicles';
     return (
-      <div className="flex flex-col h-screen bg-gradient-to-b from-green-50 to-white">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-green-600 via-green-700 to-green-800 text-white shadow-xl border-b border-green-500/20">
-          <div className="px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="relative">
-                  <div className="w-12 h-12 bg-white/95 rounded-2xl p-2 shadow-lg backdrop-blur-sm">
-                    <img
-                      src={logoPath}
-                      alt="E-Challan Assistant Logo"
-                      className="w-full h-full object-contain rounded-xl"
-                    />
-                  </div>
-                  <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse"></div>
-                </div>
-                <div className="flex flex-col">
-                  <h1 className="font-bold tracking-tight text-[#ffffff]">
-                    E-Challan Assistant
-                  </h1>
-                  <div className="flex items-center gap-2 mt-1">
-                    <div className="flex items-center gap-1">
-                      <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse"></span>
-                      <span className="text-green-100 text-sm font-medium">
-                        Online
-                      </span>
-                    </div>
-                    <span className="text-green-200/70 text-sm">•</span>
-                    <span className="text-green-100 text-sm">
-                      Select Your Vehicle
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <Link href="/profile-settings">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-                >
-                  <Settings className="w-5 h-5" />
-                </Button>
-              </Link>
-            </div>
-          </div>
-          <div className="h-1 bg-gradient-to-r from-green-400 via-green-300 to-green-500"></div>
-        </div>
-
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={`flex ${message.isUser ? "justify-end" : "justify-start"}`}
-            >
-              <div className={`max-w-[85%] ${message.isUser ? "ml-4" : "mr-4"}`}>
-                <Card
-                  className={`p-4 shadow-sm transition-all duration-200 hover:shadow-md ${
-                    message.isUser
-                      ? "bg-green-600 text-white rounded-2xl rounded-br-md border-0"
-                      : "bg-white border border-gray-100 rounded-2xl rounded-bl-md"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    {!message.isUser && (
-                      <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Bot className="w-3.5 h-3.5 text-green-600" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                        {message.content}
-                      </p>
-                      <p
-                        className={`text-xs mt-2 ${
-                          message.isUser ? "text-green-100" : "text-gray-400"
-                        }`}
-                      >
-                        {message.timestamp.toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </p>
-                    </div>
-                    {message.isUser && (
-                      <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <User className="w-3.5 h-3.5 text-white" />
-                      </div>
-                    )}
-                  </div>
-                </Card>
-              </div>
-            </div>
-          ))}
-
-          {/* Vehicle Selection Cards */}
-          {!vehiclesLoading && vehicles && (
-            <div className="px-2">
-              <p className="text-sm text-gray-500 mb-4 text-center font-medium">
-                Select a vehicle to view its challans:
-              </p>
-              <div className="grid gap-3">
-                {vehicles.map((vehicle: Vehicle) => (
-                  <Card
-                    key={vehicle.id}
-                    className="p-4 border border-green-200 hover:bg-green-50 hover:border-green-400 transition-all duration-200 rounded-xl shadow-sm hover:shadow-md cursor-pointer"
-                    onClick={() => handleVehicleSelect(vehicle.registrationNumber)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                        <Car className="w-5 h-5 text-green-600" />
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-green-700">
-                          {vehicle.registrationNumber}
-                        </h3>
-                        <p className="text-sm text-gray-500">
-                          {vehicle.vehicleType} {vehicle.make && `• ${vehicle.make}`} {vehicle.model && `${vehicle.model}`}
-                        </p>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {vehiclesLoading && (
-            <div className="flex justify-center items-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
-            </div>
-          )}
-
-          <div ref={messagesEndRef} />
-        </div>
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
       </div>
     );
   }
@@ -468,7 +335,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={handleBackToVehicles}
+                onClick={() => window.location.href = '/vehicles'}
                 className="text-white hover:bg-white/20 p-2 rounded-lg"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -505,9 +372,6 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                 title="Chat History"
                 className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
                 onClick={() => {
-                  // Save current state to return to chat with selected vehicle
-                  localStorage.setItem('returnToChatAfterNavigation', 'true');
-                  localStorage.setItem('selectedVehicle', selectedVehicle || '');
                   window.location.href = '/chat-history';
                 }}
               >
@@ -518,9 +382,6 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                 size="sm"
                 className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
                 onClick={() => {
-                  // Save current state to return to chat with selected vehicle
-                  localStorage.setItem('returnToChatAfterNavigation', 'true');
-                  localStorage.setItem('selectedVehicle', selectedVehicle || '');
                   window.location.href = '/profile-settings';
                 }}
               >

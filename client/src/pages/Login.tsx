@@ -66,14 +66,13 @@ const Login: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [currentCnic, setCurrentCnic] = useState('');
 
-  // Redirect if already authenticated - always to chat page (vehicle selection interface)
+  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-
-      // Clear any existing vehicle selection to force user to choose again
+      // Clear any existing vehicle selection
       localStorage.removeItem('selectedVehicle');
       localStorage.removeItem('returnToChatAfterNavigation');
-      setLocation('/chat');
+      setLocation('/vehicles');
     }
   }, [isAuthenticated, setLocation]);
 
@@ -181,6 +180,8 @@ const Login: React.FC = () => {
           localStorage.removeItem('selectedVehicle');
           localStorage.removeItem('selectedVehicleUserCnic');
           localStorage.removeItem('returnToChatAfterNavigation');
+          // Set flag to indicate this is a new signup
+          localStorage.setItem('isNewSignup', 'true');
           login(result.token, result.user);
         }, 500);
       } else {

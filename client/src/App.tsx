@@ -8,22 +8,28 @@ import { AuthProvider } from "@/components/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import MobileLayout from "@/components/ui/MobileLayout";
 
-import Login from "@/pages/Login";
-import Chat from "@/pages/Chat";
-import AdminPanel from "@/pages/AdminPanel";
-import VehicleManagement from "@/pages/VehicleManagement";
-import ProfileSettings from "@/pages/ProfileSettings";
-import ChatHistory from "@/pages/ChatHistory";
+import Chat from "./pages/Chat";
+import VehicleManagement from "./pages/VehicleManagement";
+import VehicleSelection from "./pages/VehicleSelection";
+import ProfileSettings from "./pages/ProfileSettings";
+import ChatHistory from "./pages/ChatHistory";
+import Login from "./pages/Login";
+import AdminPanel from "./pages/AdminPanel";
+import NotFound from "./pages/not-found";
+import { AuthProvider } from "./components/AuthContext";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Login} />
-      <Route path="/vehicles" component={() => <ProtectedRoute><VehicleManagement /></ProtectedRoute>} />
+      <Route path="/login" component={Login} />
+      <Route path="/vehicles" component={() => <ProtectedRoute><VehicleSelection /></ProtectedRoute>} />
+      <Route path="/vehicle-management" component={() => <ProtectedRoute><VehicleManagement /></ProtectedRoute>} />
       <Route path="/chat" component={() => <ProtectedRoute><Chat /></ProtectedRoute>} />
-      <Route path="/admin-panel" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
       <Route path="/profile-settings" component={() => <ProtectedRoute><ProfileSettings /></ProtectedRoute>} />
       <Route path="/chat-history" component={() => <ProtectedRoute><ChatHistory /></ProtectedRoute>} />
+      <Route path="/admin" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
   );

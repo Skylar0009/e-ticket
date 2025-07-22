@@ -41,6 +41,15 @@ const VehicleManagement: React.FC = () => {
         title: "Success",
         description: "Vehicle added successfully",
       });
+      
+      // Check if this is a new signup and redirect to vehicle selection
+      const isNewSignup = localStorage.getItem('isNewSignup');
+      if (isNewSignup === 'true') {
+        localStorage.removeItem('isNewSignup');
+        setTimeout(() => {
+          setLocation('/vehicles');
+        }, 1000);
+      }
     },
     onError: (error: any) => {
       toast({
@@ -135,8 +144,16 @@ const VehicleManagement: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setLocation('/chat')}
+                onClick={() => {
+                  const isNewSignup = localStorage.getItem('isNewSignup');
+                  if (isNewSignup === 'true') {
+                    // For new users, stay on vehicle management until they add a vehicle
+                    return;
+                  }
+                  setLocation('/vehicles');
+                }}
                 className="flex items-center gap-2"
+                disabled={localStorage.getItem('isNewSignup') === 'true'}
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back
