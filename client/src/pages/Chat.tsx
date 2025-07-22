@@ -71,6 +71,7 @@ export default function Chat() {
   const { user, token } = useAuth();
   const [selectedVehicle, setSelectedVehicle] = useState<string | null>(() => {
     // Initialize from localStorage to preserve selection across navigation
+    // But only if user has vehicles, otherwise they need to go through vehicle selection
     return localStorage.getItem('selectedVehicle');
   });
   const [messages, setMessages] = useState<Message[]>([]);

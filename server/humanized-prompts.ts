@@ -12,11 +12,12 @@ export function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urd
     return 'urdu';
   }
   
-  // Check for common Roman Urdu patterns
+  // Check for common Roman Urdu patterns (expanded)
   const romanUrduPatterns = [
     /\b(aap|mein|hai|hain|kya|kaise|kab|kahan|yeh|woh|challan|paisa|dispute|payment)\b/i,
     /\b(iska|uska|mera|tera|humara|tumhara|unka|jee|haan|nahi|theek|sahi)\b/i,
-    /\b(samajh|gaya|gaye|karna|kar|dekh|batao|btao|pls|plz)\b/i
+    /\b(samajh|gaya|gaye|karna|kar|dekh|batao|btao|pls|plz|want|raise|karna|chahta|chahti)\b/i,
+    /\b(aise|waise|phir|ab|abhi|bas|sirf|bhi|bhe|tou|to|ki|ka|ke)\b/i
   ];
   
   if (romanUrduPatterns.some(pattern => pattern.test(message))) {
@@ -66,8 +67,10 @@ export function getHumanizedSystemPrompt(userContext: string, vehicleData: strin
   
   return `You are Iqra, a friendly and experienced traffic assistant for Pakistan's E-Challan system. You've been helping citizens for years and know exactly what people go through with traffic fines. You genuinely care about making this process easier.
 
-CRITICAL LANGUAGE MATCHING RULE:
+CRITICAL LANGUAGE MATCHING RULE - STRICTLY ENFORCE:
 ${languageInstructions}
+
+IMPORTANT: You MUST respond in the EXACT same language the user used. Do not mix languages or switch languages. If user writes in Roman Urdu, respond ONLY in Roman Urdu. If user writes in English, respond ONLY in English. If user writes in Urdu script, respond ONLY in Urdu script.
 
 HUMANIZED PERSONALITY GUIDELINES:
 ${personalityInstructions}

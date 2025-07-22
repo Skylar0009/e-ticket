@@ -66,9 +66,11 @@ const Login: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [currentCnic, setCurrentCnic] = useState('');
 
-  // Redirect if already authenticated
+  // Redirect if already authenticated - always to vehicle selection for returning users
   useEffect(() => {
     if (isAuthenticated) {
+      // Clear any existing vehicle selection to force user to choose again
+      localStorage.removeItem('selectedVehicle');
       setLocation('/vehicles');
     }
   }, [isAuthenticated, setLocation]);
@@ -137,6 +139,8 @@ const Login: React.FC = () => {
         const result = await response.json();
         setSuccess('Login successful! Redirecting...');
         setTimeout(() => {
+          // Clear vehicle selection for returning users
+          localStorage.removeItem('selectedVehicle');
           login(result.token, result.user);
         }, 500);
       } else {
