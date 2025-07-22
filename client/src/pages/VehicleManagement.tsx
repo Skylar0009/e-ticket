@@ -36,7 +36,7 @@ const VehicleManagement: React.FC = () => {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/vehicles', user?.id]);
+      queryClient.invalidateQueries({ queryKey: ['/api/vehicles', user?.id] });
       setShowAddForm(false);
       toast({
         title: "Success",
