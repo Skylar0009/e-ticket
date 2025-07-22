@@ -54,8 +54,10 @@ export default function VehicleSelection() {
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
     localStorage.setItem('selectedVehicleUserId', user.id.toString());
     
-    // Navigate to chat page immediately
-    setLocation('/chat');
+    // Navigate to chat page with a small delay to ensure localStorage is set
+    setTimeout(() => {
+      setLocation('/chat');
+    }, 100);
   };
 
   const handleAddVehicle = () => {
