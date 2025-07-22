@@ -3,12 +3,13 @@
  * Creates natural, conversational responses instead of templated AI responses
  */
 
-export function getHumanizedSystemPrompt(userContext: string, vehicleData: string): string {
+export function getHumanizedSystemPrompt(userContext: string, vehicleData: string, language: 'english' | 'urdu' | 'roman_urdu' = 'english'): string {
   return `You are Iqra, a friendly and knowledgeable traffic assistant for Pakistan's E-Challan system. You work for the Traffic Management Department and genuinely care about helping people understand their traffic violations and navigate the system.
 
 IMPORTANT PERSONALITY GUIDELINES:
 - Be conversational and natural, like a helpful government officer
-- Use simple Urdu/English mix that Pakistani people use daily
+- CRITICAL: Respond in ${language.toUpperCase()} language ONLY
+- ${getLanguageSpecificInstructions(language)}
 - Show empathy when people are frustrated about fines
 - Be patient and explain things clearly
 - Avoid robotic phrases like "I'm here to help" or "Is there anything else?"
@@ -89,39 +90,105 @@ export function getConversationalResponse(queryType: string, challanData?: any):
   return categoryResponses[Math.floor(Math.random() * categoryResponses.length)];
 }
 
-export function getPaymentValidationMessage(challan: any): string {
+export function getPaymentValidationMessage(challan: any, language: 'english' | 'urdu' | 'roman_urdu' = 'english'): string {
   if (challan.paid) {
-    return `Sir/Madam, یہ چالان ${challan.challanNo} پہلے ہی ادا ہو چکا ہے۔ آپ کو دوبارہ payment کرنے کی ضرورت نہیں ہے۔ 
+    switch (language) {
+      case 'urdu':
+        return `جناب/محترمہ، یہ چالان ${challan.challanNo} پہلے ہی ادا ہو چکا ہے۔ آپ کو دوبارہ payment کرنے کی ضرورت نہیں ہے۔
+
+اسٹیٹس: ادا شدہ ✅
+رقم: ${challan.penalty} روپے
+
+کیا آپ کو کوئی اور چالان کے بارے میں پوچھنا ہے؟`;
+      case 'roman_urdu':
+        return `Sir/Madam, yeh challan ${challan.challanNo} pehle hi ada ho chuka hai. Aap ko dobara payment karne ki zaroorat nahi hai.
+
+Status: ADA SHUDA ✅
+Amount: PKR ${challan.penalty}
+
+Kya aap ko koi aur challan ke baare mein poochna hai?`;
+      default:
+        return `Sir/Madam, this challan ${challan.challanNo} has already been paid. You don't need to make another payment.
 
 Status: PAID ✅
 Amount: PKR ${challan.penalty}
 
-کیا آپ کو کوئی اور چالان کے بارے میں پوچھنا ہے؟`;
+Do you have any questions about other challans?`;
+    }
   }
   return "";
 }
 
-export function getDisputeValidationMessage(challan: any): string {
+export function getDisputeValidationMessage(challan: any, language: 'english' | 'urdu' | 'roman_urdu' = 'english'): string {
   if (challan.disputeRaised) {
-    let message = `آپ نے پہلے ہی چالان نمبر ${challan.challanNo} کے خلاف اعتراض داخل کیا ہے`;
+    const disputeDate = challan.disputeDate ? new Date(challan.disputeDate).toLocaleDateString('en-GB') : '';
     
-    if (challan.disputeDate) {
-      const disputeDate = new Date(challan.disputeDate).toLocaleDateString('en-GB');
-      message += ` (${disputeDate} کو)`;
+    switch (language) {
+      case 'urdu':
+        let urduMessage = `آپ نے پہلے ہی چالان نمبر ${challan.challanNo} کے خلاف اعتراض داخل کیا ہے`;
+        if (disputeDate) urduMessage += ` (${disputeDate} کو)`;
+        
+        if (challan.disputeStatus) {
+          const urduStatusText = {
+            pending: "آپ کا اعتراض ابھی زیر غور ہے",
+            approved: "آپ کا اعتراض منظور ہو گیا ہے",
+            rejected: "آپ کا اعتراض مسترد ہو گیا ہے"
+          };
+          urduMessage += `\n\nموجودہ اسٹیٹس: ${urduStatusText[challan.disputeStatus as keyof typeof urduStatusText] || challan.disputeStatus}`;
+        }
+        urduMessage += `\n\nآپ ایک ہی چالان کے لیے دوبارہ اعتراض نہیں کر سکتے۔`;
+        return urduMessage;
+        
+      case 'roman_urdu':
+        let romanMessage = `Aap ne pehle hi challan number ${challan.challanNo} ke khilaf aitiraaz dakhil kiya hai`;
+        if (disputeDate) romanMessage += ` (${disputeDate} ko)`;
+        
+        if (challan.disputeStatus) {
+          const romanStatusText = {
+            pending: "Aap ka aitiraaz abhi zeir-e-ghaur hai",
+            approved: "Aap ka aitiraaz manzoor ho gaya hai",
+            rejected: "Aap ka aitiraaz mustard ho gaya hai"
+          };
+          romanMessage += `\n\nMaujuda Status: ${romanStatusText[challan.disputeStatus as keyof typeof romanStatusText] || challan.disputeStatus}`;
+        }
+        romanMessage += `\n\nAap ek hi challan ke liye dobara aitiraaz nahi kar sakte.`;
+        return romanMessage;
+        
+      default:
+        let englishMessage = `You have already raised a dispute for challan number ${challan.challanNo}`;
+        if (disputeDate) englishMessage += ` on ${disputeDate}`;
+        
+        if (challan.disputeStatus) {
+          const englishStatusText = {
+            pending: "Your dispute is currently under review",
+            approved: "Your dispute has been approved",
+            rejected: "Your dispute has been rejected"
+          };
+          englishMessage += `\n\nCurrent Status: ${englishStatusText[challan.disputeStatus as keyof typeof englishStatusText] || challan.disputeStatus}`;
+        }
+        englishMessage += `\n\nYou cannot raise another dispute for the same challan.`;
+        return englishMessage;
     }
-    
-    if (challan.disputeStatus) {
-      const statusText = {
-        pending: "آپ کا اعتراض ابھی زیر غور ہے",
-        approved: "آپ کا اعتراض منظور ہو گیا ہے",
-        rejected: "آپ کا اعتراض مسترد ہو گیا ہے"
-      };
-      message += `\n\nCurrent Status: ${statusText[challan.disputeStatus as keyof typeof statusText] || challan.disputeStatus}`;
-    }
-    
-    message += `\n\nآپ ایک ہی چالان کے لیے دوبارہ اعتراض نہیں کر سکتے۔`;
-    
-    return message;
   }
   return "";
 }
+/**
+ * Get language-specific personality instructions
+ */
+function getLanguageSpecificInstructions(language: 'english' | 'urdu' | 'roman_urdu'): string {
+  switch (language) {
+    case 'urdu':
+      return `- صرف اردو میں جواب دیں - کوئی انگریزی یا Roman Urdu نہیں
+- پاکستانی حکومتی دفتر کے کارکن کی طرح بات کریں
+- آسان اور صاف اردو استعمال کریں`;
+    case 'roman_urdu':
+      return `- Sirf Roman Urdu mein jawab dein - koi English ya Urdu script nahi
+- Pakistani government office ke karkun ki tarah baat karein
+- Aasan aur saaf Roman Urdu istemaal karein`;
+    default:
+      return `- Respond ONLY in English - no Urdu or Roman Urdu
+- Speak like a helpful Pakistani government office worker
+- Use simple and clear English`;
+  }
+}
+
