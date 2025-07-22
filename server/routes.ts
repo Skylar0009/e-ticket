@@ -182,9 +182,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/vehicles", authenticateJWT, async (req, res) => {
     try {
       const user = (req as any).user;
-      console.log(`Getting vehicles for user: ${user.id} (CNIC: ${user.cnic})`);
       const vehicles = await storage.getUserVehicles(user.id);
-      console.log(`Found ${vehicles.length} vehicles for user ${user.id}:`, vehicles.map(v => v.registrationNumber));
       res.json(vehicles);
     } catch (error) {
       console.error("Error getting vehicles:", error);

@@ -69,11 +69,7 @@ interface VehicleChallansData {
 
 export default function Chat() {
   const { user, token } = useAuth();
-  const [selectedVehicle, setSelectedVehicle] = useState<string | null>(() => {
-    // Initialize from localStorage to preserve selection across navigation
-    // But only if user has vehicles, otherwise they need to go through vehicle selection
-    return localStorage.getItem('selectedVehicle');
-  });
+  const [selectedVehicle, setSelectedVehicle] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -84,6 +80,29 @@ export default function Chat() {
     queryKey: ["/api/vehicles"],
     enabled: !!token,
   });
+
+  // Initialize selectedVehicle from localStorage only for the current user
+  useEffect(() => {
+    if (user && vehicles && vehicles.length > 0) {
+      const storedVehicle = localStorage.getItem('selectedVehicle');
+      const storedUserCnic = localStorage.getItem('selectedVehicleUserCnic');
+      
+      // Only restore selected vehicle if it belongs to current user and exists in their vehicle list
+      if (storedVehicle && storedUserCnic === user.cnic && vehicles.find(v => v.registrationNumber === storedVehicle)) {
+        setSelectedVehicle(storedVehicle);
+      } else {
+        // Clear invalid/outdated selection
+        localStorage.removeItem('selectedVehicle');
+        localStorage.removeItem('selectedVehicleUserCnic');
+        setSelectedVehicle(null);
+      }
+    } else if (user && vehicles && vehicles.length === 0) {
+      // User has no vehicles, clear any stored selection
+      localStorage.removeItem('selectedVehicle');
+      localStorage.removeItem('selectedVehicleUserCnic');
+      setSelectedVehicle(null);
+    }
+  }, [user, vehicles]);
 
   // Fetch challans for selected vehicle with CNIC verification
   const { data: vehicleChallans, isLoading: challansLoading, error } = useQuery<VehicleChallansData>({
@@ -260,7 +279,9 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
 
   const handleVehicleSelect = (vehicleNumber: string) => {
     setSelectedVehicle(vehicleNumber);
-    localStorage.setItem('selectedVehicle', vehicleNumber); // Persist selection
+    // Store in localStorage with user CNIC to ensure it's user-specific
+    localStorage.setItem('selectedVehicle', vehicleNumber);
+    localStorage.setItem('selectedVehicleUserCnic', user?.cnic || '');
     setMessages([]); // Clear previous messages
   };
 

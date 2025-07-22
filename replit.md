@@ -5,6 +5,20 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 22, 2025)
 
+### ✅ Fixed Critical Vehicle Ownership Bug
+- **Root Cause Identified**: Frontend state was persisting vehicle selections across different user logins via localStorage
+- **Backend Working Correctly**: Vehicle filtering by user ID was functioning properly - confirmed through debug logs
+- **Fixed Frontend State Management**: 
+  - Added user-specific vehicle selection persistence using `selectedVehicleUserCnic` 
+  - Vehicle selection now validates against current user's CNIC before restoration
+  - Enhanced logout to clear all vehicle-related localStorage data
+  - Initialize selectedVehicle as null and restore only valid user-owned vehicles
+- **User Isolation**: Each user now only sees vehicles registered under their CNIC/user_id
+- **Database Verification**: Confirmed proper data separation:
+  - User ID 6 (CNIC: 3740533445562) owns: FCN 7579
+  - User ID 3 (CNIC: 3520212345671) owns: AXO 8107, FVQ 1324, QCB 1770, RVF 0108
+  - User ID 7 (CNIC: 3130498765439) owns: no vehicles (correctly shows empty)
+
 ### ✅ Enhanced Navigation Flow Implementation  
 - **Proper Navigation Logic**: Implemented exact user specification for navigation flow
   - Sign Up → Chat (Vehicle Selection Interface) → Chatbot
