@@ -17,7 +17,9 @@ import {
   getChallanStatusPrompt, 
   getPaymentValidationMessage, 
   getDisputeValidationMessage,
-  getConversationalResponse 
+  getConversationalResponse,
+  detectLanguage,
+  getLanguageInstructions
 } from "./humanized-prompts";
 
 // Initialize Gemini AI
@@ -320,12 +322,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             for (const challan of vehicleChallans) {
               // Check for payment attempts on paid challans
               if (message.toLowerCase().includes("pay") && challan.paid) {
-                validationMessage = getPaymentValidationMessage(challan, detectedLanguage);
+                validationMessage = getPaymentValidationMessage(challan, message);
                 break;
               }
               // Check for dispute attempts on already disputed challans
               if (message.toLowerCase().includes("dispute") && challan.disputeRaised) {
-                validationMessage = getDisputeValidationMessage(challan, detectedLanguage);
+                validationMessage = getDisputeValidationMessage(challan, message);
                 break;
               }
             }
@@ -339,7 +341,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // Build enhanced conversation context with humanized prompts
-          let conversationContext = getHumanizedSystemPrompt(userContext, contextData, detectedLanguage);
+          let conversationContext = getHumanizedSystemPrompt(userContext, contextData, message);
           
           // Add challan status warnings for AI context
           if (vehicleChallans && vehicleChallans.length > 0) {
