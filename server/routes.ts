@@ -27,67 +27,7 @@ const genAI = process.env.GEMINI_API_KEY
   ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
   : null;
 
-// Helper function to detect language from user message
-function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urdu' {
-  const text = message.toLowerCase();
-  
-  // Check for Urdu script characters
-  const urduPattern = /[\u0600-\u06FF]/;
-  if (urduPattern.test(message)) {
-    return 'urdu';
-  }
-  
-  // Check for common Roman Urdu words/patterns
-  const romanUrduWords = [
-    'aap', 'meri', 'mera', 'gaari', 'challan', 'jurmana', 'kya', 'hai', 'hein', 'kar', 
-    'karna', 'chahiye', 'main', 'ko', 'ka', 'ki', 'se', 'mein', 'ada', 'kaise',
-    'kitna', 'kab', 'kahan', 'kaun', 'kyun', 'phir', 'ab', 'yahan', 'wahan',
-    'shukriya', 'mashkoor', 'samjha', 'samjhi', 'batao', 'bataiye', 'dekho', 'dekhiye'
-  ];
-  
-  const foundRomanUrdu = romanUrduWords.some(word => text.includes(word));
-  if (foundRomanUrdu) {
-    return 'roman_urdu';
-  }
-  
-  // Default to English
-  return 'english';
-}
-
-// Helper function to get language-specific instructions
-function getLanguageInstructions(language: 'english' | 'urdu' | 'roman_urdu'): string {
-  switch (language) {
-    case 'urdu':
-      return `
-RESPONSE GUIDELINES:
-- اردو میں جواب دیں
-- صاف اور آسان اردو استعمال کریں
-- Markdown یا symbols (* # _) استعمال نہ کریں
-- قدرتی اور دوستانہ انداز میں بات کریں
-- Template والے جوابات سے بچیں
-
-`;
-    case 'roman_urdu':
-      return `
-RESPONSE GUIDELINES:
-- Roman Urdu mein jawab dein
-- Saaf aur aasan Roman Urdu istemaal karein
-- Markdown ya symbols (* # _) istemaal na karein
-- Qudrati aur dostana andaaz mein baat karein
-- Template waale jawaabat se bachein
-
-`;
-    default:
-      return `
-RESPONSE GUIDELINES:
-- Respond in clear, simple English
-- Do not use markdown or symbols like *, #, or _
-- Use natural conversational flow without templates
-- Be empathetic and helpful
-
-`;
-  }
-}
+// Use imported functions from humanized-prompts.ts
 
 // Helper function to get challan data from PostgreSQL - UPDATED WITH DEBUG LOGGING
 async function getChallanByVehicleNumber(vehicleNumber: string) {
@@ -121,7 +61,7 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
       
       challan = allChallans.find(c => 
         c.vehicleNumber.replace(/\s+/g, '').toUpperCase() === cleanSearch
-      );
+      ) || undefined;
     }
 
     if (challan) {
@@ -365,7 +305,7 @@ Total Challans Found: ${vehicleChallans.length}
 Challan Details:
 `;
 
-            vehicleChallans.forEach((challan, index) => {
+            vehicleChallans.forEach((challan: any, index: number) => {
               conversationContext += `
 Challan ${index + 1}:
 - Vehicle: ${challan.vehicleNumber}
@@ -475,7 +415,7 @@ Challan ${index + 1}:
         if (vehicleChallans && vehicleChallans.length > 1) {
           response = `I found ${vehicleChallans.length} challans for vehicle ${vehicleNumber}:\n\n`;
 
-          vehicleChallans.forEach((challan, index) => {
+          vehicleChallans.forEach((challan: any, index: number) => {
             response += `=== Challan ${index + 1} ===
 • Challan Number: ${challan.challanNo}
 • Violation: ${challan.violationType}
