@@ -17,10 +17,10 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
   - All returning users first go to vehicle selection page (/vehicles) after login
   - Vehicle selection is cleared on login to ensure proper flow
   - Users must choose vehicle before accessing chat interface
-- **Strict Language Matching**: Enhanced language detection and response system
-  - Added stronger language matching rules in humanized prompts
-  - Expanded Roman Urdu pattern detection for better accuracy
-  - AI responses now strictly match user's input language (English/Urdu/Roman Urdu)
+- **Natural Communication**: Removed strict language matching to allow natural conversation
+  - AI now responds naturally without rigid language enforcement
+  - Uses natural Pakistani conversation patterns mixing English/Urdu as appropriate
+  - Maintains cultural authenticity while being more flexible
 - **Database Schema Fixes**: Added missing imports and type definitions for challans management in storage interface
 
 ### ✅ Humanized Chat System with Smart Validation (Previous)

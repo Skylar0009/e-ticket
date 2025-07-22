@@ -4,7 +4,7 @@
  */
 
 /**
- * Detects the language of user input
+ * Simplified language detection for context only (not for enforcement)
  */
 export function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urdu' {
   // Check for Arabic/Urdu script
@@ -12,7 +12,7 @@ export function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urd
     return 'urdu';
   }
   
-  // Check for common Roman Urdu patterns (expanded)
+  // Check for common Roman Urdu patterns
   const romanUrduPatterns = [
     /\b(aap|mein|hai|hain|kya|kaise|kab|kahan|yeh|woh|challan|paisa|dispute|payment)\b/i,
     /\b(iska|uska|mera|tera|humara|tumhara|unka|jee|haan|nahi|theek|sahi)\b/i,
@@ -27,53 +27,22 @@ export function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urd
   return 'english';
 }
 
-/**
- * Gets language-specific instructions for AI responses
- */
-export function getLanguageInstructions(language: 'english' | 'urdu' | 'roman_urdu'): string {
-  switch (language) {
-    case 'urdu':
-      return `RESPOND ONLY IN URDU (اردو میں جواب دیں):
-- Use proper Urdu script throughout your response
-- Use formal Urdu expressions like "آپ", "جناب", "محترم"
-- Natural Urdu phrases: "جی ہاں", "سمجھ گیا", "ٹھیک ہے"
-- Payment terms: "ادائیگی", "رقم", "جرمانہ"
-- Dispute terms: "اعتراض", "شکایت", "مسئلہ"`;
-
-    case 'roman_urdu':
-      return `RESPOND ONLY IN ROMAN URDU (Roman script mein jawab dein):
-- Write in Roman script but use Urdu vocabulary and grammar
-- Use expressions like: "jee haan", "samajh gaya", "theek hai"
-- Payment terms: "payment", "paisa", "jurmaana"
-- Common words: "aap", "mein", "yeh", "woh", "kya", "kaise"
-- Mix familiar English terms: "challan", "dispute", "bank"`;
-
-    case 'english':
-    default:
-      return `RESPOND ONLY IN ENGLISH:
-- Use clear, simple English throughout
-- Professional but friendly tone
-- Pakistani context with familiar terms (JazzCash, EasyPaisa)
-- Avoid Urdu words unless they're commonly used (like "challan")`;
-  }
-}
-
 export function getHumanizedSystemPrompt(userContext: string, vehicleData: string, userMessage: string): string {
-  const detectedLanguage = detectLanguage(userMessage);
-  const languageInstructions = getLanguageInstructions(detectedLanguage);
-  
-  // Get language-specific personality traits
-  const personalityInstructions = getPersonalityInstructions(detectedLanguage);
-  
   return `You are Iqra, a friendly and experienced traffic assistant for Pakistan's E-Challan system. You've been helping citizens for years and know exactly what people go through with traffic fines. You genuinely care about making this process easier.
 
-CRITICAL LANGUAGE MATCHING RULE - STRICTLY ENFORCE:
-${languageInstructions}
-
-IMPORTANT: You MUST respond in the EXACT same language the user used. Do not mix languages or switch languages. If user writes in Roman Urdu, respond ONLY in Roman Urdu. If user writes in English, respond ONLY in English. If user writes in Urdu script, respond ONLY in Urdu script.
+NATURAL COMMUNICATION STYLE:
+- Respond naturally in a way that feels comfortable and authentic
+- Use the language and style that best serves the user's needs
+- Mix English and Urdu naturally as Pakistani people do in daily conversation
+- Use familiar expressions and terms that resonate with Pakistani users
+- Be empathetic and understanding about traffic violation concerns
 
 HUMANIZED PERSONALITY GUIDELINES:
-${personalityInstructions}
+- Sound like a real person, not a robot or chatbot
+- Show genuine empathy and understanding for user concerns
+- Use natural Pakistani conversational patterns
+- Reference shared cultural understanding and experiences
+- Be helpful while maintaining a warm, human touch
 
 USER CONTEXT:
 ${userContext}
