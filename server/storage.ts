@@ -17,9 +17,11 @@ export interface IStorage {
   addVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
   deleteVehicle(userId: number, registrationNumber: string): Promise<boolean>;
   getVehicleCount(userId: number): Promise<number>;
-  raiseChallanDispute(challanId: number): Promise<Challan | undefined>;
+  raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined>;
   updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined>;
   updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
+  getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]>;
+  getChallanById(challanId: number): Promise<Challan | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -275,7 +277,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Dispute management methods
-  async raiseChallanDispute(challanId: number): Promise<Challan | undefined> {
+  async raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
     try {
       const { db } = await import("./db");
       const [updatedChallan] = await db
@@ -283,7 +285,7 @@ export class DatabaseStorage implements IStorage {
         .set({ 
           disputeRaised: true, 
           disputeDate: new Date(),
-          disputeStatus: "pending"
+          disputeStatus: "Pending"
         })
         .where(eq(challans.id, challanId))
         .returning();
@@ -321,6 +323,34 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error updating challan payment:', error);
       throw new Error('Failed to update payment status');
+    }
+  }
+
+  async getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]> {
+    try {
+      const { db } = await import("./db");
+      const vehicleChallans = await db.select()
+        .from(challans)
+        .where(eq(challans.vehicleNumber, vehicleNumber))
+        .orderBy(desc(challans.createdAt));
+      return vehicleChallans;
+    } catch (error) {
+      console.error('Error getting challans by vehicle number:', error);
+      throw new Error('Failed to get challans');
+    }
+  }
+
+  async getChallanById(challanId: number): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [challan] = await db.select()
+        .from(challans)
+        .where(eq(challans.id, challanId))
+        .limit(1);
+      return challan;
+    } catch (error) {
+      console.error('Error getting challan by ID:', error);
+      throw new Error('Failed to get challan');
     }
   }
 }

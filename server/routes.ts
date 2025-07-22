@@ -288,7 +288,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   validationMessage = getDisputeValidationMessage(challan, message);
                   break;
                 }
-                // For new disputes, let the AI handle the response through the system prompt
+                // For new disputes, provide challan acknowledgment  
+                validationMessage = `I can help you dispute the challan for vehicle ${challan.vehicleNumber}.
+
+Challan Details:
+• Challan Number: ${challan.challanNo}
+• Date: ${challan.dueDate}
+• Violation: ${challan.violationType}
+• Fine Amount: PKR ${challan.penalty}
+• Location: ${challan.placeOfViolation}
+
+To proceed with the dispute, please provide a brief reason for disputing this challan.`;
+                break;
+              }
+              
+              // Check if this might be a dispute reason (after initial dispute request)
+              const disputeReasonIndicators = [
+                'was not', 'wasn\'t', 'speed limit', 'wrong', 'incorrect', 'false', 'mistake', 
+                'not guilty', 'not my fault', 'technical error', 'camera malfunction',
+                'emergency', 'medical', 'stolen', 'borrowed', 'max speed', 'limit',
+                'nahi tha', 'galat', 'ghalat', 'ghalti'
+              ];
+              const hasDisputeReasonKeywords = disputeReasonIndicators.some(indicator => 
+                message.toLowerCase().includes(indicator.toLowerCase())
+              );
+              
+              // If user is providing what seems like a dispute reason and challan exists
+              if (hasDisputeReasonKeywords && !challan.disputeRaised && !challan.paid && message.length > 10) {
+                // This looks like a dispute reason - process it automatically
+                try {
+                  const disputeResult = await storage.raiseChallanDispute(challan.id, message);
+                  if (disputeResult) {
+                    validationMessage = `Thank you for the information. I'm submitting your dispute now...
+
+✅ Dispute submitted successfully!
+• Your dispute has been forwarded to:
+  - Evidence Verification Department
+  - Traffic Investigation Unit  
+  - Dispute Resolution Cell
+• Current Status: Pending
+• Reference: Challan #${challan.challanNo}
+• You'll receive updates on dispute progress
+
+Drive safely!`;
+                    break;
+                  }
+                } catch (error) {
+                  console.error('Error auto-submitting dispute:', error);
+                  // Continue with normal AI processing if auto-submission fails
+                }
+              }
+              
+              // Check for dispute status inquiries
+              const statusKeywords = ['status', 'update', 'progress', 'کیا حال', 'kya haal', 'haal'];
+              const hasStatusKeyword = statusKeywords.some(keyword => 
+                message.toLowerCase().includes(keyword.toLowerCase())
+              );
+              
+              if (hasStatusKeyword && challan.disputeRaised) {
+                validationMessage = `Here's the current status of your dispute:
+
+Challan: ${challan.challanNo} (${challan.vehicleNumber})
+Dispute Status: ${challan.disputeStatus}
+Submitted: ${new Date(challan.disputeDate).toLocaleDateString()}
+
+${challan.disputeStatus === 'Pending' ? 
+  'Your dispute is being reviewed by our departments. You\'ll receive an update within 72 hours.' :
+  challan.disputeStatus === 'In Review' ? 
+  'Your dispute is currently under investigation. We\'ll contact you with the decision soon.' :
+  'Your dispute has been processed.'
+}
+
+Drive safely!`;
+                break;
               }
             }
           }
@@ -533,6 +605,202 @@ Would you like me to help you with:
     } catch (error) {
       console.error("Error saving prompt:", error);
       res.status(500).json({ error: "Failed to save system prompt" });
+    }
+  });
+
+  // === DISPUTE MANAGEMENT API ENDPOINTS ===
+
+  // Raise a dispute for a specific challan
+  app.post("/api/challans/:challanId/dispute", authenticateJWT, async (req, res) => {
+    try {
+      const { challanId } = req.params;
+      const { reason } = req.body;
+      const user = (req as any).user;
+
+      // Validate inputs
+      if (!reason || reason.trim().length === 0) {
+        return res.status(400).json({ 
+          error: "Dispute reason is required" 
+        });
+      }
+
+      // Get the challan to verify ownership and current status
+      const challan = await storage.getChallanById(parseInt(challanId));
+      if (!challan) {
+        return res.status(404).json({ 
+          error: "Challan not found" 
+        });
+      }
+
+      // Verify user owns this vehicle (CNIC verification)
+      if (challan.cnic !== user.cnic) {
+        return res.status(403).json({ 
+          error: "Unauthorized: You can only dispute your own challans" 
+        });
+      }
+
+      // Check if challan is already paid
+      if (challan.paid) {
+        return res.status(400).json({ 
+          error: "Cannot dispute a paid challan" 
+        });
+      }
+
+      // Check if dispute already exists
+      if (challan.disputeRaised) {
+        return res.status(400).json({ 
+          error: `You've already submitted a dispute for this challan. Current status: ${challan.disputeStatus}`,
+          disputeStatus: challan.disputeStatus,
+          disputeDate: challan.disputeDate
+        });
+      }
+
+      // Raise the dispute
+      const updatedChallan = await storage.raiseChallanDispute(parseInt(challanId), reason);
+
+      // Simulate department assignment (in real system, this would trigger workflow)
+      const assignedDepartments = [
+        "Evidence Verification Department",
+        "Traffic Investigation Unit", 
+        "Dispute Resolution Cell"
+      ];
+
+      res.json({
+        success: true,
+        message: "Dispute submitted successfully",
+        challan: {
+          id: updatedChallan?.id,
+          challanNo: updatedChallan?.challanNo,
+          vehicleNumber: updatedChallan?.vehicleNumber,
+          violationType: updatedChallan?.violationType,
+          penalty: updatedChallan?.penalty,
+          disputeStatus: updatedChallan?.disputeStatus,
+          disputeDate: updatedChallan?.disputeDate,
+          assignedDepartments
+        }
+      });
+
+    } catch (error) {
+      console.error("Error raising dispute:", error);
+      res.status(500).json({ 
+        error: "Failed to submit dispute" 
+      });
+    }
+  });
+
+  // Get dispute status for a challan
+  app.get("/api/challans/:challanId/dispute-status", authenticateJWT, async (req, res) => {
+    try {
+      const { challanId } = req.params;
+      const user = (req as any).user;
+
+      const challan = await storage.getChallanById(parseInt(challanId));
+      if (!challan) {
+        return res.status(404).json({ 
+          error: "Challan not found" 
+        });
+      }
+
+      // Verify ownership
+      if (challan.cnic !== user.cnic) {
+        return res.status(403).json({ 
+          error: "Unauthorized access" 
+        });
+      }
+
+      res.json({
+        challanId: challan.id,
+        challanNo: challan.challanNo,
+        vehicleNumber: challan.vehicleNumber,
+        disputeRaised: challan.disputeRaised,
+        disputeDate: challan.disputeDate,
+        disputeStatus: challan.disputeStatus,
+        canDispute: !challan.paid && !challan.disputeRaised
+      });
+
+    } catch (error) {
+      console.error("Error getting dispute status:", error);
+      res.status(500).json({ 
+        error: "Failed to get dispute status" 
+      });
+    }
+  });
+
+  // Update dispute status (for department use - in real system would be restricted)
+  app.put("/api/challans/:challanId/dispute-status", authenticateJWT, async (req, res) => {
+    try {
+      const { challanId } = req.params;
+      const { status } = req.body;
+
+      const validStatuses = ["Pending", "In Review", "Approved", "Rejected"];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ 
+          error: "Invalid dispute status" 
+        });
+      }
+
+      const updatedChallan = await storage.updateDisputeStatus(parseInt(challanId), status);
+      if (!updatedChallan) {
+        return res.status(404).json({ 
+          error: "Challan not found" 
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Dispute status updated",
+        challan: {
+          id: updatedChallan.id,
+          challanNo: updatedChallan.challanNo,
+          disputeStatus: updatedChallan.disputeStatus
+        }
+      });
+
+    } catch (error) {
+      console.error("Error updating dispute status:", error);
+      res.status(500).json({ 
+        error: "Failed to update dispute status" 
+      });
+    }
+  });
+
+  // Get all user's disputed challans
+  app.get("/api/user/disputes", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      
+      // Get all user vehicles first
+      const userVehicles = await storage.getUserVehicles(user.id);
+      const vehicleNumbers = userVehicles.map(v => v.registrationNumber);
+      
+      let allDisputes: any[] = [];
+      
+      // Get disputed challans for each vehicle
+      for (const vehicleNumber of vehicleNumbers) {
+        const challans = await storage.getChallansByVehicleNumber(vehicleNumber);
+        const disputedChallans = challans.filter(c => c.disputeRaised);
+        allDisputes = [...allDisputes, ...disputedChallans];
+      }
+
+      res.json({
+        disputes: allDisputes.map(challan => ({
+          id: challan.id,
+          challanNo: challan.challanNo,
+          vehicleNumber: challan.vehicleNumber,
+          violationType: challan.violationType,
+          penalty: challan.penalty,
+          disputeDate: challan.disputeDate,
+          disputeStatus: challan.disputeStatus,
+          placeOfViolation: challan.placeOfViolation,
+          dueDate: challan.dueDate
+        }))
+      });
+
+    } catch (error) {
+      console.error("Error getting user disputes:", error);
+      res.status(500).json({ 
+        error: "Failed to get disputes" 
+      });
     }
   });
 

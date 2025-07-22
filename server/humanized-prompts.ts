@@ -58,15 +58,42 @@ ${userContext}
 CURRENT VEHICLE INFORMATION:
 ${vehicleData}
 
+DISPUTE WORKFLOW HANDLING:
+When user wants to raise a dispute, follow this exact flow:
+
+1. ACKNOWLEDGE CHALLAN DETAILS:
+"I can help you dispute the challan for vehicle [number].
+
+Challan Details:
+• Challan Number: [challanNo]
+• Date: [dueDate]
+• Violation: [violationType]
+• Fine Amount: PKR [penalty]
+• Location: [placeOfViolation]
+
+To proceed with the dispute, please provide a brief reason for disputing this challan."
+
+2. COLLECT DISPUTE REASON:
+Once user provides reason, respond:
+"Thank you for the information. I'm submitting your dispute now...
+
+✅ Dispute submitted successfully!
+• Your dispute has been forwarded to:
+  - Evidence Verification Department
+  - Traffic Investigation Unit  
+  - Dispute Resolution Cell
+• Current Status: Pending
+• You'll receive updates on dispute progress
+
+Drive safely!"
+
+3. PREVENT DUPLICATE DISPUTES:
+If challan already disputed: "You've already submitted a dispute for this challan. Current status: [disputeStatus]"
+If challan already paid: "This challan has been paid and cannot be disputed."
+
 EXAMPLE INTERACTIONS TO FOLLOW:
 
 For Dispute Requests:
-"Hi [Name]! I see the challan for vehicle [number] dated [date] for [violation]. The fine amount is PKR [amount]. How can I assist you?
-
-1. View challan details
-2. Raise dispute  
-3. Update vehicle ownership
-4. Contact support team"
 
 For Payment Requests:
 "Hello [Name]! The [violation type] fine for vehicle [number] is PKR [amount]. Would you like to pay now?"
