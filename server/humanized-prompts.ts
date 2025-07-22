@@ -273,6 +273,61 @@ export function getDisputeValidationMessage(challan: any, userMessage: string): 
   }
   return "";
 }
+
+export function getDisputeStartMessage(challan: any, userMessage: string): string {
+  const language = detectLanguage(userMessage);
+  
+  switch (language) {
+    case 'urdu':
+      return `میں سمجھ گیا، آپ چالان نمبر ${challan.challanNo} کے خلاف اعتراض کرنا چاہتے ہیں۔
+
+📋 چالان کی تفصیلات:
+• نمبر: ${challan.challanNo}
+• خلاف ورزی: ${challan.violationType}
+• جرمانہ: PKR ${challan.penalty}
+• مقام: ${challan.placeOfViolation}
+• تاریخ: ${challan.dueDate}
+
+اعتراض کے لیے براہ کرم بتائیں:
+1. آپ کی اعتراض کی وجہ کیا ہے؟
+2. کیا آپ کے پاس کوئی شواہد ہیں (تصاویر، ویڈیوز وغیرہ)؟
+
+آپ کی تفصیل کے بعد میں آپ کا اعتراض داخل کروں گا۔`;
+
+    case 'roman_urdu':
+      return `Main samajh gaya, aap challan number ${challan.challanNo} ke khilaf itiraz karna chahte hain.
+
+📋 Challan ki details:
+• Number: ${challan.challanNo}
+• Violation: ${challan.violationType}
+• Fine: PKR ${challan.penalty}
+• Location: ${challan.placeOfViolation}
+• Date: ${challan.dueDate}
+
+Dispute ke liye bara-e-karam batayein:
+1. Aap ki itiraz ki wajah kya hai?
+2. Kya aap ke pas koi evidence hai (photos, videos waghaira)?
+
+Aap ki details ke baad main aap ka itiraz submit karunga.`;
+
+    case 'english':
+    default:
+      return `I understand you want to dispute challan number ${challan.challanNo}.
+
+📋 Challan Details:
+• Number: ${challan.challanNo}
+• Violation: ${challan.violationType}
+• Fine: PKR ${challan.penalty}
+• Location: ${challan.placeOfViolation}
+• Date: ${challan.dueDate}
+
+To proceed with the dispute, please provide:
+1. Your reason for disputing this fine
+2. Any supporting evidence you have (photos, videos, etc.)
+
+Once you provide the details, I'll submit your dispute.`;
+  }
+}
 /**
  * Get language-specific personality instructions for humanized responses
  */

@@ -275,14 +275,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
               
               // Check for dispute attempts on already disputed challans (multiple language keywords)
-              const disputeKeywords = ['dispute', 'اعتراض', 'شکایت', 'itiraz', 'complaint', 'object'];
+              const disputeKeywords = ['dispute', 'اعتراض', 'شکایت', 'itiraz', 'complaint', 'object', 'raise'];
               const hasDisputeKeyword = disputeKeywords.some(keyword => 
                 message.toLowerCase().includes(keyword.toLowerCase())
               );
               
-              if (hasDisputeKeyword && challan.disputeRaised) {
-                validationMessage = getDisputeValidationMessage(challan, message);
-                break;
+              if (hasDisputeKeyword) {
+                if (challan.disputeRaised) {
+                  validationMessage = getDisputeValidationMessage(challan, message);
+                  break;
+                } else {
+                  // Import the new function
+                  const { getDisputeStartMessage } = await import("./humanized-prompts");
+                  validationMessage = getDisputeStartMessage(challan, message);
+                  break;
+                }
               }
             }
           }
@@ -608,6 +615,61 @@ Would you like me to help you with:
 
   // Register database management routes
   registerDatabaseRoutes(app);
+
+  // Dispute submission endpoint
+  app.post("/api/challans/:challanId/dispute", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      const { challanId } = req.params;
+      const { reason, evidence } = req.body;
+
+      // Get the challan first to verify ownership
+      const [challan] = await db
+        .select()
+        .from(challans)
+        .where(eq(challans.id, parseInt(challanId)));
+
+      if (!challan) {
+        return res.status(404).json({ error: "Challan not found" });
+      }
+
+      // Check if dispute already exists
+      if (challan.disputeRaised) {
+        return res.status(400).json({ 
+          error: "Dispute already raised for this challan",
+          disputeStatus: challan.disputeStatus,
+          disputeDate: challan.disputeDate
+        });
+      }
+
+      // Verify vehicle ownership through CNIC
+      if (challan.cnic !== user.cnic) {
+        return res.status(403).json({ error: "Not authorized to dispute this challan" });
+      }
+
+      // Update challan with dispute information
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({
+          disputeRaised: true,
+          disputeDate: new Date(),
+          disputeStatus: "pending"
+        })
+        .where(eq(challans.id, parseInt(challanId)))
+        .returning();
+
+      res.json({
+        success: true,
+        message: "Dispute submitted successfully",
+        challan: updatedChallan,
+        disputeId: `DSP${challanId}${Date.now()}`
+      });
+
+    } catch (error) {
+      console.error("Error submitting dispute:", error);
+      res.status(500).json({ error: "Failed to submit dispute" });
+    }
+  });
 
   // ===== Chat History and User Preferences API Endpoints =====
 
