@@ -197,12 +197,12 @@ export class ChatHistoryService {
   static async addFrequentTopic(userId: number, topic: string): Promise<void> {
     const preferences = await this.getUserPreferences(userId);
     const topics = Array.isArray(preferences.frequentTopics) ? preferences.frequentTopics as string[] : [];
-
+    
     if (!topics.includes(topic)) {
       topics.push(topic);
       // Keep only last 10 topics
       const recentTopics = topics.slice(-10);
-
+      
       await this.updateUserPreferences(userId, {
         frequentTopics: recentTopics
       });
@@ -269,29 +269,16 @@ export class ChatHistoryService {
       .where(eq(userInteractionPatterns.userId, userId));
   }
 
-  // Update user language preference
-  static async updateUserLanguage(userId: number, language: string): Promise<void> {
-    try {
-      await db
-        .update(userPreferences)
-        .set({ 
-          preferredLanguage: language,
-          updatedAt: new Date()
-        })
-        .where(eq(userPreferences.userId, userId));
-    } catch (error) {
-      console.error('Error updating user language:', error);
-    }
-  }
-
-  // Record user interaction patterns
+  /**
+   * Record user login and update patterns
+   */
   static async recordUserLogin(userId: number): Promise<void> {
     const hour = new Date().getHours();
     const patterns = await this.getUserInteractionPatterns(userId);
-
+    
     const activeHours = Array.isArray(patterns.mostActiveHours) ? patterns.mostActiveHours as number[] : [];
     activeHours.push(hour);
-
+    
     // Keep only last 100 login hours for analysis
     const recentHours = activeHours.slice(-100);
 
@@ -308,7 +295,7 @@ export class ChatHistoryService {
   static async recordVehicleQuery(userId: number, vehicleNumber: string): Promise<void> {
     const patterns = await this.getUserInteractionPatterns(userId);
     const frequency = patterns.vehicleQueryFrequency as Record<string, number> || {};
-
+    
     frequency[vehicleNumber] = (frequency[vehicleNumber] || 0) + 1;
 
     await this.updateInteractionPatterns(userId, {
@@ -322,7 +309,7 @@ export class ChatHistoryService {
   static async recordQueryType(userId: number, queryType: string): Promise<void> {
     const patterns = await this.getUserInteractionPatterns(userId);
     const queries = patterns.commonQueries as Record<string, number> || {};
-
+    
     queries[queryType] = (queries[queryType] || 0) + 1;
 
     await this.updateInteractionPatterns(userId, {
@@ -344,11 +331,11 @@ export class ChatHistoryService {
     ]);
 
     let context = `USER CONTEXT:\n`;
-
+    
     // User preferences
     context += `Language: ${preferences.preferredLanguage}\n`;
     context += `Communication Style: ${preferences.communicationStyle}\n`;
-
+    
     if (preferences.lastActiveVehicle) {
       context += `Last Active Vehicle: ${preferences.lastActiveVehicle}\n`;
     }
@@ -356,7 +343,7 @@ export class ChatHistoryService {
     // Interaction patterns
     context += `Total Sessions: ${patterns.totalSessions}\n`;
     context += `Total Messages: ${patterns.totalMessages}\n`;
-
+    
     // Recent topics
     const topics = Array.isArray(preferences.frequentTopics) ? preferences.frequentTopics as string[] : [];
     if (topics.length > 0) {
@@ -369,7 +356,7 @@ export class ChatHistoryService {
       .sort(([,a], [,b]) => b - a)
       .slice(0, 3)
       .map(([vehicle]) => vehicle);
-
+    
     if (frequentVehicles.length > 0) {
       context += `Frequently Queried Vehicles: ${frequentVehicles.join(", ")}\n`;
     }
@@ -391,7 +378,7 @@ export class ChatHistoryService {
    */
   static analyzeQueryType(message: string): string {
     const lowerMessage = message.toLowerCase();
-
+    
     if (lowerMessage.includes("challan") || lowerMessage.includes("fine") || lowerMessage.includes("penalty")) {
       return "challan_inquiry";
     }
@@ -407,7 +394,7 @@ export class ChatHistoryService {
     if (lowerMessage.includes("help") || lowerMessage.includes("how to") || lowerMessage.includes("guide")) {
       return "help_request";
     }
-
+    
     return "general_chat";
   }
 
