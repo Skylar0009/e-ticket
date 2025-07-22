@@ -274,7 +274,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
               
               // Check for dispute attempts on already disputed challans (multiple language keywords)
-              const disputeKeywords = ['dispute', 'اعتراض', 'شکایت', 'itiraz', 'complaint', 'object', 'raise'];
+              const disputeKeywords = [
+                'dispute', 'اعتراض', 'شکایت', 'itiraz', 'complaint', 'object', 'raise',
+                'want to dispute', 'want to raise', 'file dispute', 'submit dispute',
+                'challenge this', 'contest this', 'disagree with', 'raise the dispute'
+              ];
               const hasDisputeKeyword = disputeKeywords.some(keyword => 
                 message.toLowerCase().includes(keyword.toLowerCase())
               );
