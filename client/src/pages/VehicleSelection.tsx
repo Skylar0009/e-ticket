@@ -49,6 +49,7 @@ export default function VehicleSelection() {
 
     localStorage.setItem('selectedVehicle', vehicleNumber);
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
+    localStorage.setItem('selectedVehicleUserId', user.id.toString());
     
     // Navigate to chat page
     window.location.href = '/chat';

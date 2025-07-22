@@ -75,10 +75,10 @@ export default function Chat() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Fetch user's vehicles
+  // Fetch user's vehicles with user-specific cache key
   const { data: vehicles, isLoading: vehiclesLoading } = useQuery<Vehicle[]>({
-    queryKey: ["/api/vehicles"],
-    enabled: !!token,
+    queryKey: ["/api/vehicles", user?.id],
+    enabled: !!token && !!user,
   });
 
   // Initialize selectedVehicle from localStorage only for the current user
@@ -86,20 +86,26 @@ export default function Chat() {
     if (user && vehicles && vehicles.length > 0) {
       const storedVehicle = localStorage.getItem('selectedVehicle');
       const storedUserCnic = localStorage.getItem('selectedVehicleUserCnic');
+      const storedUserId = localStorage.getItem('selectedVehicleUserId');
 
-      // Only restore selected vehicle if it belongs to current user and exists in their vehicle list
-      if (storedVehicle && storedUserCnic === user.cnic && vehicles.find(v => v.registrationNumber === storedVehicle)) {
+      // Only restore selected vehicle if it belongs to current user (check both CNIC and ID)
+      if (storedVehicle && 
+          storedUserCnic === user.cnic && 
+          storedUserId === user.id.toString() &&
+          vehicles.find(v => v.registrationNumber === storedVehicle)) {
         setSelectedVehicle(storedVehicle);
       } else {
-        // Clear invalid/outdated selection
+        // Clear invalid/outdated selection for different user
         localStorage.removeItem('selectedVehicle');
         localStorage.removeItem('selectedVehicleUserCnic');
+        localStorage.removeItem('selectedVehicleUserId');
         setSelectedVehicle(null);
       }
     } else if (user && vehicles && vehicles.length === 0) {
       // User has no vehicles, clear any stored selection
       localStorage.removeItem('selectedVehicle');
       localStorage.removeItem('selectedVehicleUserCnic');
+      localStorage.removeItem('selectedVehicleUserId');
       setSelectedVehicle(null);
     }
   }, [user, vehicles]);
@@ -290,6 +296,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     setSelectedVehicle(vehicleNumber);
     localStorage.setItem('selectedVehicle', vehicleNumber);
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
+    localStorage.setItem('selectedVehicleUserId', user.id.toString());
   };
 
   const handleBackToVehicles = () => {

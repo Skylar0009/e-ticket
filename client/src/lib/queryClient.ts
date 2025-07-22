@@ -66,3 +66,8 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Make query client globally accessible for cache clearing
+if (typeof window !== 'undefined') {
+  (window as any).queryClient = queryClient;
+}

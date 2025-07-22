@@ -67,6 +67,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const login = (newToken: string, newUser: User) => {
+    // If switching users, clear all previous user data
+    if (user && user.id !== newUser.id) {
+      localStorage.clear();
+      if (typeof window !== 'undefined' && window.queryClient) {
+        window.queryClient.clear();
+      }
+    }
+    
     setToken(newToken);
     setUser(newUser);
     localStorage.setItem('auth_token', newToken);
@@ -76,12 +84,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = () => {
     setToken(null);
     setUser(null);
+    
+    // Clear all localStorage data
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
-    // Clear all vehicle-related data on logout so next login goes to vehicle selection
     localStorage.removeItem('selectedVehicle');
     localStorage.removeItem('selectedVehicleUserCnic');
     localStorage.removeItem('returnToChatAfterNavigation');
+    
+    // Clear all React Query cache to prevent data leakage between users
+    if (typeof window !== 'undefined' && window.queryClient) {
+      window.queryClient.clear();
+    }
+    
+    // Force page reload to completely reset application state
+    window.location.href = '/login';
   };
 
   if (isLoading) {

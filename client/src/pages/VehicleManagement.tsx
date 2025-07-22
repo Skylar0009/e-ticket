@@ -14,19 +14,20 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { insertVehicleSchema, type InsertVehicle, type Vehicle } from '@shared/schema';
 
 const VehicleManagement: React.FC = () => {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const [, setLocation] = useLocation();
   const [showAddForm, setShowAddForm] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Fetch user's vehicles with user-specific cache key
   const { data: vehicles = [], isLoading } = useQuery({
-    queryKey: ['/api/vehicles'],
+    queryKey: ["/api/vehicles", user?.id],
     queryFn: async () => {
       const response = await apiRequest('/api/vehicles');
       return response.json();
     },
-    enabled: !!user,
+    enabled: !!token && !!user,
   });
 
   const addVehicleMutation = useMutation({
@@ -35,13 +36,13 @@ const VehicleManagement: React.FC = () => {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/vehicles', user?.id]);
       setShowAddForm(false);
       toast({
         title: "Success",
         description: "Vehicle added successfully",
       });
-      
+
       // Check if this is a new signup and redirect to vehicle selection
       const isNewSignup = localStorage.getItem('isNewSignup');
       if (isNewSignup === 'true') {
@@ -66,7 +67,7 @@ const VehicleManagement: React.FC = () => {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/vehicles', user?.id] });
       toast({
         title: "Success",
         description: "Vehicle deleted successfully",
@@ -134,7 +135,7 @@ const VehicleManagement: React.FC = () => {
   }
 
   // Remove debug log
-  
+
   return (
     <PageContainer>
       <MainContent>
@@ -193,7 +194,7 @@ const VehicleManagement: React.FC = () => {
                       error={form.formState.errors.registrationNumber?.message}
                     />
                   </div>
-                  
+
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Vehicle Type
