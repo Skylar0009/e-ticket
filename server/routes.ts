@@ -12,7 +12,13 @@ export function registerRoutes(app: Express): Server {
   // Check if CNIC exists in database
   app.post("/api/auth/check-cnic", async (req, res) => {
     try {
-      const { cnic } = cnicSchema.parse({ cnic: req.body.cnic });
+      const cnic = req.body.cnic;
+      
+      // Validate CNIC format (13 digits)
+      if (!cnic || !/^\d{13}$/.test(cnic)) {
+        return res.status(400).json({ error: "CNIC must be exactly 13 digits" });
+      }
+      
       const user = await storage.getUserByCnic(cnic);
       
       res.json({ 
@@ -20,7 +26,8 @@ export function registerRoutes(app: Express): Server {
         cnic: cnic 
       });
     } catch (error) {
-      res.status(400).json({ error: "Invalid CNIC format" });
+      console.error("CNIC check error:", error);
+      res.status(500).json({ error: "Failed to check CNIC" });
     }
   });
 
