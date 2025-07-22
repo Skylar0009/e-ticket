@@ -59,9 +59,12 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
         .select()
         .from(challans);
       
-      challan = allChallans.find(c => 
+      const foundChallan = allChallans.find(c => 
         c.vehicleNumber.replace(/\s+/g, '').toUpperCase() === cleanSearch
-      ) || undefined;
+      );
+      if (foundChallan) {
+        challan = foundChallan;
+      }
     }
 
     if (challan) {
@@ -256,17 +259,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
             throw new Error("No available Gemini models");
           }
 
-          // Check for payment/dispute validation first
+          // Enhanced Smart Validation: Check for payment/dispute validation first
           let validationMessage = "";
           if (vehicleChallans && vehicleChallans.length > 0) {
             for (const challan of vehicleChallans) {
-              // Check for payment attempts on paid challans
-              if (message.toLowerCase().includes("pay") && challan.paid) {
+              // Check for payment attempts on paid challans (multiple language keywords)
+              const paymentKeywords = ['pay', 'payment', 'ada', 'paisa', 'رقم', 'ادائیگی', 'پیسے'];
+              const hasPaymentKeyword = paymentKeywords.some(keyword => 
+                message.toLowerCase().includes(keyword.toLowerCase())
+              );
+              
+              if (hasPaymentKeyword && challan.paid) {
                 validationMessage = getPaymentValidationMessage(challan, message);
                 break;
               }
-              // Check for dispute attempts on already disputed challans
-              if (message.toLowerCase().includes("dispute") && challan.disputeRaised) {
+              
+              // Check for dispute attempts on already disputed challans (multiple language keywords)
+              const disputeKeywords = ['dispute', 'اعتراض', 'شکایت', 'itiraz', 'complaint', 'object'];
+              const hasDisputeKeyword = disputeKeywords.some(keyword => 
+                message.toLowerCase().includes(keyword.toLowerCase())
+              );
+              
+              if (hasDisputeKeyword && challan.disputeRaised) {
                 validationMessage = getDisputeValidationMessage(challan, message);
                 break;
               }

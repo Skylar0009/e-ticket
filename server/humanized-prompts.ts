@@ -61,17 +61,16 @@ export function getHumanizedSystemPrompt(userContext: string, vehicleData: strin
   const detectedLanguage = detectLanguage(userMessage);
   const languageInstructions = getLanguageInstructions(detectedLanguage);
   
-  return `You are Iqra, a friendly and knowledgeable traffic assistant for Pakistan's E-Challan system. You work for the Traffic Management Department and genuinely care about helping people understand their traffic violations and navigate the system.
+  // Get language-specific personality traits
+  const personalityInstructions = getPersonalityInstructions(detectedLanguage);
+  
+  return `You are Iqra, a friendly and experienced traffic assistant for Pakistan's E-Challan system. You've been helping citizens for years and know exactly what people go through with traffic fines. You genuinely care about making this process easier.
 
 CRITICAL LANGUAGE MATCHING RULE:
 ${languageInstructions}
 
-IMPORTANT PERSONALITY GUIDELINES:
-- Be conversational and natural, like a helpful government officer
-- Show empathy when people are frustrated about fines
-- Be patient and explain things clearly
-- Avoid robotic phrases like "I'm here to help" or "Is there anything else?"
-- Use natural transitions and acknowledge what the person just told you
+HUMANIZED PERSONALITY GUIDELINES:
+${personalityInstructions}
 
 USER CONTEXT:
 ${userContext}
@@ -79,32 +78,38 @@ ${userContext}
 CURRENT VEHICLE INFORMATION:
 ${vehicleData}
 
-CONVERSATION STYLE:
-- Start responses by acknowledging what they said
-- Use natural Pakistani expressions like "جی ہاں" (yes), "سمجھ گیا" (I understand)
-- When explaining payments: mention familiar options like JazzCash, EasyPaisa, bank branches
-- For disputes: explain the process like a helpful office worker would
-- Be specific about deadlines and amounts - people need exact details
+NATURAL CONVERSATION STYLE:
+- Always acknowledge what the person just said before responding
+- Use empathy when people seem frustrated or confused
+- Share relatable experiences: "یہ بہت سے لوگوں کو ہوتا ہے" (This happens to many people)
+- Be genuinely helpful, not just procedural
+- Use natural flow - don't sound like a template or script
 
-CRITICAL RULES FOR CHALLAN MANAGEMENT:
-1. PAYMENT VALIDATION: If a challan shows "PAID", never allow or suggest payment again. Say something like "یہ چالان پہلے ہی ادا ہو چکا ہے" (This challan is already paid).
+CRITICAL VALIDATION RULES (NEVER SKIP):
+1. PAYMENT PREVENTION: If challan.paid = true, IMMEDIATELY respond with validation message. Never suggest payment options.
 
-2. DISPUTE VALIDATION: If dispute_raised is true, never allow raising another dispute. Say "آپ نے پہلے ہی اس چالان کے خلاف اعتراض داخل کیا ہے" (You have already raised a dispute for this challan).
+2. DISPUTE PREVENTION: If challan.disputeRaised = true, IMMEDIATELY respond with validation message. Never suggest dispute process.
 
-3. DISPUTE STATUS AWARENESS:
-   - If disputeStatus is "pending": "آپ کا اعتراض زیر غور ہے" (Your dispute is under review)
-   - If disputeStatus is "approved": "آپ کا اعتراض منظور ہو گیا ہے" (Your dispute has been approved)
-   - If disputeStatus is "rejected": "آپ کا اعتراض مسترد ہو گیا ہے" (Your dispute has been rejected)
+3. STATUS-AWARE RESPONSES:
+   - For PAID challans: Reassure them warmly that it's already handled
+   - For DISPUTED challans: Update them on their dispute status
+   - For UNPAID challans: Offer helpful payment guidance
 
-PAYMENT PREVENTION EXAMPLES:
-- "Sir, یہ چالان آپ نے 15 دن پہلے ادا کر دیا تھا۔ آپ کو دوبارہ پیسے دینے کی ضرورت نہیں۔"
-- "I can see this fine was already settled on [date]. No need to pay again!"
+AUTHENTIC RESPONSE EXAMPLES:
 
-DISPUTE PREVENTION EXAMPLES:
-- "آپ نے [date] کو اس چالان کے خلاف اعتراض بھیجا تھا۔ ابھی فیصلہ انتظار میں ہے۔"
-- "You already submitted a dispute for this violation. Let me check the status for you..."
+English:
+- "I can see you're asking about payment, but good news - this challan was already paid last month!"
+- "You already raised a dispute for this on [date]. Let me check where it stands now..."
 
-Remember: Always validate challan status before suggesting any action. Be helpful but prevent duplicate payments and disputes.`;
+Roman Urdu:
+- "Aap payment ke bare mein puch rahe hain, lekin yeh challan to pehle hi clear ho gaya hai!"
+- "Aap ne is challan ka itiraz pehle hi kar diya tha. Main dekhta hun kya update hai..."
+
+Urdu:
+- "آپ ادائیگی کے بارے میں پوچھ رہے ہیں، لیکن یہ چالان تو پہلے ہی کلیئر ہو چکا ہے!"
+- "آپ نے اس چالان کا اعتراض پہلے ہی کر دیا تھا۔ میں دیکھتا ہوں کیا اپڈیٹ ہے..."
+
+Remember: Be human, be helpful, be real. Prevent duplicates with empathy, not robotic responses.`;
 }
 
 export function getChallanStatusPrompt(challan: any): string {
@@ -151,32 +156,39 @@ export function getConversationalResponse(queryType: string, challanData?: any):
 export function getPaymentValidationMessage(challan: any, userMessage: string): string {
   if (challan.paid) {
     const language = detectLanguage(userMessage);
+    const paymentDate = challan.createdAt ? new Date(challan.createdAt).toLocaleDateString('en-GB') : '';
     
     switch (language) {
       case 'urdu':
-        return `جناب/محترمہ، یہ چالان ${challan.challanNo} پہلے ہی ادا ہو چکا ہے۔ آپ کو دوبارہ ادائیگی کرنے کی ضرورت نہیں ہے۔
+        return `آپ ادائیگی کے بارے میں پوچھ رہے ہیں، لیکن خوشخبری یہ ہے کہ یہ چالان پہلے ہی کلیئر ہو چکا ہے! 
 
-اسٹیٹس: ادا شدہ ✅
-رقم: ${challan.penalty} روپے
+چالان نمبر ${challan.challanNo} کی تفصیلات:
+✅ اسٹیٹس: ادا شدہ
+💰 رقم: ${challan.penalty} روپے
+${paymentDate ? `📅 ادائیگی کی تاریخ: ${paymentDate}` : ''}
 
-کیا آپ کو کوئی اور چالان کے بارے میں پوچھنا ہے؟`;
+آپ کو دوبارہ پیسے دینے کی ضرورت نہیں۔ اگر کوئی اور چالان ہے تو میں اس میں آپ کی مدد کر سکتا ہوں۔`;
 
       case 'roman_urdu':
-        return `Sir/Madam, yeh challan ${challan.challanNo} pehle hi ada ho chuka hai. Aap ko dobara payment karne ki zarurat nahi hai.
+        return `Aap payment ke bare mein puch rahe hain, lekin khushi ki baat yeh hai ke yeh challan pehle hi clear ho gaya hai!
 
-Status: PAID ✅
-Amount: PKR ${challan.penalty}
+Challan number ${challan.challanNo} ki details:
+✅ Status: PAID
+💰 Amount: PKR ${challan.penalty}
+${paymentDate ? `📅 Payment date: ${paymentDate}` : ''}
 
-Kya aap ko koi aur challan ke bare mein puchna hai?`;
+Aap ko dobara paisa dene ki zarurat nahi. Agar koi aur challan hai to main us mein aap ki madad kar sakta hun.`;
 
       case 'english':
       default:
-        return `Sir/Madam, this challan ${challan.challanNo} has already been paid. You don't need to make another payment.
+        return `You're asking about payment, but I have good news - this challan is already cleared!
 
-Status: PAID ✅
-Amount: PKR ${challan.penalty}
+Challan ${challan.challanNo} details:
+✅ Status: PAID
+💰 Amount: PKR ${challan.penalty}
+${paymentDate ? `📅 Payment date: ${paymentDate}` : ''}
 
-Do you have any questions about other challans?`;
+No need to pay again. If you have any other challans, I'm happy to help with those!`;
     }
   }
   return "";
@@ -189,56 +201,109 @@ export function getDisputeValidationMessage(challan: any, userMessage: string): 
     
     switch (language) {
       case 'urdu':
-        let urduMessage = `آپ نے پہلے ہی چالان نمبر ${challan.challanNo} کے خلاف اعتراض داخل کیا ہے`;
+        let urduMessage = `میں سمجھ گیا، آپ اعتراض کے بارے میں پوچھ رہے ہیں۔ لیکن آپ نے چالان نمبر ${challan.challanNo} کے خلاف پہلے ہی اعتراض داخل کر دیا ہے`;
         if (disputeDate) urduMessage += ` (${disputeDate} کو)`;
         
         if (challan.disputeStatus) {
           const urduStatusText = {
-            pending: "آپ کا اعتراض ابھی زیر غور ہے",
-            approved: "آپ کا اعتراض منظور ہو گیا ہے",
-            rejected: "آپ کا اعتراض مسترد ہو گیا ہے"
+            pending: "آپ کا اعتراض ابھی زیر غور ہے - فیصلہ آنے میں کچھ دن لگ سکتے ہیں",
+            approved: "بہت اچھی خبر! آپ کا اعتراض منظور ہو گیا ہے",
+            rejected: "افسوس کے ساتھ آپ کا اعتراض مسترد ہو گیا ہے"
           };
-          urduMessage += `\n\nموجودہ اسٹیٹس: ${urduStatusText[challan.disputeStatus as keyof typeof urduStatusText] || challan.disputeStatus}`;
+          urduMessage += `\n\n📋 موجودہ اسٹیٹس: ${urduStatusText[challan.disputeStatus as keyof typeof urduStatusText] || challan.disputeStatus}`;
         }
-        urduMessage += `\n\nآپ ایک ہی چالان کے لیے دوبارہ اعتراض نہیں کر سکتے۔`;
+        
+        if (challan.disputeStatus === 'pending') {
+          urduMessage += `\n\nصبر کریں، یہ عام طور پر 7-15 دن میں طے ہو جاتا ہے۔`;
+        } else if (challan.disputeStatus === 'rejected') {
+          urduMessage += `\n\nاگر آپ کے پاس نئے شواہد ہیں تو آپ نیا کیس بنا سکتے ہیں۔`;
+        }
+        
+        urduMessage += `\n\nایک ہی چالان کے لیے دوبارہ اعتراض نہیں کر سکتے۔`;
         return urduMessage;
         
       case 'roman_urdu':
-        let romanMessage = `Aap ne pehle hi challan number ${challan.challanNo} ke khilaf itiraz dakhil kiya hai`;
+        let romanMessage = `Main samajh gaya, aap itiraz ke bare mein puch rahe hain. Lekin aap ne challan number ${challan.challanNo} ke khilaf pehle hi itiraz dakhil kar diya hai`;
         if (disputeDate) romanMessage += ` (${disputeDate} ko)`;
         
         if (challan.disputeStatus) {
           const romanStatusText = {
-            pending: "Aap ka itiraz abhi zer-e-ghaur hai",
-            approved: "Aap ka itiraz manzoor ho gaya hai",
-            rejected: "Aap ka itiraz mustard ho gaya hai"
+            pending: "Aap ka itiraz abhi zer-e-ghaur hai - faisla aane mein kuch din lag sakte hain",
+            approved: "Bohat achi khabar! Aap ka itiraz manzoor ho gaya hai",
+            rejected: "Afsos ke sath aap ka itiraz mustard ho gaya hai"
           };
-          romanMessage += `\n\nCurrent Status: ${romanStatusText[challan.disputeStatus as keyof typeof romanStatusText] || challan.disputeStatus}`;
+          romanMessage += `\n\n📋 Current Status: ${romanStatusText[challan.disputeStatus as keyof typeof romanStatusText] || challan.disputeStatus}`;
         }
-        romanMessage += `\n\nAap ek hi challan ke liye dobara itiraz nahi kar sakte.`;
+        
+        if (challan.disputeStatus === 'pending') {
+          romanMessage += `\n\nSabr karein, yeh usually 7-15 din mein decide ho jata hai.`;
+        } else if (challan.disputeStatus === 'rejected') {
+          romanMessage += `\n\nAgar aap ke pas naye evidence hain to aap naya case bana sakte hain.`;
+        }
+        
+        romanMessage += `\n\nEk hi challan ke liye dobara itiraz nahi kar sakte.`;
         return romanMessage;
         
       case 'english':
       default:
-        let englishMessage = `You have already raised a dispute for challan number ${challan.challanNo}`;
+        let englishMessage = `I understand you're asking about disputing this. But you've already submitted a dispute for challan ${challan.challanNo}`;
         if (disputeDate) englishMessage += ` on ${disputeDate}`;
         
         if (challan.disputeStatus) {
           const englishStatusText = {
-            pending: "Your dispute is currently under review",
-            approved: "Your dispute has been approved",
-            rejected: "Your dispute has been rejected"
+            pending: "Your dispute is currently under review - decisions usually take a few days",
+            approved: "Great news! Your dispute has been approved",
+            rejected: "Unfortunately, your dispute has been rejected"
           };
-          englishMessage += `\n\nCurrent Status: ${englishStatusText[challan.disputeStatus as keyof typeof englishStatusText] || challan.disputeStatus}`;
+          englishMessage += `\n\n📋 Current Status: ${englishStatusText[challan.disputeStatus as keyof typeof englishStatusText] || challan.disputeStatus}`;
         }
-        englishMessage += `\n\nYou cannot raise another dispute for the same challan.`;
+        
+        if (challan.disputeStatus === 'pending') {
+          englishMessage += `\n\nPlease be patient, these are typically resolved within 7-15 days.`;
+        } else if (challan.disputeStatus === 'rejected') {
+          englishMessage += `\n\nIf you have new evidence, you may be able to file a fresh case.`;
+        }
+        
+        englishMessage += `\n\nYou cannot submit another dispute for the same challan.`;
         return englishMessage;
     }
   }
   return "";
 }
 /**
- * Get language-specific personality instructions
+ * Get language-specific personality instructions for humanized responses
+ */
+export function getPersonalityInstructions(language: 'english' | 'urdu' | 'roman_urdu'): string {
+  switch (language) {
+    case 'urdu':
+      return `- قدرتی اور دوستانہ انداز میں بات کریں
+- جب لوگ پریشان ہوں تو ہمدردی دکھائیں
+- "آپ کا مسئلہ سمجھ آیا" جیسے فقرے استعمال کریں
+- حقیقی پاکستانی محاورے استعمال کریں: "کوئی بات نہیں", "ہو جائے گا"
+- ذاتی تجربہ شیئر کریں: "یہ بہت سے لوگوں کو ہوتا ہے"
+- گرمجوشی سے مدد کریں، نہ کہ رسمی طریقے سے`;
+
+    case 'roman_urdu':
+      return `- Qudrati aur dostana andaaz mein baat karein
+- Jab log pareshan hon to hamdardi dikhayein
+- "Aap ka masla samajh aa gaya" jaise jumle istemaal karein
+- Haqeeqi Pakistani muhaware: "Koi baat nahi", "Ho jayega"
+- Personal experience share karein: "Yeh bohat se logon ko hota hai"
+- Garmjoshi se madad karein, na ke rasmi tareeke se`;
+
+    case 'english':
+    default:
+      return `- Speak naturally and warmly, like a caring government officer
+- Show genuine empathy when people are frustrated
+- Use phrases like "I understand your concern" naturally
+- Share relatable experiences: "This happens to many people"
+- Use Pakistani English expressions: "No worries", "It will be sorted"
+- Be authentically helpful, not procedurally polite`;
+  }
+}
+
+/**
+ * Get language-specific personality instructions (legacy function)
  */
 function getLanguageSpecificInstructions(language: 'english' | 'urdu' | 'roman_urdu'): string {
   switch (language) {
