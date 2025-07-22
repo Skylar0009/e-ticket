@@ -42,7 +42,7 @@ async function validateDisputeReason(reason: string, challan: any): Promise<bool
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
     const validationPrompt = `
 You are validating a dispute reason for a traffic challan. Determine if the reason is valid and relevant.
 
@@ -60,17 +60,19 @@ A valid reason should:
 3. Not be vague or unrelated (like "I didn't do it" or "This is wrong")
 4. Show genuine grounds for dispute (technical issues, emergency situations, incorrect details, etc.)
 
-Examples of VALID reasons:
-- "I was not overspeeding, my vehicle's maximum speed is 60km/h and the limit was 80km/h"
-- "This was a medical emergency, I was rushing to hospital"
-- "The vehicle was stolen at the time of violation"
-- "The camera captured the wrong vehicle number"
+For violation type "${challan.violationType}":
 
-Examples of INVALID reasons:
+Examples of VALID reasons:
+- For Over Speeding: "I was not overspeeding, my vehicle's maximum speed is 60km/h" or "This was a medical emergency"
+- For Red Light Violation: "The light was yellow when I crossed" or "Emergency situation, had to rush to hospital"
+- For Wrong Lane: "I was avoiding an accident" or "Road construction forced lane change"
+
+Examples of INVALID reasons (regardless of violation type):
 - "I don't agree"
 - "This is wrong"
 - "I didn't do it"
-- "Not fair"
+- "It's not fair"
+- Reasons that don't match the violation type (e.g., saying "didn't run red light" for speeding violation)
 
 Respond with only "VALID" or "INVALID".
 `;
@@ -80,8 +82,26 @@ Respond with only "VALID" or "INVALID".
     return response.includes('VALID');
   } catch (error) {
     console.error('Error validating dispute reason:', error);
-    // Fallback to basic validation
-    return reason.length > 15 && !['wrong', 'incorrect', 'not fair', 'i didn\'t do it'].includes(reason.toLowerCase());
+    // Enhanced fallback validation with violation type matching
+    const reasonLower = reason.toLowerCase();
+    const violationType = challan.violationType.toLowerCase();
+    
+    // Check for vague responses
+    const vaguePhrases = ['wrong', 'incorrect', 'not fair', 'i didn\'t do it', 'this is wrong', 'i don\'t agree'];
+    if (vaguePhrases.some(phrase => reasonLower.includes(phrase)) && reason.length < 30) {
+      return false;
+    }
+    
+    // Check for violation type mismatch
+    if (violationType.includes('speeding') && reasonLower.includes('red light')) {
+      return false;
+    }
+    if (violationType.includes('red light') && reasonLower.includes('speeding')) {
+      return false;
+    }
+    
+    // Valid if reason is detailed enough and matches context
+    return reason.length > 20;
   }
 }
 
@@ -397,16 +417,7 @@ Please briefly state the reason for disputing this challan.`;
               );
               
               if (hasStatusKeyword && challan.disputeRaised) {
-                const statusMessage = challan.disputeStatus === 'Pending' ? 
-  'Your dispute is being reviewed. You\'ll receive an update within 72 hours.' :
-  challan.disputeStatus === 'In Review' ? 
-  'Your dispute is currently under investigation. We\'ll contact you with the decision soon.' :
-  'Your dispute has been processed.';
-                
-                validationMessage = `Dispute Status: ${challan.disputeStatus}
-Submitted: ${new Date(challan.disputeDate).toLocaleDateString()}
-
-${statusMessage}`;
+                validationMessage = `Your dispute is currently marked as ${challan.disputeStatus}. Our team is reviewing your case, and you will be notified once it's resolved.`;
                 break;
               }
             }
