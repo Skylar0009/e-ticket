@@ -17,10 +17,11 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
   - All returning users first go to vehicle selection page (/vehicles) after login
   - Vehicle selection is cleared on login to ensure proper flow
   - Users must choose vehicle before accessing chat interface
-- **Natural Communication**: Removed strict language matching to allow natural conversation
-  - AI now responds naturally without rigid language enforcement
-  - Uses natural Pakistani conversation patterns mixing English/Urdu as appropriate
-  - Maintains cultural authenticity while being more flexible
+- **Professional E-Challan Response Style**: Updated AI responses to match official E-Challan documentation
+  - Follows structured interaction patterns from provided chatbot scripts
+  - Uses professional greetings and numbered options for user actions
+  - Maintains Pakistan-specific context (JazzCash, Easypaisa, PKR currency)
+  - Ends conversations with safety reminders ("Drive safely!", "Stay safe!")
 - **Database Schema Fixes**: Added missing imports and type definitions for challans management in storage interface
 
 ### ✅ Humanized Chat System with Smart Validation (Previous)

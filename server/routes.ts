@@ -18,8 +18,7 @@ import {
   getPaymentValidationMessage, 
   getDisputeValidationMessage,
   getConversationalResponse,
-  detectLanguage,
-  getLanguageInstructions
+  detectLanguage
 } from "./humanized-prompts";
 
 // Initialize Gemini AI
