@@ -3,9 +3,17 @@
 ## Project Overview
 A mobile-first E-Challan Assistant application designed to streamline digital traffic violation management and payment processes. The application now includes a comprehensive Vehicle Management system that allows authenticated users to manage up to 5 registered vehicles.
 
-## Recent Changes (January 21, 2025)
+## Recent Changes (January 22, 2025)
 
-### ✅ Humanized Chat System with Smart Validation
+### ✅ Fixed Navigation Flow and Authentication Issues
+- **Resolved JWT Authentication Error**: Fixed registration process by correcting storage.createUser() return value handling
+- **Enhanced Navigation Experience**: Fixed navigation flow so users return to chat (not vehicle selection) when going back from:
+  - Profile Settings page (/profile-settings)
+  - Chat History page (/chat-history)
+- **Database Schema Fixes**: Added missing imports and type definitions for challans management in storage interface
+- **Multi-language Smart Validation**: Continued enhancement of humanized responses with proper validation
+
+### ✅ Humanized Chat System with Smart Validation (Previous)
 - **Implemented completely humanized, realistic chat responses**:
   - Created humanized-prompts.ts with natural Pakistani conversational style
   - Replaced templated AI responses with empathetic, context-aware conversation
