@@ -1,39 +1,44 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Route, Switch } from "wouter";
-import { AuthProvider } from "./lib/auth-context";
+import { Switch, Route } from "wouter";
+import { queryClient } from "./lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import AuthPage from "./pages/auth-page";
-import VehicleManagementPage from "./pages/vehicle-management";
-import VehicleSelectionPage from "./pages/vehicle-selection";
-import ChatPage from "./pages/chat";
-import ProtectedRoute from "./lib/protected-route";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import NotFound from "@/pages/not-found";
+import { AuthProvider } from "@/components/AuthContext";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import MobileLayout from "@/components/ui/MobileLayout";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: false,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+import Login from "@/pages/Login";
+import Chat from "@/pages/Chat";
+import AdminPanel from "@/pages/AdminPanel";
+import VehicleManagement from "@/pages/VehicleManagement";
+import ProfileSettings from "@/pages/ProfileSettings";
+import ChatHistory from "@/pages/ChatHistory";
+
+function Router() {
+  return (
+    <Switch>
+      <Route path="/" component={Login} />
+      <Route path="/vehicles" component={() => <ProtectedRoute><VehicleManagement /></ProtectedRoute>} />
+      <Route path="/chat" component={() => <ProtectedRoute><Chat /></ProtectedRoute>} />
+      <Route path="/admin-panel" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
+      <Route path="/profile-settings" component={() => <ProtectedRoute><ProfileSettings /></ProtectedRoute>} />
+      <Route path="/chat-history" component={() => <ProtectedRoute><ChatHistory /></ProtectedRoute>} />
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50">
-          <Switch>
-            <Route path="/auth" component={AuthPage} />
-            <ProtectedRoute path="/vehicles" component={VehicleManagementPage} />
-            <ProtectedRoute path="/vehicle-selection" component={VehicleSelectionPage} />
-            <ProtectedRoute path="/chat" component={ChatPage} />
-            <ProtectedRoute path="/" component={() => {
-              window.location.href = "/vehicle-selection";
-              return <div>Redirecting...</div>;
-            }} />
-          </Switch>
-          <Toaster />
-        </div>
+        <TooltipProvider>
+          <MobileLayout>
+            <Toaster />
+            <Router />
+          </MobileLayout>
+        </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

@@ -2,10 +2,16 @@ import { db } from "./db";
 import { 
   chatSessions, 
   chatMessages, 
+  userPreferences, 
+  userInteractionPatterns,
   type ChatSession,
   type ChatMessage,
+  type UserPreferences,
+  type UserInteractionPatterns,
   type InsertChatSession,
-  type InsertChatMessage
+  type InsertChatMessage,
+  type InsertUserPreferences,
+  type InsertUserInteractionPatterns
 } from "../shared/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 

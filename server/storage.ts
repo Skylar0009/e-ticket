@@ -1,194 +1,360 @@
-import { users, vehicles, challans, chatSessions, chatMessages, systemPrompts } from "@shared/schema";
-import type { User, InsertUser, Vehicle, InsertVehicle, Challan, InsertChallan, ChatSession, InsertChatSession, ChatMessage, InsertChatMessage } from "@shared/schema";
-import { db } from "./db";
-import { eq, and, desc, count } from "drizzle-orm";
+import { users, systemPrompts, vehicles, challans, type User, type InsertUser, type SystemPrompt, type InsertSystemPrompt, type Vehicle, type InsertVehicle } from "@shared/schema";
+
+type Challan = typeof challans.$inferSelect;
+import { eq, desc, and } from "drizzle-orm";
+
+// modify the interface with any CRUD methods
+// you might need
+
 export interface IStorage {
-  // User management
+  getUser(id: number): Promise<User | undefined>;
   getUserByCnic(cnic: string): Promise<User | undefined>;
-  createUser(insertUser: InsertUser): Promise<User>;
-  updateUser(id: number, updates: Partial<InsertUser>): Promise<User | undefined>;
-  
-  // Vehicle management
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, updates: Partial<Pick<User, 'fullName' | 'phoneNumber'>>): Promise<User>;
+  getSystemPrompt(): Promise<string>;
+  updateSystemPrompt(prompt: string): Promise<void>;
   getUserVehicles(userId: number): Promise<Vehicle[]>;
-  getVehicleByRegistration(registrationNumber: string, userId: number): Promise<Vehicle | undefined>;
-  createVehicle(insertVehicle: InsertVehicle): Promise<Vehicle>;
-  deleteVehicle(registrationNumber: string, userId: number): Promise<boolean>;
+  addVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
+  deleteVehicle(userId: number, registrationNumber: string): Promise<boolean>;
   getVehicleCount(userId: number): Promise<number>;
-  
-  // Challan management
-  getChallansByVehicle(vehicleNumber: string, userCnic: string): Promise<{
-    vehicleNumber: string;
-    challans: Challan[];
-    totalChallans: number;
-    paidChallans: number;
-    unpaidChallans: number;
-    totalPenalty: number;
-    authorized: boolean;
-  }>;
-  getChallanById(id: number): Promise<Challan | undefined>;
-  raiseChallanDispute(challanId: number, reason: string): Promise<boolean>;
-  updateDisputeStatus(challanId: number, status: string): Promise<boolean>;
-  getUserDisputes(userCnic: string): Promise<Challan[]>;
-  
-  // Chat management
-  createChatSession(insertSession: InsertChatSession): Promise<ChatSession>;
-  addChatMessage(insertMessage: InsertChatMessage): Promise<ChatMessage>;
-  getChatHistory(userId: number, limit?: number): Promise<ChatMessage[]>;
-  
-  // System
-  getSystemPrompt(type: string): Promise<string | null>;
+  raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined>;
+  updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined>;
+  updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
+  getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]>;
+  getChallanById(challanId: number): Promise<Challan | undefined>;
 }
 
-export class DatabaseStorage implements IStorage {
+export class MemStorage implements IStorage {
+  private users: Map<number, User>;
+  private systemPrompt: string;
+  currentId: number;
+
   constructor() {
-    // Initialize storage
+    this.users = new Map();
+    this.systemPrompt = "";
+    this.currentId = 1;
   }
 
-  // User management
+  async getUser(id: number): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
   async getUserByCnic(cnic: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.cnic, cnic));
-    return user || undefined;
+    return Array.from(this.users.values()).find(
+      (user) => user.cnic === cnic,
+    );
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+    const id = this.currentId++;
+    const user: User = { ...insertUser, id, createdAt: new Date() };
+    this.users.set(id, user);
     return user;
   }
 
-  async updateUser(id: number, updates: Partial<InsertUser>): Promise<User | undefined> {
-    const [user] = await db.update(users).set(updates).where(eq(users.id, id)).returning();
-    return user || undefined;
+  async updateUser(id: number, updates: Partial<Pick<User, 'fullName' | 'phoneNumber'>>): Promise<User> {
+    const user = this.users.get(id);
+    if (!user) {
+      throw new Error('User not found');
+    }
+    const updatedUser = { ...user, ...updates };
+    this.users.set(id, updatedUser);
+    return updatedUser;
   }
 
-  // Vehicle management
+  async getSystemPrompt(): Promise<string> {
+    return this.systemPrompt;
+  }
+
+  async updateSystemPrompt(prompt: string): Promise<void> {
+    this.systemPrompt = prompt;
+  }
+
   async getUserVehicles(userId: number): Promise<Vehicle[]> {
-    return await db.select().from(vehicles).where(eq(vehicles.userId, userId)).orderBy(desc(vehicles.createdAt));
+    // Mock implementation for MemStorage
+    return [];
   }
 
-  async getVehicleByRegistration(registrationNumber: string, userId: number): Promise<Vehicle | undefined> {
-    const [vehicle] = await db.select().from(vehicles).where(
-      and(eq(vehicles.registrationNumber, registrationNumber), eq(vehicles.userId, userId))
-    );
-    return vehicle || undefined;
+  async addVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
+    // Mock implementation for MemStorage
+    const newVehicle: Vehicle = {
+      id: Date.now(),
+      ...vehicle,
+      make: vehicle.make || null,
+      model: vehicle.model || null,
+      createdAt: new Date(),
+    };
+    return newVehicle;
   }
 
-  async createVehicle(insertVehicle: InsertVehicle): Promise<Vehicle> {
-    const [vehicle] = await db.insert(vehicles).values(insertVehicle).returning();
-    return vehicle;
-  }
-
-  async deleteVehicle(registrationNumber: string, userId: number): Promise<boolean> {
-    const result = await db.delete(vehicles).where(
-      and(eq(vehicles.registrationNumber, registrationNumber), eq(vehicles.userId, userId))
-    );
-    return (result.rowCount ?? 0) > 0;
+  async deleteVehicle(userId: number, registrationNumber: string): Promise<boolean> {
+    // Mock implementation for MemStorage
+    return true;
   }
 
   async getVehicleCount(userId: number): Promise<number> {
-    const [result] = await db.select({ count: count() }).from(vehicles).where(eq(vehicles.userId, userId));
-    return result.count;
+    // Mock implementation for MemStorage
+    return 0;
   }
 
-  // Challan management
-  async getChallansByVehicle(vehicleNumber: string, userCnic: string): Promise<{
-    vehicleNumber: string;
-    challans: Challan[];
-    totalChallans: number;
-    paidChallans: number;
-    unpaidChallans: number;
-    totalPenalty: number;
-    authorized: boolean;
-  }> {
-    console.log(`Looking for challans for vehicle: "${vehicleNumber}"`);
-    
-    const vehicleChallans = await db.select().from(challans).where(
-      eq(challans.vehicleNumber, vehicleNumber)
-    );
-
-    console.log(`Found ${vehicleChallans.length} challans for ${vehicleNumber}`);
-
-    // Check if user is authorized to view these challans
-    const authorized = vehicleChallans.length === 0 || vehicleChallans.some(c => c.cnic === userCnic);
-    
-    if (!authorized) {
-      return {
-        vehicleNumber,
-        challans: [],
-        totalChallans: 0,
-        paidChallans: 0,
-        unpaidChallans: 0,
-        totalPenalty: 0,
-        authorized: false
-      };
-    }
-
-    const userChallans = vehicleChallans.filter(c => c.cnic === userCnic);
-    const paidChallans = userChallans.filter(c => c.paid).length;
-    const unpaidChallans = userChallans.filter(c => !c.paid).length;
-    const totalPenalty = userChallans.reduce((sum, c) => sum + c.penalty, 0);
-
-    return {
-      vehicleNumber,
-      challans: userChallans,
-      totalChallans: userChallans.length,
-      paidChallans,
-      unpaidChallans,
-      totalPenalty,
-      authorized: true
-    };
+  async raiseChallanDispute(challanId: number): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
   }
 
-  async getChallanById(id: number): Promise<Challan | undefined> {
-    const [challan] = await db.select().from(challans).where(eq(challans.id, id));
-    return challan || undefined;
+  async updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
   }
 
-  async raiseChallanDispute(challanId: number, reason: string): Promise<boolean> {
-    const result = await db.update(challans).set({
-      disputeRaised: true,
-      disputeDate: new Date(),
-      disputeStatus: "Pending"
-    }).where(eq(challans.id, challanId));
-    return (result.rowCount ?? 0) > 0;
-  }
-
-  async updateDisputeStatus(challanId: number, status: string): Promise<boolean> {
-    const result = await db.update(challans).set({
-      disputeStatus: status
-    }).where(eq(challans.id, challanId));
-    return (result.rowCount ?? 0) > 0;
-  }
-
-  async getUserDisputes(userCnic: string): Promise<Challan[]> {
-    return await db.select().from(challans).where(
-      and(eq(challans.cnic, userCnic), eq(challans.disputeRaised, true))
-    ).orderBy(desc(challans.disputeDate));
-  }
-
-  // Chat management
-  async createChatSession(insertSession: InsertChatSession): Promise<ChatSession> {
-    const [session] = await db.insert(chatSessions).values(insertSession).returning();
-    return session;
-  }
-
-  async addChatMessage(insertMessage: InsertChatMessage): Promise<ChatMessage> {
-    const [message] = await db.insert(chatMessages).values(insertMessage).returning();
-    return message;
-  }
-
-  async getChatHistory(userId: number, limit = 50): Promise<ChatMessage[]> {
-    return await db.select().from(chatMessages)
-      .where(eq(chatMessages.userId, userId))
-      .orderBy(desc(chatMessages.timestamp))
-      .limit(limit);
-  }
-
-  async getSystemPrompt(type: string): Promise<string | null> {
-    const [prompt] = await db.select().from(systemPrompts).where(
-      and(eq(systemPrompts.promptType, type), eq(systemPrompts.isActive, true))
-    );
-    return prompt?.promptText || null;
+  async updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
   }
 }
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: number): Promise<User | undefined> {
+    const { db } = await import("./db");
+    const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return user;
+  }
+
+  async getUserByCnic(cnic: string): Promise<User | undefined> {
+    try {
+      const { db, withRetry } = await import("./db");
+      return await withRetry(async () => {
+        const [user] = await db.select().from(users).where(eq(users.cnic, cnic)).limit(1);
+        return user;
+      });
+    } catch (error) {
+      console.error('Error fetching user by CNIC:', error);
+      throw new Error('Failed to fetch user');
+    }
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    try {
+      const { db, withRetry } = await import("./db");
+      return await withRetry(async () => {
+        const [newUser] = await db.insert(users).values(user).returning();
+        return newUser;
+      });
+    } catch (error) {
+      console.error('Error creating user:', error);
+      throw new Error('Failed to create user');
+    }
+  }
+
+  async updateUser(id: number, updates: Partial<Pick<User, 'fullName' | 'phoneNumber'>>): Promise<User> {
+    const { db } = await import("./db");
+    const [updatedUser] = await db.update(users)
+      .set(updates)
+      .where(eq(users.id, id))
+      .returning();
+
+    if (!updatedUser) {
+      throw new Error('User not found');
+    }
+
+    return updatedUser;
+  }
+
+  async getSystemPrompt(): Promise<string> {
+    try {
+      const { db } = await import("./db");
+
+      // Get the most recent system prompt from database
+      const [latestPrompt] = await db.select()
+        .from(systemPrompts)
+        .orderBy(desc(systemPrompts.updatedAt))
+        .limit(1);
+
+      if (latestPrompt?.prompt) {
+        return latestPrompt.prompt;
+      }
+
+      // Fallback to default prompt if none exists
+      const defaultPrompt = 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
+
+      // Insert default prompt into database
+      await db.insert(systemPrompts).values({
+        prompt: defaultPrompt,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+
+      return defaultPrompt;
+    } catch (error) {
+      console.error('Error getting system prompt from database:', error);
+      // Return fallback prompt
+      return 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
+    }
+  }
+
+  async updateSystemPrompt(prompt: string): Promise<void> {
+    try {
+      const { db } = await import("./db");
+
+      // Check if there's an existing prompt
+      const [existingPrompt] = await db.select().from(systemPrompts).orderBy(desc(systemPrompts.updatedAt)).limit(1);
+
+      if (existingPrompt) {
+        // Update the existing prompt
+        await db.update(systemPrompts)
+          .set({
+            prompt,
+            updatedAt: new Date()
+          })
+          .where(eq(systemPrompts.id, existingPrompt.id));
+      } else {
+        // Insert new prompt record
+        await db.insert(systemPrompts).values({
+          prompt,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+      }
+    } catch (error) {
+      console.error('Error updating system prompt in database:', error);
+      throw new Error('Failed to update system prompt');
+    }
+  }
+
+  async getUserVehicles(userId: number): Promise<Vehicle[]> {
+    try {
+      const { db, withRetry } = await import("./db");
+      return await withRetry(async () => {
+        const userVehicles = await db.select()
+          .from(vehicles)
+          .where(eq(vehicles.userId, userId))
+          .orderBy(desc(vehicles.createdAt));
+        return userVehicles;
+      });
+    } catch (error) {
+      console.error('Error getting user vehicles:', error);
+      throw new Error('Failed to get user vehicles');
+    }
+  }
+
+  async addVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
+    try {
+      const { db } = await import("./db");
+      const [newVehicle] = await db.insert(vehicles).values(vehicle).returning();
+      return newVehicle;
+    } catch (error) {
+      console.error('Error adding vehicle:', error);
+      throw new Error('Failed to add vehicle');
+    }
+  }
+
+  async deleteVehicle(userId: number, registrationNumber: string): Promise<boolean> {
+    try {
+      const { db } = await import("./db");
+      const result = await db.delete(vehicles)
+        .where(and(
+          eq(vehicles.userId, userId),
+          eq(vehicles.registrationNumber, registrationNumber)
+        ));
+      return (result.rowCount || 0) > 0;
+    } catch (error) {
+      console.error('Error deleting vehicle:', error);
+      throw new Error('Failed to delete vehicle');
+    }
+  }
+
+  async getVehicleCount(userId: number): Promise<number> {
+    try {
+      const { db } = await import("./db");
+      const userVehicles = await db.select()
+        .from(vehicles)
+        .where(eq(vehicles.userId, userId));
+      return userVehicles.length;
+    } catch (error) {
+      console.error('Error getting vehicle count:', error);
+      throw new Error('Failed to get vehicle count');
+    }
+  }
+
+  // Dispute management methods
+  async raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ 
+          disputeRaised: true, 
+          disputeDate: new Date(),
+          disputeStatus: "Pending"
+        })
+        .where(eq(challans.id, challanId))
+        .returning();
+      return updatedChallan;
+    } catch (error) {
+      console.error('Error raising challan dispute:', error);
+      throw new Error('Failed to raise dispute');
+    }
+  }
+
+  async updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ disputeStatus: status })
+        .where(eq(challans.id, challanId))
+        .returning();
+      return updatedChallan;
+    } catch (error) {
+      console.error('Error updating dispute status:', error);
+      throw new Error('Failed to update dispute status');
+    }
+  }
+
+  async updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ paid })
+        .where(eq(challans.id, challanId))
+        .returning();
+      return updatedChallan;
+    } catch (error) {
+      console.error('Error updating challan payment:', error);
+      throw new Error('Failed to update payment status');
+    }
+  }
+
+  async getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]> {
+    try {
+      const { db } = await import("./db");
+      const vehicleChallans = await db.select()
+        .from(challans)
+        .where(eq(challans.vehicleNumber, vehicleNumber))
+        .orderBy(desc(challans.createdAt));
+      return vehicleChallans;
+    } catch (error) {
+      console.error('Error getting challans by vehicle number:', error);
+      throw new Error('Failed to get challans');
+    }
+  }
+
+  async getChallanById(challanId: number): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      const [challan] = await db.select()
+        .from(challans)
+        .where(eq(challans.id, challanId))
+        .limit(1);
+      return challan;
+    } catch (error) {
+      console.error('Error getting challan by ID:', error);
+      throw new Error('Failed to get challan');
+    }
+  }
+}
+
+
 
 export const storage = new DatabaseStorage();
