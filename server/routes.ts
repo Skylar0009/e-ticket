@@ -283,12 +283,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 if (challan.disputeRaised) {
                   validationMessage = getDisputeValidationMessage(challan, message);
                   break;
-                } else {
-                  // Import the new function
-                  const { getDisputeStartMessage } = await import("./humanized-prompts");
-                  validationMessage = getDisputeStartMessage(challan, message);
-                  break;
                 }
+                // For new disputes, let the AI handle the response through the system prompt
               }
             }
           }
@@ -310,8 +306,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
           }
 
-          // Add language-specific conversation instructions
-          conversationContext += getLanguageInstructions(detectedLanguage);
+          // Language handling is now controlled by the system prompt
 
           conversationContext += `
 ---
