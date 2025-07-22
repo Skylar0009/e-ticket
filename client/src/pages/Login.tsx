@@ -69,6 +69,7 @@ const Login: React.FC = () => {
   // Redirect if already authenticated - always to vehicle selection for returning users
   useEffect(() => {
     if (isAuthenticated) {
+      console.log('User is authenticated, redirecting to vehicles page');
       // Clear any existing vehicle selection to force user to choose again
       localStorage.removeItem('selectedVehicle');
       localStorage.removeItem('returnToChatAfterNavigation');
@@ -140,10 +141,16 @@ const Login: React.FC = () => {
         const result = await response.json();
         setSuccess('Login successful! Redirecting...');
         setTimeout(() => {
+          console.log('Login successful, clearing localStorage and calling login function');
           // Clear vehicle selection and navigation flags for returning users
           localStorage.removeItem('selectedVehicle');
           localStorage.removeItem('returnToChatAfterNavigation');
           login(result.token, result.user);
+          // Force navigation to vehicles page
+          setTimeout(() => {
+            console.log('Forcing navigation to /vehicles');
+            setLocation('/vehicles');
+          }, 100);
         }, 500);
       } else {
         const errorData = await response.json();

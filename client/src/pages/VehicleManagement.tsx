@@ -124,6 +124,8 @@ const VehicleManagement: React.FC = () => {
     );
   }
 
+  console.log('VehicleManagement component rendering');
+  
   return (
     <PageContainer>
       <MainContent>
