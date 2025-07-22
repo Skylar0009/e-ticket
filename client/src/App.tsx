@@ -15,7 +15,6 @@ import ProfileSettings from "./pages/ProfileSettings";
 import ChatHistory from "./pages/ChatHistory";
 import Login from "./pages/Login";
 import AdminPanel from "./pages/AdminPanel";
-import NotFound from "./pages/not-found";
 import { AuthProvider } from "./components/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 
