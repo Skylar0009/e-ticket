@@ -471,25 +471,33 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
             </div>
 
             <div className="flex gap-2">
-              <Link href="/chat-history">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  title="Chat History"
-                  className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-                >
-                  <FileText className="w-5 h-5" />
-                </Button>
-              </Link>
-              <Link href="/profile-settings">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-                >
-                  <Settings className="w-5 h-5" />
-                </Button>
-              </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                title="Chat History"
+                className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                onClick={() => {
+                  // Save current state to return to chat with selected vehicle
+                  localStorage.setItem('returnToChatAfterNavigation', 'true');
+                  localStorage.setItem('selectedVehicle', selectedVehicle || '');
+                  window.location.href = '/chat-history';
+                }}
+              >
+                <FileText className="w-5 h-5" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                onClick={() => {
+                  // Save current state to return to chat with selected vehicle
+                  localStorage.setItem('returnToChatAfterNavigation', 'true');
+                  localStorage.setItem('selectedVehicle', selectedVehicle || '');
+                  window.location.href = '/profile-settings';
+                }}
+              >
+                <Settings className="w-5 h-5" />
+              </Button>
             </div>
           </div>
         </div>

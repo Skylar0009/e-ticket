@@ -78,6 +78,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
+    // Clear selected vehicle on logout so next login goes to vehicle selection
+    localStorage.removeItem('selectedVehicle');
+    localStorage.removeItem('returnToChatAfterNavigation');
   };
 
   if (isLoading) {

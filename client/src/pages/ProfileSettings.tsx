@@ -127,12 +127,27 @@ export default function ProfileSettings() {
           {/* Header */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Link href="/chat">
-                <Button variant="outline" size="sm" className="rounded-xl">
-                  <ArrowLeft className="w-4 h-4 mr-1" />
-                  Back to Chat
-                </Button>
-              </Link>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="rounded-xl"
+                onClick={() => {
+                  const shouldReturnToChat = localStorage.getItem('returnToChatAfterNavigation');
+                  const selectedVehicle = localStorage.getItem('selectedVehicle');
+                  
+                  if (shouldReturnToChat === 'true' && selectedVehicle) {
+                    // Return to chat with selected vehicle preserved
+                    localStorage.removeItem('returnToChatAfterNavigation');
+                    window.location.href = '/chat';
+                  } else {
+                    // Default navigation to vehicles page
+                    window.location.href = '/vehicles';
+                  }
+                }}
+              >
+                <ArrowLeft className="w-4 h-4 mr-1" />
+                Back to Chat
+              </Button>
               <h1 className="text-2xl font-bold text-gray-900">Profile Settings</h1>
             </div>
           </div>
