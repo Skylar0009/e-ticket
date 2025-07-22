@@ -8,6 +8,7 @@ import {
   registerSchema, 
   type User 
 } from '@shared/schema';
+import { z } from 'zod';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-please-change-in-production';
 

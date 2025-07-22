@@ -1,4 +1,6 @@
-import { users, systemPrompts, vehicles, type User, type InsertUser, type SystemPrompt, type InsertSystemPrompt, type Vehicle, type InsertVehicle } from "@shared/schema";
+import { users, systemPrompts, vehicles, challans, type User, type InsertUser, type SystemPrompt, type InsertSystemPrompt, type Vehicle, type InsertVehicle } from "@shared/schema";
+
+type Challan = typeof challans.$inferSelect;
 import { eq, desc, and } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
@@ -15,6 +17,9 @@ export interface IStorage {
   addVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
   deleteVehicle(userId: number, registrationNumber: string): Promise<boolean>;
   getVehicleCount(userId: number): Promise<number>;
+  raiseChallanDispute(challanId: number): Promise<Challan | undefined>;
+  updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined>;
+  updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -89,6 +94,21 @@ export class MemStorage implements IStorage {
     // Mock implementation for MemStorage
     return 0;
   }
+
+  async raiseChallanDispute(challanId: number): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
+  }
+
+  async updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
+  }
+
+  async updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -116,7 +136,7 @@ export class DatabaseStorage implements IStorage {
       const { db, withRetry } = await import("./db");
       return await withRetry(async () => {
         const [newUser] = await db.insert(users).values(user).returning();
-        return newUser[0];
+        return newUser;
       });
     } catch (error) {
       console.error('Error creating user:', error);
