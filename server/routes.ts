@@ -362,7 +362,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               
               if (hasDisputeKeyword) {
                 if (challan.disputeRaised) {
-                  validationMessage = `A dispute has already been submitted for this challan. It is currently marked as ${challan.disputeStatus}.`;
+                  validationMessage = `You've already submitted a dispute for this challan. It is currently marked as ${challan.disputeStatus}.`;
                   break;
                 }
                 // For new disputes, provide basic challan information
@@ -396,7 +396,7 @@ Please briefly state the reason for disputing this challan.`;
                   try {
                     const disputeResult = await storage.raiseChallanDispute(challan.id, message);
                     if (disputeResult) {
-                      validationMessage = `Your dispute has been submitted successfully. It will be reviewed, and you'll receive an update within 72 hours.`;
+                      validationMessage = `Your dispute has been submitted successfully. Our team will review it, and you'll receive an update within 72 hours.`;
                       break;
                     }
                   } catch (error) {
@@ -405,7 +405,7 @@ Please briefly state the reason for disputing this challan.`;
                     break;
                   }
                 } else {
-                  validationMessage = `Please provide a valid reason that clearly explains why you believe this challan is incorrect.`;
+                  validationMessage = `Please provide a valid reason that clearly explains why this challan may be incorrect. The violation recorded is '${challan.violationType}'.`;
                   break;
                 }
               }
@@ -416,8 +416,12 @@ Please briefly state the reason for disputing this challan.`;
                 message.toLowerCase().includes(keyword.toLowerCase())
               );
               
-              if (hasStatusKeyword && challan.disputeRaised) {
-                validationMessage = `Your dispute is currently marked as ${challan.disputeStatus}. Our team is reviewing your case, and you will be notified once it's resolved.`;
+              if (hasStatusKeyword) {
+                if (challan.disputeRaised) {
+                  validationMessage = `Your dispute for Challan No. ${challan.challanNo} is currently marked as ${challan.disputeStatus}. You'll be notified once it's resolved. Thank you for your patience.`;
+                } else {
+                  validationMessage = `No dispute has been submitted for this challan yet. Would you like to raise a dispute?`;
+                }
                 break;
               }
             }
