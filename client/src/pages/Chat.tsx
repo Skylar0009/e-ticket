@@ -321,9 +321,9 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     return `PKR ${amount.toLocaleString()}`;
   };
 
-  // Redirect to vehicle selection if no vehicle is selected and not loading
+  // Show vehicle selection interface if no vehicle is selected
   if (!selectedVehicle && !vehiclesLoading) {
-    console.log('No vehicle selected, redirecting to vehicle selection');
+    console.log('No vehicle selected, showing vehicle selection');
     window.location.href = '/vehicles';
     return null;
   }

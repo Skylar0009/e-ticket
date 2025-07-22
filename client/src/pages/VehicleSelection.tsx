@@ -49,11 +49,12 @@ export default function VehicleSelection() {
 
     console.log('Vehicle selected:', vehicleNumber, 'navigating to chat...');
     
+    // Set vehicle selection in localStorage with user verification
     localStorage.setItem('selectedVehicle', vehicleNumber);
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
     localStorage.setItem('selectedVehicleUserId', user.id.toString());
     
-    // Navigate to chat page
+    // Navigate to chat page immediately
     setLocation('/chat');
   };
 
