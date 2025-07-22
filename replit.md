@@ -7,9 +7,12 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ### ✅ Fixed Navigation Flow and Authentication Issues
 - **Resolved JWT Authentication Error**: Fixed registration process by correcting storage.createUser() return value handling
-- **Enhanced Navigation Experience**: Fixed navigation flow so users return to chat (not vehicle selection) when going back from:
-  - Profile Settings page (/profile-settings)
-  - Chat History page (/chat-history)
+- **Enhanced Navigation Experience**: Fixed navigation flow so users return to chat with selected vehicle preserved when going back from:
+  - Profile Settings page (/profile-settings) → Returns to chat with LLN 7946 still selected
+  - Chat History page (/chat-history) → Maintains vehicle context and chat state
+- **Vehicle State Persistence**: Implemented localStorage to preserve selected vehicle across navigation
+  - Users no longer lose their vehicle selection when accessing settings or history
+  - Seamless user experience with context preservation
 - **Database Schema Fixes**: Added missing imports and type definitions for challans management in storage interface
 - **Multi-language Smart Validation**: Continued enhancement of humanized responses with proper validation
 

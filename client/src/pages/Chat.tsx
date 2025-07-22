@@ -69,7 +69,10 @@ interface VehicleChallansData {
 
 export default function Chat() {
   const { user, token } = useAuth();
-  const [selectedVehicle, setSelectedVehicle] = useState<string | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<string | null>(() => {
+    // Initialize from localStorage to preserve selection across navigation
+    return localStorage.getItem('selectedVehicle');
+  });
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -256,11 +259,13 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
 
   const handleVehicleSelect = (vehicleNumber: string) => {
     setSelectedVehicle(vehicleNumber);
+    localStorage.setItem('selectedVehicle', vehicleNumber); // Persist selection
     setMessages([]); // Clear previous messages
   };
 
   const handleBackToVehicles = () => {
     setSelectedVehicle(null);
+    localStorage.removeItem('selectedVehicle'); // Clear persisted selection
     setMessages([]);
   };
 
