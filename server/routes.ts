@@ -351,6 +351,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Add language-specific conversation instructions
           conversationContext += getLanguageInstructions(detectedLanguage);
 
+          conversationContext += `
 ---
 `;
 
