@@ -17,13 +17,77 @@ import {
   getChallanStatusPrompt, 
   getPaymentValidationMessage, 
   getDisputeValidationMessage,
-  getConversationalResponse 
+  getConversationalResponse,
+  detectLanguage,
+  getLanguageInstructions
 } from "./humanized-prompts";
 
 // Initialize Gemini AI
 const genAI = process.env.GEMINI_API_KEY
   ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
   : null;
+
+// Helper function to detect language from user message
+function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urdu' {
+  const text = message.toLowerCase();
+  
+  // Check for Urdu script characters
+  const urduPattern = /[\u0600-\u06FF]/;
+  if (urduPattern.test(message)) {
+    return 'urdu';
+  }
+  
+  // Check for common Roman Urdu words/patterns
+  const romanUrduWords = [
+    'aap', 'meri', 'mera', 'gaari', 'challan', 'jurmana', 'kya', 'hai', 'hein', 'kar', 
+    'karna', 'chahiye', 'main', 'ko', 'ka', 'ki', 'se', 'mein', 'ada', 'kaise',
+    'kitna', 'kab', 'kahan', 'kaun', 'kyun', 'phir', 'ab', 'yahan', 'wahan',
+    'shukriya', 'mashkoor', 'samjha', 'samjhi', 'batao', 'bataiye', 'dekho', 'dekhiye'
+  ];
+  
+  const foundRomanUrdu = romanUrduWords.some(word => text.includes(word));
+  if (foundRomanUrdu) {
+    return 'roman_urdu';
+  }
+  
+  // Default to English
+  return 'english';
+}
+
+// Helper function to get language-specific instructions
+function getLanguageInstructions(language: 'english' | 'urdu' | 'roman_urdu'): string {
+  switch (language) {
+    case 'urdu':
+      return `
+RESPONSE GUIDELINES:
+- اردو میں جواب دیں
+- صاف اور آسان اردو استعمال کریں
+- Markdown یا symbols (* # _) استعمال نہ کریں
+- قدرتی اور دوستانہ انداز میں بات کریں
+- Template والے جوابات سے بچیں
+
+`;
+    case 'roman_urdu':
+      return `
+RESPONSE GUIDELINES:
+- Roman Urdu mein jawab dein
+- Saaf aur aasan Roman Urdu istemaal karein
+- Markdown ya symbols (* # _) istemaal na karein
+- Qudrati aur dostana andaaz mein baat karein
+- Template waale jawaabat se bachein
+
+`;
+    default:
+      return `
+RESPONSE GUIDELINES:
+- Respond in clear, simple English
+- Do not use markdown or symbols like *, #, or _
+- Use natural conversational flow without templates
+- Be empathetic and helpful
+
+`;
+  }
+}
 
 // Helper function to get challan data from PostgreSQL - UPDATED WITH DEBUG LOGGING
 async function getChallanByVehicleNumber(vehicleNumber: string) {
@@ -172,6 +236,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Message is required" });
       }
 
+      // Detect user's preferred language from their message
+      const detectedLanguage = detectLanguage(message);
+      console.log(`Detected language: ${detectedLanguage} for message: "${message}"`);
+      
+      // Store language preference for this session
+      await ChatHistoryService.updateUserLanguage(user.id, detectedLanguage);
+
       // Record user interaction patterns
       await ChatHistoryService.recordUserLogin(user.id);
       
@@ -251,12 +322,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             for (const challan of vehicleChallans) {
               // Check for payment attempts on paid challans
               if (message.toLowerCase().includes("pay") && challan.paid) {
-                validationMessage = getPaymentValidationMessage(challan);
+                validationMessage = getPaymentValidationMessage(challan, message);
                 break;
               }
               // Check for dispute attempts on already disputed challans
               if (message.toLowerCase().includes("dispute") && challan.disputeRaised) {
-                validationMessage = getDisputeValidationMessage(challan);
+                validationMessage = getDisputeValidationMessage(challan, message);
                 break;
               }
             }
@@ -270,7 +341,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // Build enhanced conversation context with humanized prompts
-          let conversationContext = getHumanizedSystemPrompt(userContext, contextData);
+          let conversationContext = getHumanizedSystemPrompt(userContext, contextData, message);
           
           // Add challan status warnings for AI context
           if (vehicleChallans && vehicleChallans.length > 0) {
@@ -279,14 +350,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
           }
 
-          // Add conversation instructions
+          // Add language-specific conversation instructions
+          conversationContext += getLanguageInstructions(detectedLanguage);
+
           conversationContext += `
-
-RESPONSE GUIDELINES:
-- Do not return markdown or symbols like *, #, or _.  
-- Respond in plain, polite English with empathy.
-- Use natural conversational flow without templates.
-
 ---
 `;
 
