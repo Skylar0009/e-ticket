@@ -47,12 +47,14 @@ export default function VehicleSelection() {
       return;
     }
 
+    console.log('Vehicle selected:', vehicleNumber, 'navigating to chat...');
+    
     localStorage.setItem('selectedVehicle', vehicleNumber);
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
     localStorage.setItem('selectedVehicleUserId', user.id.toString());
     
     // Navigate to chat page
-    window.location.href = '/chat';
+    setLocation('/chat');
   };
 
   const handleAddVehicle = () => {
