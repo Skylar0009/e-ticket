@@ -83,30 +83,37 @@ export default function Chat() {
 
   // Initialize selectedVehicle from localStorage only for the current user
   useEffect(() => {
-    if (user && vehicles && vehicles.length > 0) {
+    if (user && vehicles !== undefined) {
       const storedVehicle = localStorage.getItem('selectedVehicle');
       const storedUserCnic = localStorage.getItem('selectedVehicleUserCnic');
       const storedUserId = localStorage.getItem('selectedVehicleUserId');
 
-      // Only restore selected vehicle if it belongs to current user (check both CNIC and ID)
-      if (storedVehicle && 
-          storedUserCnic === user.cnic && 
-          storedUserId === user.id.toString() &&
-          vehicles.find(v => v.registrationNumber === storedVehicle)) {
-        setSelectedVehicle(storedVehicle);
+      console.log('Initializing vehicle selection:', { storedVehicle, storedUserCnic, storedUserId, userCnic: user.cnic, userId: user.id });
+
+      if (vehicles.length > 0) {
+        // Only restore selected vehicle if it belongs to current user (check both CNIC and ID)
+        if (storedVehicle && 
+            storedUserCnic === user.cnic && 
+            storedUserId === user.id.toString() &&
+            vehicles.find(v => v.registrationNumber === storedVehicle)) {
+          console.log('Restoring selected vehicle:', storedVehicle);
+          setSelectedVehicle(storedVehicle);
+        } else {
+          // Clear invalid/outdated selection for different user
+          console.log('Clearing invalid vehicle selection');
+          localStorage.removeItem('selectedVehicle');
+          localStorage.removeItem('selectedVehicleUserCnic');
+          localStorage.removeItem('selectedVehicleUserId');
+          setSelectedVehicle(null);
+        }
       } else {
-        // Clear invalid/outdated selection for different user
+        // User has no vehicles, clear any stored selection
+        console.log('User has no vehicles, clearing selection');
         localStorage.removeItem('selectedVehicle');
         localStorage.removeItem('selectedVehicleUserCnic');
         localStorage.removeItem('selectedVehicleUserId');
         setSelectedVehicle(null);
       }
-    } else if (user && vehicles && vehicles.length === 0) {
-      // User has no vehicles, clear any stored selection
-      localStorage.removeItem('selectedVehicle');
-      localStorage.removeItem('selectedVehicleUserCnic');
-      localStorage.removeItem('selectedVehicleUserId');
-      setSelectedVehicle(null);
     }
   }, [user, vehicles]);
 
@@ -321,8 +328,8 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     return `PKR ${amount.toLocaleString()}`;
   };
 
-  // Show loading while vehicles are being fetched or vehicle selection is being restored
-  if (vehiclesLoading || (!selectedVehicle && user && vehicles === undefined)) {
+  // Show loading while vehicles are being fetched
+  if (vehiclesLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-b from-green-50 to-white">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600"></div>
@@ -330,10 +337,21 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     );
   }
 
-  // Show vehicle selection interface if no vehicle is selected after loading
-  if (!selectedVehicle && !vehiclesLoading && vehicles !== undefined) {
-    console.log('No vehicle selected, showing vehicle selection');
-    window.location.href = '/vehicles';
+  // Only redirect if we're sure there's no selected vehicle and vehicles have loaded
+  if (!selectedVehicle && vehicles !== undefined && vehicles.length > 0) {
+    // Give a moment for localStorage to be processed
+    const hasStoredVehicle = localStorage.getItem('selectedVehicle');
+    if (!hasStoredVehicle) {
+      console.log('No vehicle selected, redirecting to vehicle selection');
+      window.location.href = '/vehicles';
+      return null;
+    }
+  }
+
+  // If user has no vehicles at all, redirect to vehicle management
+  if (!selectedVehicle && vehicles !== undefined && vehicles.length === 0) {
+    console.log('No vehicles available, redirecting to vehicle management');
+    window.location.href = '/vehicle-management';
     return null;
   }
 
