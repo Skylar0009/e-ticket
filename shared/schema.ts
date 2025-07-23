@@ -48,8 +48,6 @@ export const vehicles = pgTable("vehicles", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-
-
 export const insertUserSchema = createInsertSchema(users).pick({
   cnic: true,
   fullName: true,

@@ -5,6 +5,15 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 22, 2025)
 
+### ✅ Removed User Preferences System (Latest)
+- **Complete System Removal**: Eliminated all user preferences and chat history functionality as requested
+  - Database cleanup: Dropped tables `user_preferences`, `user_interaction_patterns`, `chat_sessions`, `chat_messages`
+  - Backend cleanup: Removed all related routes, services, and storage methods
+  - Frontend cleanup: Removed ChatHistory page, chat history button, and related components
+  - Schema cleanup: Removed user preferences table definitions and schemas
+- **Simplified Interface**: Chat interface now shows only essential vehicle selection and settings button
+- **Clean Codebase**: All personalization-related code removed while maintaining core dispute management functionality
+
 ### ✅ Fixed Critical Vehicle Ownership Bug
 - **Root Cause Identified**: Frontend state was persisting vehicle selections across different user logins via localStorage
 - **Backend Working Correctly**: Vehicle filtering by user ID was functioning properly - confirmed through debug logs

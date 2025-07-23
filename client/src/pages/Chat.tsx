@@ -4,22 +4,19 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  MessageCircle,
   Send,
-  Settings,
+  Bot,
+  User,
   Car,
-  MoreVertical,
-  Plus,
-  Phone,
-  Mail,
+  ArrowLeft,
+  Clock,
   MapPin,
   Calendar,
   CreditCard,
   AlertTriangle,
   CheckCircle,
-  Clock,
-  ArrowLeft,
-  User
+  Settings,
+  FileText,
 } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
@@ -533,7 +530,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                 <div className="flex items-start gap-3">
                   {!message.isUser && (
                     <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <MessageCircle className="w-3.5 h-3.5 text-green-600" />
+                      <Bot className="w-3.5 h-3.5 text-green-600" />
                     </div>
                   )}
                   <div className="flex-1 min-w-0">
@@ -568,7 +565,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
               <Card className="p-4 bg-white border border-gray-100 rounded-2xl rounded-bl-md">
                 <div className="flex items-center gap-3">
                   <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
-                    <MessageCircle className="w-3.5 h-3.5 text-green-600" />
+                    <Bot className="w-3.5 h-3.5 text-green-600" />
                   </div>
                   <div className="flex gap-1">
                     <div className="w-2 h-2 bg-green-500 rounded-full animate-bounce"></div>
