@@ -11,17 +11,17 @@ export function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urd
   if (/[\u0600-\u06FF]/.test(message)) {
     return 'urdu';
   }
-  
+
   const romanUrduPatterns = [
     /\b(aap|mein|hai|hain|kya|kaise|kab|kahan|yeh|woh|challan|paisa|dispute|payment)\b/i,
     /\b(iska|uska|mera|tera|humara|tumhara|unka|jee|haan|nahi|theek|sahi)\b/i,
     /\b(samajh|gaya|gaye|karna|kar|dekh|batao|btao|pls|plz|want|raise|karna|chahta|chahti)\b/i
   ];
-  
+
   if (romanUrduPatterns.some(pattern => pattern.test(message))) {
     return 'roman_urdu';
   }
-  
+
   return 'english';
 }
 
@@ -120,11 +120,11 @@ Remember: Follow the exact patterns from the example scripts provided.`;
 
 export function getChallanStatusPrompt(challan: any): string {
   let statusInfo = "";
-  
+
   if (challan.paid) {
     statusInfo += "⚠️ PAYMENT STATUS: This challan is already PAID. Do not suggest payment options.\n";
   }
-  
+
   if (challan.disputeRaised) {
     statusInfo += "⚠️ DISPUTE STATUS: A dispute was already raised for this challan";
     if (challan.disputeStatus) {
@@ -132,7 +132,7 @@ export function getChallanStatusPrompt(challan: any): string {
     }
     statusInfo += ". Do not suggest raising another dispute.\n";
   }
-  
+
   return statusInfo;
 }
 
@@ -151,7 +151,7 @@ export function getConversationalResponse(queryType: string, challanData?: any):
       "I can help you with the dispute procedure"
     ]
   };
-  
+
   const categoryResponses = responses[queryType as keyof typeof responses] || responses.challan_inquiry;
   return categoryResponses[Math.floor(Math.random() * categoryResponses.length)];
 }
@@ -159,7 +159,7 @@ export function getConversationalResponse(queryType: string, challanData?: any):
 export function getPaymentValidationMessage(challan: any, userMessage: string): string {
   if (challan.paid) {
     const paymentDate = challan.createdAt ? new Date(challan.createdAt).toLocaleDateString('en-GB') : '';
-    
+
     return `Payment confirmed! The fine is marked as paid and no further action is required. You won't receive additional notifications for this challan.
 
 Challan ${challan.challanNo} details:
@@ -175,10 +175,10 @@ No need to pay again. If you have any other challans, I'm happy to help with tho
 export function getDisputeValidationMessage(challan: any, userMessage: string): string {
   if (challan.disputeRaised) {
     const disputeDate = challan.disputeDate ? new Date(challan.disputeDate).toLocaleDateString('en-GB') : '';
-    
+
     let message = `I understand you want to raise a dispute. However, you already submitted a dispute for challan number ${challan.challanNo}`;
     if (disputeDate) message += ` on ${disputeDate}`;
-    
+
     if (challan.disputeStatus) {
       const statusText = {
         pending: "Your dispute is currently under review - the decision may take a few days",
@@ -187,13 +187,13 @@ export function getDisputeValidationMessage(challan: any, userMessage: string): 
       };
       message += `\n\n📋 Current Status: ${statusText[challan.disputeStatus as keyof typeof statusText] || challan.disputeStatus}`;
     }
-    
+
     if (challan.disputeStatus === 'pending') {
       message += `\n\nPlease be patient, this usually takes 7-15 days to resolve.`;
     } else if (challan.disputeStatus === 'rejected') {
       message += `\n\nIf you have new evidence, you can create a new case.`;
     }
-    
+
     message += `\n\nYou cannot raise another dispute for the same challan.`;
     return message;
   }

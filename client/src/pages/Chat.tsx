@@ -5,18 +5,20 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Send,
-  Bot,
-  User,
+  Settings,
   Car,
-  ArrowLeft,
-  Clock,
+  MoreVertical,
+  MessageSquare,
+  Plus,
+  Phone,
+  Mail,
   MapPin,
   Calendar,
   CreditCard,
   AlertTriangle,
   CheckCircle,
-  Settings,
-  FileText,
+  Clock,
+  ArrowLeft,
 } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
@@ -397,17 +399,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
             </div>
 
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                title="Chat History"
-                className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
-                onClick={() => {
-                  window.location.href = '/chat-history';
-                }}
-              >
-                <FileText className="w-5 h-5" />
-              </Button>
+              
               <Button
                 variant="outline"
                 size="sm"

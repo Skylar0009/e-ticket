@@ -11,7 +11,6 @@ import { storage } from "./storage";
 import { registerAuthRoutes, authenticateJWT } from "./auth";
 import { verifyVehicleAccess, checkVehicleExists } from "./vehicle-verification";
 import { ChatVehicleHandler, VEHICLE_VERIFICATION_PROMPT } from "./chat-vehicle-handler";
-import { ChatHistoryService } from "./chat-history-service";
 import { 
   getHumanizedSystemPrompt, 
   getChallanStatusPrompt, 
@@ -260,28 +259,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Detect user's preferred language from their message
       const detectedLanguage = detectLanguage(message);
       console.log(`Detected language: ${detectedLanguage} for message: "${message}"`);
-      
-      // Store language preference for this session
-      await ChatHistoryService.updateUserLanguage(user.id, detectedLanguage);
-
-      // Record user interaction patterns
-      await ChatHistoryService.recordUserLogin(user.id);
-      
-      // Analyze and record query type
-      const queryType = ChatHistoryService.analyzeQueryType(message);
-      await ChatHistoryService.recordQueryType(user.id, queryType);
-
-      // Record vehicle query if vehicle number is provided
-      if (vehicleNumber) {
-        await ChatHistoryService.recordVehicleQuery(user.id, vehicleNumber);
-        await ChatHistoryService.updateLastActiveVehicle(user.id, vehicleNumber);
-      }
-
-      // Get or create chat session
-      const session = await ChatHistoryService.getOrCreateSession(user.id, vehicleNumber);
-
-      // Generate comprehensive user context
-      const userContext = await ChatHistoryService.generateUserContext(user.id, vehicleNumber);
 
       // Set up streaming headers
       res.setHeader("Content-Type", "text/event-stream");
@@ -373,9 +350,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           // Build conversation context using ONLY the database system prompt
           let conversationContext = systemPrompt + "\n\n";
-          
-          // Add user context and preferences
-          conversationContext += `USER CONTEXT:\n${userContext}\n\n`;
           
           // Add current challan status information for AI awareness
           if (vehicleChallans && vehicleChallans.length > 0) {
@@ -475,14 +449,7 @@ Challan ${index + 1}:
             }
           }
 
-          // Save both user message and bot response to history
-          await ChatHistoryService.saveMessage(session.id, user.id, message, true, vehicleNumber, queryType);
-          await ChatHistoryService.saveMessage(session.id, user.id, fullResponse, false, vehicleNumber, "response");
-
-          // Add topic to frequent topics if it's a specific query type
-          if (queryType !== "general_chat") {
-            await ChatHistoryService.addFrequentTopic(user.id, queryType);
-          }
+          
 
           res.write(
             `data: ${JSON.stringify({ chunk: "", done: true, fullResponse })}\n\n`,
@@ -913,73 +880,7 @@ Challan ${index + 1}:
     }
   });
 
-  // ===== Chat History and User Preferences API Endpoints =====
-
-  // Get user preferences
-  app.get("/api/user/preferences", authenticateJWT, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const preferences = await ChatHistoryService.getUserPreferences(user.id);
-      res.json(preferences);
-    } catch (error) {
-      console.error("Error fetching user preferences:", error);
-      res.status(500).json({ error: "Failed to fetch user preferences" });
-    }
-  });
-
-  // Update user preferences
-  app.put("/api/user/preferences", authenticateJWT, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const updates = req.body;
-      
-      const updatedPreferences = await ChatHistoryService.updateUserPreferences(user.id, updates);
-      res.json(updatedPreferences);
-    } catch (error) {
-      console.error("Error updating user preferences:", error);
-      res.status(500).json({ error: "Failed to update user preferences" });
-    }
-  });
-
-  // Get user interaction patterns
-  app.get("/api/user/interaction-patterns", authenticateJWT, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const patterns = await ChatHistoryService.getUserInteractionPatterns(user.id);
-      res.json(patterns);
-    } catch (error) {
-      console.error("Error fetching interaction patterns:", error);
-      res.status(500).json({ error: "Failed to fetch interaction patterns" });
-    }
-  });
-
-  // Get user chat sessions
-  app.get("/api/user/chat-sessions", authenticateJWT, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const limit = parseInt(req.query.limit as string) || 10;
-      const sessions = await ChatHistoryService.getUserSessions(user.id, limit);
-      res.json(sessions);
-    } catch (error) {
-      console.error("Error fetching chat sessions:", error);
-      res.status(500).json({ error: "Failed to fetch chat sessions" });
-    }
-  });
-
-  // Get chat history for a specific session or vehicle
-  app.get("/api/user/chat-history", authenticateJWT, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const vehicleNumber = req.query.vehicleNumber as string;
-      const limit = parseInt(req.query.limit as string) || 20;
-      
-      const history = await ChatHistoryService.getUserChatHistory(user.id, vehicleNumber, limit);
-      res.json(history);
-    } catch (error) {
-      console.error("Error fetching chat history:", error);
-      res.status(500).json({ error: "Failed to fetch chat history" });
-    }
-  });
+  
 
   const httpServer = createServer(app);
   return httpServer;

@@ -12,7 +12,6 @@ import Chat from "./pages/Chat";
 import VehicleManagement from "./pages/VehicleManagement";
 import VehicleSelection from "./pages/VehicleSelection";
 import ProfileSettings from "./pages/ProfileSettings";
-import ChatHistory from "./pages/ChatHistory";
 import Login from "./pages/Login";
 import AdminPanel from "./pages/AdminPanel";
 
@@ -25,7 +24,6 @@ function Router() {
       <Route path="/vehicle-management" component={() => <ProtectedRoute><VehicleManagement /></ProtectedRoute>} />
       <Route path="/chat" component={() => <ProtectedRoute><Chat /></ProtectedRoute>} />
       <Route path="/profile-settings" component={() => <ProtectedRoute><ProfileSettings /></ProtectedRoute>} />
-      <Route path="/chat-history" component={() => <ProtectedRoute><ChatHistory /></ProtectedRoute>} />
       <Route path="/admin" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
       <Route path="/admin-panel" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
       <Route path="/admin-panela" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
