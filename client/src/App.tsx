@@ -27,6 +27,8 @@ function Router() {
       <Route path="/profile-settings" component={() => <ProtectedRoute><ProfileSettings /></ProtectedRoute>} />
       <Route path="/chat-history" component={() => <ProtectedRoute><ChatHistory /></ProtectedRoute>} />
       <Route path="/admin" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
+      <Route path="/admin-panel" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
+      <Route path="/admin-panela" component={() => <ProtectedRoute><AdminPanel /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
   );
