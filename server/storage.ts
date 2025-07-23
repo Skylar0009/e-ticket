@@ -97,7 +97,7 @@ export class MemStorage implements IStorage {
     return 0;
   }
 
-  async raiseChallanDispute(challanId: number): Promise<Challan | undefined> {
+  async raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
     // Mock implementation for MemStorage
     return undefined;
   }

@@ -330,11 +330,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const isValidReason = await validateDisputeReason(message, challan);
                 if (isValidReason) {
                   try {
-                    await storage.raiseChallanDispute(challan.id, message);
-                    // Update the challan data to reflect the dispute submission
-                    challan.disputeRaised = true;
-                    challan.disputeStatus = "Pending";
-                    challan.disputeDate = new Date().toISOString();
+                    console.log(`🚨 Auto-submitting dispute for challan ID ${challan.id} with reason: "${message}"`);
+                    const updatedChallan = await storage.raiseChallanDispute(challan.id, message);
+                    if (updatedChallan) {
+                      // Update the challan data to reflect the dispute submission
+                      challan.disputeRaised = true;
+                      challan.disputeStatus = "Pending";
+                      challan.disputeDate = new Date().toISOString();
+                      console.log(`✅ Dispute auto-submitted successfully for challan ${challan.id}`);
+                    } else {
+                      console.error(`❌ Failed to auto-submit dispute for challan ${challan.id}`);
+                    }
                   } catch (error) {
                     console.error('Error auto-submitting dispute:', error);
                   }
@@ -820,60 +826,7 @@ Challan ${index + 1}:
   // Register database management routes
   registerDatabaseRoutes(app);
 
-  // Dispute submission endpoint
-  app.post("/api/challans/:challanId/dispute", authenticateJWT, async (req, res) => {
-    try {
-      const user = (req as any).user;
-      const { challanId } = req.params;
-      const { reason, evidence } = req.body;
-
-      // Get the challan first to verify ownership
-      const [challan] = await db
-        .select()
-        .from(challans)
-        .where(eq(challans.id, parseInt(challanId)));
-
-      if (!challan) {
-        return res.status(404).json({ error: "Challan not found" });
-      }
-
-      // Check if dispute already exists
-      if (challan.disputeRaised) {
-        return res.status(400).json({ 
-          error: "Dispute already raised for this challan",
-          disputeStatus: challan.disputeStatus,
-          disputeDate: challan.disputeDate
-        });
-      }
-
-      // Verify vehicle ownership through CNIC
-      if (challan.cnic !== user.cnic) {
-        return res.status(403).json({ error: "Not authorized to dispute this challan" });
-      }
-
-      // Update challan with dispute information
-      const [updatedChallan] = await db
-        .update(challans)
-        .set({
-          disputeRaised: true,
-          disputeDate: new Date(),
-          disputeStatus: "pending"
-        })
-        .where(eq(challans.id, parseInt(challanId)))
-        .returning();
-
-      res.json({
-        success: true,
-        message: "Dispute submitted successfully",
-        challan: updatedChallan,
-        disputeId: `DSP${challanId}${Date.now()}`
-      });
-
-    } catch (error) {
-      console.error("Error submitting dispute:", error);
-      res.status(500).json({ error: "Failed to submit dispute" });
-    }
-  });
+  
 
   
 
