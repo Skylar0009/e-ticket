@@ -337,48 +337,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             throw new Error("No available Gemini models");
           }
 
-          // Enhanced Smart Validation: Check for payment/dispute validation first
-          let validationMessage = "";
+          // Handle dispute auto-submission in background (no hardcoded responses)
           if (vehicleChallans && vehicleChallans.length > 0) {
             for (const challan of vehicleChallans) {
-              // Check for payment attempts on paid challans (multiple language keywords)
-              const paymentKeywords = ['pay', 'payment', 'ada', 'paisa', 'رقم', 'ادائیگی', 'پیسے'];
-              const hasPaymentKeyword = paymentKeywords.some(keyword => 
-                message.toLowerCase().includes(keyword.toLowerCase())
-              );
-              
-              if (hasPaymentKeyword && challan.paid) {
-                validationMessage = getPaymentValidationMessage(challan, message);
-                break;
-              }
-              
-              // Check for dispute attempts on already disputed challans (multiple language keywords)
-              const disputeKeywords = [
-                'dispute', 'اعتراض', 'شکایت', 'itiraz', 'complaint', 'object', 'raise',
-                'want to dispute', 'want to raise', 'file dispute', 'submit dispute',
-                'challenge this', 'contest this', 'disagree with', 'raise the dispute'
-              ];
-              const hasDisputeKeyword = disputeKeywords.some(keyword => 
-                message.toLowerCase().includes(keyword.toLowerCase())
-              );
-              
-              if (hasDisputeKeyword) {
-                if (challan.disputeRaised) {
-                  validationMessage = `You've already submitted a dispute for this challan. It is currently marked as ${challan.disputeStatus}. You'll be notified once it is reviewed.`;
-                  break;
-                }
-                // For new disputes, provide basic challan information
-                validationMessage = `Challan Information:
-• Vehicle: ${challan.vehicleNumber}
-• Date: ${challan.dueDate}
-• Violation: ${challan.violationType}
-• Fine Amount: PKR ${challan.penalty}
-
-Please briefly explain why you believe this challan is incorrect.`;
-                break;
-              }
-              
-              // Check if this might be a dispute reason (after initial dispute request)
+              // Auto-submit dispute if it's a valid dispute reason
               const disputeReasonIndicators = [
                 'was not', 'wasn\'t', 'speed limit', 'wrong', 'incorrect', 'false', 'mistake', 
                 'not guilty', 'not my fault', 'technical error', 'camera malfunction',
@@ -389,68 +351,49 @@ Please briefly explain why you believe this challan is incorrect.`;
                 message.toLowerCase().includes(indicator.toLowerCase())
               );
               
-              // If user is providing what seems like a dispute reason and challan exists
+              // Auto-submit dispute if conditions are met
               if (hasDisputeReasonKeywords && !challan.disputeRaised && !challan.paid && message.length > 10) {
-                // Validate the reason with AI before processing
                 const isValidReason = await validateDisputeReason(message, challan);
-                
                 if (isValidReason) {
                   try {
-                    const disputeResult = await storage.raiseChallanDispute(challan.id, message);
-                    if (disputeResult) {
-                      validationMessage = `Your dispute has been submitted successfully. Our team will review it, and you'll receive an update within 72 hours.`;
-                      break;
-                    }
+                    await storage.raiseChallanDispute(challan.id, message);
+                    // Update the challan data to reflect the dispute submission
+                    challan.disputeRaised = true;
+                    challan.disputeStatus = "Pending";
+                    challan.disputeDate = new Date().toISOString();
                   } catch (error) {
                     console.error('Error auto-submitting dispute:', error);
-                    validationMessage = `Unable to submit dispute at this time. Please try again later.`;
-                    break;
                   }
-                } else {
-                  validationMessage = `Please provide a valid reason that clearly explains why this challan may be incorrect. The recorded violation is '${challan.violationType}'.`;
-                  break;
                 }
-              }
-              
-              // Check for dispute status inquiries
-              const statusKeywords = ['status', 'update', 'progress', 'کیا حال', 'kya haal', 'haal'];
-              const hasStatusKeyword = statusKeywords.some(keyword => 
-                message.toLowerCase().includes(keyword.toLowerCase())
-              );
-              
-              if (hasStatusKeyword) {
-                if (challan.disputeRaised) {
-                  validationMessage = `Your dispute for Challan No. ${challan.challanNo} is currently marked as ${challan.disputeStatus}. You'll be notified once a decision is made.`;
-                } else {
-                  validationMessage = `No dispute has been submitted for this challan yet. Would you like to raise one now?`;
-                }
-                break;
               }
             }
           }
 
-          // If validation message exists, return it immediately
-          if (validationMessage) {
-            res.write(`data: ${JSON.stringify({ chunk: validationMessage, done: true, fullResponse: validationMessage })}\n\n`);
-            res.end();
-            return;
-          }
-
-          // Build enhanced conversation context with humanized prompts
-          let conversationContext = getHumanizedSystemPrompt(userContext, contextData, message);
+          // Use the actual system prompt from database/admin panel
+          let conversationContext = systemPrompt + "\n\n";
           
-          // Add challan status warnings for AI context
+          // Add user context and preferences
+          conversationContext += `USER CONTEXT:\n${userContext}\n\n`;
+          
+          // Add current challan status information for AI awareness
           if (vehicleChallans && vehicleChallans.length > 0) {
+            conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
             vehicleChallans.forEach((challan: any) => {
-              conversationContext += getChallanStatusPrompt(challan);
+              conversationContext += `- Challan ${challan.challanNo}: `;
+              if (challan.paid) {
+                conversationContext += "ALREADY PAID (do not suggest payment)\n";
+              }
+              if (challan.disputeRaised) {
+                conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - do not suggest raising another dispute\n`;
+              }
+              if (!challan.paid && !challan.disputeRaised) {
+                conversationContext += "Available for payment or dispute\n";
+              }
             });
+            conversationContext += "\n";
           }
 
-          // Language handling is now controlled by the system prompt
-
-          conversationContext += `
----
-`;
+          conversationContext += `CONVERSATION CONTEXT:\n`;
 
           // Add vehicle and challan context if provided
           if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
@@ -563,77 +506,9 @@ Challan ${index + 1}:
           res.end();
         }
       } else {
-        // Fallback responses when no API key - use system prompt for guidance
-        let response = "";
-        const lowerMessage = message.toLowerCase();
+        // No API key available - inform user to check API configuration
+        const response = "I'm unable to process your request as the AI service is not configured. Please contact the administrator to set up the Gemini API key.";
         
-        // Get the system prompt for context-aware responses
-        const systemPrompt = await storage.getSystemPrompt();
-
-        if (vehicleChallans && vehicleChallans.length > 1) {
-          response = `I found ${vehicleChallans.length} challans for vehicle ${vehicleNumber}:\n\n`;
-
-          vehicleChallans.forEach((challan: any, index: number) => {
-            response += `=== Challan ${index + 1} ===
-• Challan Number: ${challan.challanNo}
-• Violation: ${challan.violationType}
-• Fine Amount: PKR ${challan.penalty}
-• Location: ${challan.placeOfViolation}
-• Date: ${challan.dueDate}
-• Status: ${challan.paid ? "PAID" : "UNPAID"}
-
-`;
-          });
-
-          response += "Would you like help with payment or dispute processes for any of these challans?";
-        } else if (vehicleChallans && vehicleChallans.length === 1) {
-          const challan = vehicleChallans[0];
-          response = `Here are the details for vehicle ${vehicleNumber}:
-
-Challan Details:
-• Challan Number: ${challan.challanNo}
-• Violation: ${challan.violationType}
-• Fine Amount: PKR ${challan.penalty}
-• Location: ${challan.placeOfViolation}
-• Date: ${challan.dueDate}
-• Status: ${challan.paid ? "PAID" : "UNPAID"}
-• Owner: ${challan.owner}
-• Vehicle: ${challan.make} ${challan.year}
-
-Would you like me to help you with:
-• Payment assistance
-• Starting a dispute process
-• More information about this violation?`;
-        } else if (lowerMessage.includes("what is e-challan") || lowerMessage.includes("what is e challan")) {
-          // Use system prompt guidance for e-challan explanation
-          response = `E-challan Pakistan mein traffic violations ke liye ek digital system hai. Jab koi traffic rule toota hai, to traffic police electronic tareeqay se ek challan jaari karti hai. Ismein aap apni violations ki details online dekh sakte hain aur fine bhi JazzCash, Easypaisa, ya bank transfer ke through online ada kar sakte hain. Iska maqsad challan process ko zyada efficient, transparent aur convenient banana hai.
-
-How can I assist you further?
-Drive safely!`;
-        } else if (
-          lowerMessage.includes("fine") ||
-          lowerMessage.includes("detail")
-        ) {
-          response =
-            "To view fine details, please provide your vehicle number (e.g., LEA-1234). I can show you comprehensive information about any pending challans.";
-        } else if (lowerMessage.includes("dispute")) {
-          response =
-            "To dispute a fine, you'll need:\n• Valid driving license\n• Vehicle registration\n• Evidence supporting your case\n\nYou can file a dispute online or visit the nearest traffic police office. Would you like specific guidance for your case?";
-        } else if (
-          lowerMessage.includes("evidence") ||
-          lowerMessage.includes("photo") ||
-          lowerMessage.includes("video")
-        ) {
-          response =
-            "Evidence (photos/videos) can be viewed online through the e-challan portal. Enter your vehicle number and I'll help you access the evidence for your specific challan.";
-        } else if (lowerMessage.includes("pay")) {
-          response =
-            "You can pay your e-challan through:\n• Online portal: echallan.punjab.gov.pk\n• Mobile banking apps\n• ATM machines\n• Designated bank branches\n\nProvide your vehicle number for specific payment details.";
-        } else {
-          response =
-            "Welcome to E-Challan Assistant! I can help you with:\n\n• View details of fines\n• Dispute process guidance\n• Evidence viewing\n• Payment options\n• General traffic information\n\nPlease tell me what you need help with, or provide your vehicle number for specific challan details.";
-        }
-
         res.write(
           `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
         );
