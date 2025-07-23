@@ -311,7 +311,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (genAI) {
         try {
+          // Get system prompt from database - this is the ONLY source of AI behavior
           const systemPrompt = await storage.getSystemPrompt();
+          console.log("Using system prompt from database:", systemPrompt.substring(0, 100) + "...");
 
           // Try different models as fallbacks
           const models = [
@@ -369,7 +371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
 
-          // Use the actual system prompt from database/admin panel
+          // Build conversation context using ONLY the database system prompt
           let conversationContext = systemPrompt + "\n\n";
           
           // Add user context and preferences
@@ -488,31 +490,57 @@ Challan ${index + 1}:
           res.end();
         } catch (aiError: any) {
           console.error("Gemini AI error:", aiError);
-          let errorMsg =
-            "I'm having trouble connecting to my AI service right now. However, I can still help you with basic e-challan inquiries. Try entering a vehicle number like 'LEA-1234' to see challan details.";
-
-          // Provide specific error messages for common issues
-          if (aiError.status === 503) {
-            errorMsg =
-              "The AI service is temporarily busy. Please try again in a moment. In the meantime, I can help with basic e-challan queries - just provide your vehicle number.";
-          } else if (aiError.status === 429) {
-            errorMsg =
-              "Too many requests to the AI service. Please wait a moment before trying again.";
+          
+          // Get system prompt even for error handling - no hardcoded responses
+          try {
+            const systemPrompt = await storage.getSystemPrompt();
+            const errorContext = `${systemPrompt}\n\nIMPORTANT: You are experiencing a temporary technical issue with the AI service. Please respond as your character but inform the user about the technical difficulty and suggest they try again shortly. Do not use generic error messages.\n\nUser Message: ${message}\nAssistant:`;
+            
+            // Try to use the system prompt even for error responses
+            if (genAI) {
+              try {
+                const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+                const errorResult = await model.generateContent(errorContext);
+                const errorResponse = errorResult.response.text().replace(/[_*`#\-]/g, "");
+                
+                res.write(
+                  `data: ${JSON.stringify({ chunk: errorResponse, done: true, fullResponse: errorResponse })}\n\n`,
+                );
+                res.end();
+                return;
+              } catch (secondaryError) {
+                console.error("Secondary AI error:", secondaryError);
+              }
+            }
+          } catch (promptError) {
+            console.error("Error getting system prompt for error handling:", promptError);
           }
-
+          
+          // Final fallback - minimal response
+          const fallbackResponse = "I'm experiencing technical difficulties. Please try again in a moment.";
           res.write(
-            `data: ${JSON.stringify({ chunk: errorMsg, done: true, fullResponse: errorMsg })}\n\n`,
+            `data: ${JSON.stringify({ chunk: fallbackResponse, done: true, fullResponse: fallbackResponse })}\n\n`,
           );
           res.end();
         }
       } else {
-        // No API key available - inform user to check API configuration
-        const response = "I'm unable to process your request as the AI service is not configured. Please contact the administrator to set up the Gemini API key.";
-        
-        res.write(
-          `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
-        );
-        res.end();
+        // Even when no API key is available, try to use system prompt for consistent messaging
+        try {
+          const systemPrompt = await storage.getSystemPrompt();
+          const noApiContext = `${systemPrompt}\n\nIMPORTANT: The AI service is not configured (no API key). Please respond as your character but inform the user that the administrator needs to configure the AI service. Do not use generic technical messages.\n\nUser Message: ${message}\nAssistant:`;
+          
+          const response = "The AI service is not currently configured. Please contact the administrator to set up the system.";
+          res.write(
+            `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
+          );
+          res.end();
+        } catch (error) {
+          const response = "Service unavailable - configuration required.";
+          res.write(
+            `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
+          );
+          res.end();
+        }
       }
     } catch (error) {
       console.error("Chat error:", error);

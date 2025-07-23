@@ -171,12 +171,14 @@ export class DatabaseStorage implements IStorage {
         .limit(1);
 
       if (latestPrompt?.prompt) {
+        console.log('✅ Retrieved system prompt from database (length:', latestPrompt.prompt.length, 'chars)');
         return latestPrompt.prompt;
       }
 
       // Fallback to default prompt if none exists
       const defaultPrompt = 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
 
+      console.log('⚠️ No system prompt found in database, inserting default prompt');
       // Insert default prompt into database
       await db.insert(systemPrompts).values({
         prompt: defaultPrompt,
@@ -186,9 +188,11 @@ export class DatabaseStorage implements IStorage {
 
       return defaultPrompt;
     } catch (error) {
-      console.error('Error getting system prompt from database:', error);
+      console.error('❌ Error getting system prompt from database:', error);
       // Return fallback prompt
-      return 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
+      const fallbackPrompt = 'You are a friendly and professional assistant helping drivers understand their traffic fines in Punjab, Pakistan. You provide a helpful, empathetic service to users who may be confused or concerned about their challans through the Traffic Management System in Punjab, Pakistan via WhatsApp.';
+      console.log('📝 Using fallback system prompt');
+      return fallbackPrompt;
     }
   }
 
