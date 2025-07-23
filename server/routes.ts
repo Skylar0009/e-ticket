@@ -26,7 +26,82 @@ const genAI = process.env.GEMINI_API_KEY
 
 // Use imported functions from humanized-prompts.ts
 
-// Dispute validation is now handled entirely by the AI system prompt
+// AI-powered dispute reason validation function
+async function validateDisputeReason(reason: string, challan: any): Promise<boolean> {
+  if (!genAI) {
+    // Basic validation when no AI available
+    const reasonLower = reason.toLowerCase();
+    const validIndicators = [
+      'was not', 'wasn\'t', 'incorrect', 'wrong', 'false', 'mistake', 'error',
+      'not guilty', 'not my fault', 'emergency', 'medical', 'stolen', 'borrowed',
+      'speed limit', 'max speed', 'technical', 'camera', 'malfunction'
+    ];
+    return validIndicators.some(indicator => reasonLower.includes(indicator)) && reason.length > 15;
+  }
+
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-pro" });
+    const validationPrompt = `
+You are validating a dispute reason for a traffic challan. Determine if the reason is valid and relevant.
+
+Challan Details:
+- Violation: ${challan.violationType}
+- Fine: PKR ${challan.penalty}
+- Vehicle: ${challan.vehicleNumber}
+- Location: ${challan.placeOfViolation}
+
+User's Dispute Reason: "${reason}"
+
+A valid reason should:
+1. Be specific and relevant to the violation type
+2. Provide a clear explanation of why the challan is disputed
+3. Not be vague or unrelated (like "I didn't do it" or "This is wrong")
+4. Show genuine grounds for dispute (technical issues, emergency situations, incorrect details, etc.)
+
+For violation type "${challan.violationType}":
+
+Examples of VALID reasons:
+- For Over Speeding: "I was not overspeeding, my vehicle's maximum speed is 60km/h" or "This was a medical emergency"
+- For Red Light Violation: "The light was yellow when I crossed" or "Emergency situation, had to rush to hospital"
+- For Wrong Lane: "I was avoiding an accident" or "Road construction forced lane change"
+
+Examples of INVALID reasons (regardless of violation type):
+- "I don't agree"
+- "This is wrong"
+- "I didn't do it"
+- "It's not fair"
+- Reasons that don't match the violation type (e.g., saying "didn't run red light" for speeding violation)
+
+Respond with only "VALID" or "INVALID".
+`;
+
+    const result = await model.generateContent(validationPrompt);
+    const response = result.response.text().trim().toUpperCase();
+    return response.includes('VALID');
+  } catch (error) {
+    console.error('Error validating dispute reason:', error);
+    // Enhanced fallback validation with violation type matching
+    const reasonLower = reason.toLowerCase();
+    const violationType = challan.violationType.toLowerCase();
+    
+    // Check for vague responses
+    const vaguePhrases = ['wrong', 'incorrect', 'not fair', 'i didn\'t do it', 'this is wrong', 'i don\'t agree'];
+    if (vaguePhrases.some(phrase => reasonLower.includes(phrase)) && reason.length < 30) {
+      return false;
+    }
+    
+    // Check for violation type mismatch
+    if (violationType.includes('speeding') && reasonLower.includes('red light')) {
+      return false;
+    }
+    if (violationType.includes('red light') && reasonLower.includes('speeding')) {
+      return false;
+    }
+    
+    // Valid if reason is detailed enough and matches context
+    return reason.length > 20;
+  }
+}
 
 // Helper function to get challan data from PostgreSQL - UPDATED WITH DEBUG LOGGING
 async function getChallanByVehicleNumber(vehicleNumber: string) {
@@ -53,11 +128,11 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
     if (!challan) {
       const cleanSearch = cleanVehicle.replace(/\s+/g, '');
       console.log(`🔍 Trying flexible search for: "${cleanSearch}"`);
-
+      
       const allChallans = await db
         .select()
         .from(challans);
-
+      
       const foundChallan = allChallans.find(c => 
         c.vehicleNumber.replace(/\s+/g, '').toUpperCase() === cleanSearch
       );
@@ -192,7 +267,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
         contextData = `Current Vehicle: ${vehicleNumber}\n`;
         contextData += `Total Challans: ${vehicleChallans.length}\n\n`;
-
+        
         vehicleChallans.forEach((challan: any, index: number) => {
           contextData += `Challan ${index + 1}:\n`;
           contextData += `- Challan No: ${challan.challanNo}\n`;
@@ -236,42 +311,166 @@ export async function registerRoutes(app: Express): Promise<Server> {
             throw new Error("No available Gemini models");
           }
 
-          // No hardcoded dispute logic - AI will handle all dispute interactions based on system prompt
-
-          // Check for user dispute intent before AI processing
-          const disputeIntentResult = await checkDisputeIntent(message, vehicleChallans);
-
-          if (disputeIntentResult) {
-            // User intent detected - return immediate response
-            res.write(
-              `data: ${JSON.stringify({ chunk: disputeIntentResult.message, done: true, fullResponse: disputeIntentResult.message })}\n\n`,
-            );
-            res.end();
-            return;
+          // Handle dispute auto-submission in background (no hardcoded responses)
+          if (vehicleChallans && vehicleChallans.length > 0) {
+            for (const challan of vehicleChallans) {
+              // Auto-submit dispute if it's a valid dispute reason
+              const disputeReasonIndicators = [
+                'was not', 'wasn\'t', 'speed limit', 'wrong', 'incorrect', 'false', 'mistake', 
+                'not guilty', 'not my fault', 'technical error', 'camera malfunction',
+                'emergency', 'medical', 'stolen', 'borrowed', 'max speed', 'limit',
+                'nahi tha', 'galat', 'ghalat', 'ghalti'
+              ];
+              const hasDisputeReasonKeywords = disputeReasonIndicators.some(indicator => 
+                message.toLowerCase().includes(indicator.toLowerCase())
+              );
+              
+              // Auto-submit dispute if conditions are met
+              if (hasDisputeReasonKeywords && !challan.disputeRaised && !challan.paid && message.length > 10) {
+                const isValidReason = await validateDisputeReason(message, challan);
+                if (isValidReason) {
+                  try {
+                    console.log(`🚨 Auto-submitting dispute for challan ID ${challan.id} with reason: "${message}"`);
+                    const updatedChallan = await storage.raiseChallanDispute(challan.id, message);
+                    if (updatedChallan) {
+                      // Update the challan data to reflect the dispute submission
+                      challan.disputeRaised = true;
+                      challan.disputeStatus = "Pending";
+                      challan.disputeDate = new Date().toISOString();
+                      console.log(`✅ Dispute auto-submitted successfully for challan ${challan.id}`);
+                    } else {
+                      console.error(`❌ Failed to auto-submit dispute for challan ${challan.id}`);
+                    }
+                  } catch (error) {
+                    console.error('Error auto-submitting dispute:', error);
+                  }
+                }
+              }
+            }
           }
 
-          // Process the complete response for dispute commands
-          const processedResponse = await processAIResponse(fullResponse, vehicleChallans);
+          // Build conversation context using ONLY the database system prompt
+          let conversationContext = systemPrompt + "\n\n";
+          
+          // Add current challan status information for AI awareness
+          if (vehicleChallans && vehicleChallans.length > 0) {
+            conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
+            vehicleChallans.forEach((challan: any) => {
+              conversationContext += `- Challan ${challan.challanNo}: `;
+              if (challan.paid) {
+                conversationContext += "ALREADY PAID (do not suggest payment)\n";
+              }
+              if (challan.disputeRaised) {
+                conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - do not suggest raising another dispute\n`;
+              }
+              if (!challan.paid && !challan.disputeRaised) {
+                conversationContext += "Available for payment or dispute\n";
+              }
+            });
+            conversationContext += "\n";
+          }
+
+          conversationContext += `CONVERSATION CONTEXT:\n`;
+
+          // Add vehicle and challan context if provided
+          if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
+            conversationContext += `User Information - Vehicle: ${vehicleNumber}
+Total Challans Found: ${vehicleChallans.length}
+
+Challan Details:
+`;
+
+            vehicleChallans.forEach((challan: any, index: number) => {
+              conversationContext += `
+Challan ${index + 1}:
+- Vehicle: ${challan.vehicleNumber}
+- Challan Number: ${challan.challanNo}
+- Violation: ${challan.violationType}
+- Fine Amount: PKR ${challan.penalty}
+- Location: ${challan.placeOfViolation}
+- Date: ${challan.dueDate}
+- Status: ${challan.paid ? "PAID" : "UNPAID"}
+- Owner: ${challan.owner}
+- Vehicle Details: ${challan.make} ${challan.year}
+
+`;
+            });
+          } else {
+            conversationContext += "No specific vehicle/challan information provided.\n\n";
+          }
+
+          if (history && history.length > 0) {
+            conversationContext += "Full conversation history:\n";
+            history.forEach((msg: any) => {
+              conversationContext += `${msg.isUser ? "User" : "Assistant"}: ${msg.content}\n`;
+            });
+            conversationContext += "\n";
+          }
+
+          conversationContext += `User Message: ${message}\nAssistant:`;
+
+          // Use streaming with Gemini with retry logic
+          let result;
+          let retryCount = 0;
+          const maxRetries = 2;
+
+          while (retryCount <= maxRetries) {
+            try {
+              result = await model.generateContentStream(conversationContext);
+              break;
+            } catch (streamError: any) {
+              retryCount++;
+              if (streamError.status === 503 && retryCount <= maxRetries) {
+                console.log(
+                  `Attempt ${retryCount} failed with 503, retrying in ${retryCount * 1000}ms...`,
+                );
+                await new Promise((resolve) =>
+                  setTimeout(resolve, retryCount * 1000),
+                );
+                continue;
+              }
+              throw streamError;
+            }
+          }
+
+          if (!result) {
+            throw new Error("Failed to get response after retries");
+          }
+
+          let fullResponse = "";
+          for await (const chunk of result.stream) {
+            const chunkText = chunk.text();
+            if (chunkText) {
+              // Strip markdown characters for plain text
+              const plainText = chunkText.replace(/[_*`#\-]/g, "");
+              fullResponse += plainText;
+              res.write(
+                `data: ${JSON.stringify({ chunk: plainText, done: false })}\n\n`,
+              );
+            }
+          }
+
+          
 
           res.write(
-            `data: ${JSON.stringify({ chunk: "", done: true, fullResponse: processedResponse })}\n\n`,
+            `data: ${JSON.stringify({ chunk: "", done: true, fullResponse })}\n\n`,
           );
           res.end();
         } catch (aiError: any) {
           console.error("Gemini AI error:", aiError);
-
+          
           // Get system prompt even for error handling - no hardcoded responses
           try {
             const systemPrompt = await storage.getSystemPrompt();
             const errorContext = `${systemPrompt}\n\nIMPORTANT: You are experiencing a temporary technical issue with the AI service. Please respond as your character but inform the user about the technical difficulty and suggest they try again shortly. Do not use generic error messages.\n\nUser Message: ${message}\nAssistant:`;
-
+            
             // Try to use the system prompt even for error responses
             if (genAI) {
               try {
                 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
                 const errorResult = await model.generateContent(errorContext);
                 const errorResponse = errorResult.response.text().replace(/[_*`#\-]/g, "");
-
+                
                 res.write(
                   `data: ${JSON.stringify({ chunk: errorResponse, done: true, fullResponse: errorResponse })}\n\n`,
                 );
@@ -284,7 +483,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           } catch (promptError) {
             console.error("Error getting system prompt for error handling:", promptError);
           }
-
+          
           // Final fallback - minimal response
           const fallbackResponse = "I'm experiencing technical difficulties. Please try again in a moment.";
           res.write(
@@ -297,7 +496,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           const systemPrompt = await storage.getSystemPrompt();
           const noApiContext = `${systemPrompt}\n\nIMPORTANT: The AI service is not configured (no API key). Please respond as your character but inform the user that the administrator needs to configure the AI service. Do not use generic technical messages.\n\nUser Message: ${message}\nAssistant:`;
-
+          
           const response = "The AI service is not currently configured. Please contact the administrator to set up the system.";
           res.write(
             `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
@@ -513,13 +712,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/user/disputes", authenticateJWT, async (req, res) => {
     try {
       const user = (req as any).user;
-
+      
       // Get all user vehicles first
       const userVehicles = await storage.getUserVehicles(user.id);
       const vehicleNumbers = userVehicles.map(v => v.registrationNumber);
-
+      
       let allDisputes: any[] = [];
-
+      
       // Get disputed challans for each vehicle
       for (const vehicleNumber of vehicleNumbers) {
         const challans = await storage.getChallansByVehicleNumber(vehicleNumber);
@@ -627,69 +826,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register database management routes
   registerDatabaseRoutes(app);
 
+  
 
-
-
+  
 
   const httpServer = createServer(app);
   return httpServer;
-}
-
-async function checkDisputeIntent(message: string, vehicleChallans: any[]): Promise<{ challanId: number; message: string } | null> {
-  const lowerMessage = message.toLowerCase();
-
-  // Define dispute intent keywords
-  const disputeKeywords = ["dispute", "object", "wrong", "incorrect", "challenge"];
-  const confirmationKeywords = ["yes", "submit", "do it", "proceed", "continue", "ok"];
-
-  // Check if any dispute keywords are present
-  const hasDisputeKeyword = disputeKeywords.some(keyword => lowerMessage.includes(keyword));
-  const hasConfirmationKeyword = confirmationKeywords.some(keyword => lowerMessage.includes(keyword));
-
-  if (hasDisputeKeyword || hasConfirmationKeyword) {
-    // Implied dispute intent - find the first challan that can be disputed
-    if (vehicleChallans && vehicleChallans.length > 0) {
-      const disputableChallan = vehicleChallans.find(c => !c.paid && !c.disputeRaised);
-
-      if (disputableChallan) {
-        // Auto-submit dispute with generic reason.  In a real system, prompt for reason!
-        try {
-          const updatedChallan = await storage.raiseChallanDispute(disputableChallan.id, "Dispute submitted via quick action.");
-          if (updatedChallan) {
-            disputableChallan.disputeRaised = true;
-            disputableChallan.disputeStatus = "Pending";
-            disputableChallan.disputeDate = new Date().toISOString();
-
-            return {
-              challanId: disputableChallan.id,
-              message: `OK.  Submitting dispute for challan ${disputableChallan.challanNo}.  We'll notify you of the outcome.`
-            };
-          } else {
-            return {
-              challanId: disputableChallan.id,
-              message: "There was a problem submitting your dispute. Please try again."
-            };
-          }
-        } catch (dbError) {
-          console.error("DB error auto-submitting dispute:", dbError);
-          return {
-            challanId: disputableChallan.id,
-            message: "There was a problem submitting your dispute. Please try again."
-          };
-        }
-      } else {
-        return {
-          challanId: -1,
-          message: "All your challans are either paid or already under dispute."
-        };
-      }
-    } else {
-      return {
-        challanId: -1,
-        message: "No challans found to dispute."
-      };
-    }
-  }
-
-  return null;
 }
