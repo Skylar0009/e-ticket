@@ -16,8 +16,7 @@ import {
   getChallanStatusPrompt, 
   getPaymentValidationMessage, 
   getDisputeValidationMessage,
-  getConversationalResponse,
-  detectLanguage
+  getConversationalResponse
 } from "./humanized-prompts";
 
 // Initialize Gemini AI

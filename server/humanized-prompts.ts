@@ -3,11 +3,6 @@
  * Professional E-Challan chatbot responses following official documentation patterns
  */
 
-/**
- * Basic language detection for logging purposes only (not used for response control)
- */
-
-
 export function getHumanizedSystemPrompt(userContext: string, vehicleData: string, userMessage: string): string {
   return `You are an AI Agent for Pakistan's E-Challan system. You help users with traffic violations, payments, and disputes in a professional, helpful manner.
 
