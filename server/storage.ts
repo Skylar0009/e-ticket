@@ -287,12 +287,19 @@ export class DatabaseStorage implements IStorage {
       const [updatedChallan] = await db
         .update(challans)
         .set({ 
-          disputeRaised: true, 
+          disputeRaised: true,
           disputeDate: new Date(),
-          disputeStatus: "Pending"
+          disputeStatus: 'Pending'
         })
         .where(eq(challans.id, challanId))
         .returning();
+
+      console.log(`✅ Dispute raised successfully for challan ID ${challanId}:`, {
+        disputeRaised: updatedChallan?.disputeRaised,
+        disputeDate: updatedChallan?.disputeDate,
+        disputeStatus: updatedChallan?.disputeStatus
+      });
+
       return updatedChallan;
     } catch (error) {
       console.error('Error raising challan dispute:', error);
