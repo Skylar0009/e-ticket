@@ -135,4 +135,3 @@ export type InsertSystemPrompt = z.infer<typeof insertSystemPromptSchema>;
 export type SystemPrompt = typeof systemPrompts.$inferSelect;
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type Vehicle = typeof vehicles.$inferSelect;
-

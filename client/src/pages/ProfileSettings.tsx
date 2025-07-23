@@ -33,16 +33,16 @@ export default function ProfileSettings() {
   const { user, logout } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [isAddingVehicle, setIsAddingVehicle] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<any>(null);
-  
+
   const [profileForm, setProfileForm] = useState<ProfileForm>({
     fullName: user?.fullName || '',
     phoneNumber: user?.phoneNumber || '',
   });
-  
+
   const [vehicleForm, setVehicleForm] = useState<VehicleForm>({
     registrationNumber: '',
     vehicleType: 'Car',
@@ -133,7 +133,7 @@ export default function ProfileSettings() {
                 className="rounded-xl"
                 onClick={() => {
                   const selectedVehicle = localStorage.getItem('selectedVehicle');
-                  
+
                   if (selectedVehicle) {
                     // Return to chat with selected vehicle preserved
                     window.location.href = '/chat';

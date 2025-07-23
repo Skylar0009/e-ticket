@@ -246,7 +246,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     },
   );
 
-  // Chat endpoint with streaming support - Enhanced with personalized history
+  // Chat endpoint with streaming support
   app.post("/api/chat", authenticateJWT, async (req, res) => {
     try {
       const { message, vehicleNumber, vehicleChallans, history } = req.body;
@@ -255,10 +255,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!message) {
         return res.status(400).json({ error: "Message is required" });
       }
-
-      // Detect user's preferred language from their message
-      const detectedLanguage = detectLanguage(message);
-      console.log(`Detected language: ${detectedLanguage} for message: "${message}"`);
 
       // Set up streaming headers
       res.setHeader("Content-Type", "text/event-stream");

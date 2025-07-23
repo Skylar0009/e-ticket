@@ -6,24 +6,7 @@
 /**
  * Basic language detection for logging purposes only (not used for response control)
  */
-export function detectLanguage(message: string): 'english' | 'urdu' | 'roman_urdu' {
-  // Simple detection for logging/analytics only
-  if (/[\u0600-\u06FF]/.test(message)) {
-    return 'urdu';
-  }
 
-  const romanUrduPatterns = [
-    /\b(aap|mein|hai|hain|kya|kaise|kab|kahan|yeh|woh|challan|paisa|dispute|payment)\b/i,
-    /\b(iska|uska|mera|tera|humara|tumhara|unka|jee|haan|nahi|theek|sahi)\b/i,
-    /\b(samajh|gaya|gaye|karna|kar|dekh|batao|btao|pls|plz|want|raise|karna|chahta|chahti)\b/i
-  ];
-
-  if (romanUrduPatterns.some(pattern => pattern.test(message))) {
-    return 'roman_urdu';
-  }
-
-  return 'english';
-}
 
 export function getHumanizedSystemPrompt(userContext: string, vehicleData: string, userMessage: string): string {
   return `You are an AI Agent for Pakistan's E-Challan system. You help users with traffic violations, payments, and disputes in a professional, helpful manner.
