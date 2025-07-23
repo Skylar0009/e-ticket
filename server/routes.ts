@@ -26,82 +26,7 @@ const genAI = process.env.GEMINI_API_KEY
 
 // Use imported functions from humanized-prompts.ts
 
-// AI-powered dispute reason validation function
-async function validateDisputeReason(reason: string, challan: any): Promise<boolean> {
-  if (!genAI) {
-    // Basic validation when no AI available
-    const reasonLower = reason.toLowerCase();
-    const validIndicators = [
-      'was not', 'wasn\'t', 'incorrect', 'wrong', 'false', 'mistake', 'error',
-      'not guilty', 'not my fault', 'emergency', 'medical', 'stolen', 'borrowed',
-      'speed limit', 'max speed', 'technical', 'camera', 'malfunction'
-    ];
-    return validIndicators.some(indicator => reasonLower.includes(indicator)) && reason.length > 15;
-  }
-
-  try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-pro" });
-    const validationPrompt = `
-You are validating a dispute reason for a traffic challan. Determine if the reason is valid and relevant.
-
-Challan Details:
-- Violation: ${challan.violationType}
-- Fine: PKR ${challan.penalty}
-- Vehicle: ${challan.vehicleNumber}
-- Location: ${challan.placeOfViolation}
-
-User's Dispute Reason: "${reason}"
-
-A valid reason should:
-1. Be specific and relevant to the violation type
-2. Provide a clear explanation of why the challan is disputed
-3. Not be vague or unrelated (like "I didn't do it" or "This is wrong")
-4. Show genuine grounds for dispute (technical issues, emergency situations, incorrect details, etc.)
-
-For violation type "${challan.violationType}":
-
-Examples of VALID reasons:
-- For Over Speeding: "I was not overspeeding, my vehicle's maximum speed is 60km/h" or "This was a medical emergency"
-- For Red Light Violation: "The light was yellow when I crossed" or "Emergency situation, had to rush to hospital"
-- For Wrong Lane: "I was avoiding an accident" or "Road construction forced lane change"
-
-Examples of INVALID reasons (regardless of violation type):
-- "I don't agree"
-- "This is wrong"
-- "I didn't do it"
-- "It's not fair"
-- Reasons that don't match the violation type (e.g., saying "didn't run red light" for speeding violation)
-
-Respond with only "VALID" or "INVALID".
-`;
-
-    const result = await model.generateContent(validationPrompt);
-    const response = result.response.text().trim().toUpperCase();
-    return response.includes('VALID');
-  } catch (error) {
-    console.error('Error validating dispute reason:', error);
-    // Enhanced fallback validation with violation type matching
-    const reasonLower = reason.toLowerCase();
-    const violationType = challan.violationType.toLowerCase();
-    
-    // Check for vague responses
-    const vaguePhrases = ['wrong', 'incorrect', 'not fair', 'i didn\'t do it', 'this is wrong', 'i don\'t agree'];
-    if (vaguePhrases.some(phrase => reasonLower.includes(phrase)) && reason.length < 30) {
-      return false;
-    }
-    
-    // Check for violation type mismatch
-    if (violationType.includes('speeding') && reasonLower.includes('red light')) {
-      return false;
-    }
-    if (violationType.includes('red light') && reasonLower.includes('speeding')) {
-      return false;
-    }
-    
-    // Valid if reason is detailed enough and matches context
-    return reason.length > 20;
-  }
-}
+// Dispute validation is now handled entirely by the AI system prompt
 
 // Helper function to get challan data from PostgreSQL - UPDATED WITH DEBUG LOGGING
 async function getChallanByVehicleNumber(vehicleNumber: string) {
@@ -311,59 +236,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
             throw new Error("No available Gemini models");
           }
 
-          // Handle dispute auto-submission in background (no hardcoded responses)
-          if (vehicleChallans && vehicleChallans.length > 0) {
-            for (const challan of vehicleChallans) {
-              // Auto-submit dispute if it's a valid dispute reason
-              const disputeReasonIndicators = [
-                'was not', 'wasn\'t', 'speed limit', 'wrong', 'incorrect', 'false', 'mistake', 
-                'not guilty', 'not my fault', 'technical error', 'camera malfunction',
-                'emergency', 'medical', 'stolen', 'borrowed', 'max speed', 'limit',
-                'nahi tha', 'galat', 'ghalat', 'ghalti'
-              ];
-              const hasDisputeReasonKeywords = disputeReasonIndicators.some(indicator => 
-                message.toLowerCase().includes(indicator.toLowerCase())
-              );
+          // No hardcoded dispute logic - AI will handle all dispute interactions based on system prompt
+
+          // Process AI response for dispute submission commands
+          async function processAIResponse(response: string, vehicleChallans: any[]) {
+            // Check if AI response contains dispute submission command
+            const disputeCommandPattern = /SUBMIT_DISPUTE:(\d+):(.+)/;
+            const match = response.match(disputeCommandPattern);
+            
+            if (match && vehicleChallans) {
+              const challanId = parseInt(match[1]);
+              const disputeReason = match[2].trim();
               
-              // Auto-submit dispute if conditions are met
-              if (hasDisputeReasonKeywords && !challan.disputeRaised && !challan.paid && message.length > 10) {
-                const isValidReason = await validateDisputeReason(message, challan);
-                if (isValidReason) {
-                  try {
-                    console.log(`🚨 Auto-submitting dispute for challan ID ${challan.id} with reason: "${message}"`);
-                    const updatedChallan = await storage.raiseChallanDispute(challan.id, message);
-                    if (updatedChallan) {
-                      // Update the challan data to reflect the dispute submission
-                      challan.disputeRaised = true;
-                      challan.disputeStatus = "Pending";
-                      challan.disputeDate = new Date().toISOString();
-                      console.log(`✅ Dispute auto-submitted successfully for challan ${challan.id}`);
-                    } else {
-                      console.error(`❌ Failed to auto-submit dispute for challan ${challan.id}`);
-                    }
-                  } catch (error) {
-                    console.error('Error auto-submitting dispute:', error);
+              const challan = vehicleChallans.find(c => c.id === challanId);
+              if (challan && !challan.disputeRaised && !challan.paid) {
+                try {
+                  console.log(`🤖 AI-initiated dispute submission for challan ID ${challanId}`);
+                  const updatedChallan = await storage.raiseChallanDispute(challanId, disputeReason);
+                  if (updatedChallan) {
+                    challan.disputeRaised = true;
+                    challan.disputeStatus = "Pending";
+                    challan.disputeDate = new Date().toISOString();
+                    console.log(`✅ AI dispute submission successful for challan ${challanId}`);
+                    
+                    // Remove the command from response and add confirmation
+                    return response.replace(disputeCommandPattern, "Your dispute has been submitted successfully. Our team will review it, and you'll receive an update within 72 hours.");
                   }
+                } catch (error) {
+                  console.error('Error in AI-initiated dispute:', error);
+                  return response.replace(disputeCommandPattern, "I encountered an error while submitting your dispute. Please try again.");
                 }
               }
             }
+            
+            return response;
           }
 
           // Build conversation context using ONLY the database system prompt
           let conversationContext = systemPrompt + "\n\n";
           
+          // Add dispute submission instructions for AI
+          conversationContext += `DISPUTE SUBMISSION PROTOCOL:
+If you determine that a user wants to submit a dispute and all conditions are met, include this exact command in your response:
+SUBMIT_DISPUTE:[CHALLAN_ID]:[DISPUTE_REASON]
+
+Only use this command when:
+1. User explicitly wants to dispute a challan
+2. The challan exists and disputeRaised = false and paid = false
+3. The dispute reason is valid and relevant to the violation type
+4. The message length is > 10 characters
+
+Replace [CHALLAN_ID] with the actual challan ID number and [DISPUTE_REASON] with the user's reason.
+
+`;
+          
           // Add current challan status information for AI awareness
           if (vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
             vehicleChallans.forEach((challan: any) => {
-              conversationContext += `- Challan ${challan.challanNo}: `;
+              conversationContext += `- Challan ID: ${challan.id}, Number: ${challan.challanNo}, Status: `;
               if (challan.paid) {
                 conversationContext += "ALREADY PAID (do not suggest payment)\n";
-              }
-              if (challan.disputeRaised) {
+              } else if (challan.disputeRaised) {
                 conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - do not suggest raising another dispute\n`;
-              }
-              if (!challan.paid && !challan.disputeRaised) {
+              } else {
                 conversationContext += "Available for payment or dispute\n";
               }
             });
@@ -450,10 +386,11 @@ Challan ${index + 1}:
             }
           }
 
-          
+          // Process the complete response for dispute commands
+          const processedResponse = await processAIResponse(fullResponse, vehicleChallans);
 
           res.write(
-            `data: ${JSON.stringify({ chunk: "", done: true, fullResponse })}\n\n`,
+            `data: ${JSON.stringify({ chunk: "", done: true, fullResponse: processedResponse })}\n\n`,
           );
           res.end();
         } catch (aiError: any) {
