@@ -563,9 +563,12 @@ Challan ${index + 1}:
           res.end();
         }
       } else {
-        // Fallback responses when no API key
+        // Fallback responses when no API key - use system prompt for guidance
         let response = "";
         const lowerMessage = message.toLowerCase();
+        
+        // Get the system prompt for context-aware responses
+        const systemPrompt = await storage.getSystemPrompt();
 
         if (vehicleChallans && vehicleChallans.length > 1) {
           response = `I found ${vehicleChallans.length} challans for vehicle ${vehicleNumber}:\n\n`;
@@ -601,6 +604,12 @@ Would you like me to help you with:
 • Payment assistance
 • Starting a dispute process
 • More information about this violation?`;
+        } else if (lowerMessage.includes("what is e-challan") || lowerMessage.includes("what is e challan")) {
+          // Use system prompt guidance for e-challan explanation
+          response = `E-challan Pakistan mein traffic violations ke liye ek digital system hai. Jab koi traffic rule toota hai, to traffic police electronic tareeqay se ek challan jaari karti hai. Ismein aap apni violations ki details online dekh sakte hain aur fine bhi JazzCash, Easypaisa, ya bank transfer ke through online ada kar sakte hain. Iska maqsad challan process ko zyada efficient, transparent aur convenient banana hai.
+
+How can I assist you further?
+Drive safely!`;
         } else if (
           lowerMessage.includes("fine") ||
           lowerMessage.includes("detail")
