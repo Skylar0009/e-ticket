@@ -42,7 +42,7 @@ async function validateDisputeReason(reason: string, challan: any): Promise<bool
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-pro" });
     const validationPrompt = `
 You are validating a dispute reason for a traffic challan. Determine if the reason is valid and relevant.
 
