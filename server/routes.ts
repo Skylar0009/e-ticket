@@ -491,6 +491,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const verification = await verifyVehicleAccess(user.id, user.cnic, requestedVehicle);
                 if (!verification.authorized) {
                   conversationContext += `IMPORTANT: User confirmed query about unauthorized vehicle ${requestedVehicle}. Provide privacy protection message: "I cannot provide information about vehicle ${requestedVehicle} due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC. If vehicle ${requestedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Profile Settings → Vehicle Management → Add Vehicle. Once added, you'll be able to view its challan details."\n\n`;
+                } else {
+                  // User owns the vehicle - allow them to switch to it
+                  conversationContext += `IMPORTANT: User confirmed switch to authorized vehicle ${requestedVehicle}. Redirect them to vehicle selection or switch context to this vehicle.\n\n`;
                 }
               }
             }
