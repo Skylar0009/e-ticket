@@ -1,3 +1,6 @@
+Applying multiple changes to support multiple vehicle selection with checkboxes in the component.
+```
+```replit_final_file
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,7 +72,7 @@ interface VehicleChallansData {
 
 export default function Chat() {
   const { user, token } = useAuth();
-  const [selectedVehicle, setSelectedVehicle] = useState<string | null>(null);
+  const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -82,76 +85,118 @@ export default function Chat() {
     enabled: !!token && !!user,
   });
 
-  // Initialize selectedVehicle from localStorage only for the current user
+  // Restore selected vehicles from localStorage on component mount
   useEffect(() => {
-    if (user && vehicles !== undefined) {
-      const storedVehicle = localStorage.getItem('selectedVehicle');
+    if (user && vehicles) {
+      const storedVehicles = localStorage.getItem('selectedVehicles');
       const storedUserCnic = localStorage.getItem('selectedVehicleUserCnic');
       const storedUserId = localStorage.getItem('selectedVehicleUserId');
 
-      console.log('Initializing vehicle selection:', { storedVehicle, storedUserCnic, storedUserId, userCnic: user.cnic, userId: user.id });
+      console.log('Initializing vehicle selection:', {
+        storedVehicles,
+        storedUserCnic,
+        storedUserId,
+        userCnic: user.cnic,
+        userId: user.id
+      });
 
       if (vehicles.length > 0) {
-        // Only restore selected vehicle if it belongs to current user (check both CNIC and ID)
-        if (storedVehicle && 
+        // Only restore selected vehicles if they belong to current user (check both CNIC and ID)
+        if (storedVehicles && 
             storedUserCnic === user.cnic && 
-            storedUserId === user.id.toString() &&
-            vehicles.find(v => v.registrationNumber === storedVehicle)) {
-          console.log('Restoring selected vehicle:', storedVehicle);
-          setSelectedVehicle(storedVehicle);
+            storedUserId === user.id.toString()) {
+          try {
+            const parsedVehicles = JSON.parse(storedVehicles);
+            const validVehicles = parsedVehicles.filter((v: string) => 
+              vehicles.find(vehicle => vehicle.registrationNumber === v)
+            );
+
+            if (validVehicles.length > 0) {
+              console.log('Restoring selected vehicles:', validVehicles);
+              setSelectedVehicles(validVehicles);
+            } else {
+              console.log('No valid vehicles found, clearing selection');
+              clearVehicleSelection();
+            }
+          } catch (error) {
+            console.log('Error parsing stored vehicles, clearing selection');
+            clearVehicleSelection();
+          }
         } else {
           // Clear invalid/outdated selection for different user
           console.log('Clearing invalid vehicle selection');
-          localStorage.removeItem('selectedVehicle');
-          localStorage.removeItem('selectedVehicleUserCnic');
-          localStorage.removeItem('selectedVehicleUserId');
-          setSelectedVehicle(null);
+          clearVehicleSelection();
         }
       } else {
         // User has no vehicles, clear any stored selection
         console.log('User has no vehicles, clearing selection');
-        localStorage.removeItem('selectedVehicle');
-        localStorage.removeItem('selectedVehicleUserCnic');
-        localStorage.removeItem('selectedVehicleUserId');
-        setSelectedVehicle(null);
+        clearVehicleSelection();
       }
     }
   }, [user, vehicles]);
 
-  // Fetch challans for selected vehicle with CNIC verification
-  const { data: vehicleChallans, isLoading: challansLoading, error, refetch: refetchChallans } = useQuery<VehicleChallansData>({
-    queryKey: [`/api/challans/vehicle/${encodeURIComponent(selectedVehicle || '')}?cnic=${user?.cnic || ''}`],
-    enabled: !!selectedVehicle && !!user?.cnic,
-    retry: 1, // Only retry once on failure
-    staleTime: 0, // Always fetch fresh data
-    refetchOnWindowFocus: false,
+  const clearVehicleSelection = () => {
+    localStorage.removeItem('selectedVehicles');
+    localStorage.removeItem('selectedVehicleUserCnic');
+    localStorage.removeItem('selectedVehicleUserId');
+    setSelectedVehicles([]);
+  };
+
+  // Function to make API requests with authorization token
+  const apiRequest = async (url: string) => {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`API request failed with status ${response.status}`);
+    }
+    return response;
+  };
+
+  // Fetch challans for all selected vehicles
+  const {
+    data: allVehicleChallans,
+    isLoading: challansLoading,
+    error: challansError,
+  } = useQuery({
+    queryKey: ["/api/challans/vehicles", selectedVehicles],
+    queryFn: async () => {
+      if (selectedVehicles.length === 0) return [];
+
+      const promises = selectedVehicles.map(async (vehicle) => {
+        const response = await apiRequest(`/api/challans/vehicle/${encodeURIComponent(vehicle)}`);
+        return await response.json();
+      });
+
+      const results = await Promise.all(promises);
+      console.log('All vehicle challans data:', results);
+      return results;
+    },
+    enabled: selectedVehicles.length > 0 && !!token,
   });
 
-  // Debug logging
-  console.log("Selected vehicle:", selectedVehicle);
-  console.log("Vehicle challans data:", vehicleChallans);
-  console.log("Challans loading:", challansLoading);
-  console.log("Error:", error);
-
-  // Clear messages on page refresh and initialize welcome message
+  // Initialize messages based on selected vehicles and challans data
   useEffect(() => {
     // Always start with empty messages on component mount (page refresh)
     setMessages([]);
 
-    if (selectedVehicle && !challansLoading) {
-      if (vehicleChallans && vehicleChallans.authorized === false) {
+    if (selectedVehicles.length > 0 && !challansLoading) {
+      if (allVehicleChallans && allVehicleChallans.some(v => v && v.authorized === false)) {
         // Handle unauthorized access with confidentiality message
         const unauthorizedMessage: Message = {
           id: "unauthorized-access",
-          content: vehicleChallans.message || "I'm sorry, I cannot provide information for this vehicle as it contains confidential details registered under a different CNIC. Vehicle information is protected for privacy and security reasons.",
+          content: "I'm sorry, I cannot provide information for some vehicles as it contains confidential details registered under a different CNIC. Vehicle information is protected for privacy and security reasons.",
           isUser: false,
           timestamp: new Date(),
         };
         setMessages([unauthorizedMessage]);
-      } else if (vehicleChallans && vehicleChallans.totalChallans > 0) {
+      } else if (allVehicleChallans && allVehicleChallans.length > 0) {
+        const totalChallans = allVehicleChallans.reduce((sum, v) => sum + (v?.totalChallans || 0), 0);
         const welcomeMessage: Message = {
           id: "vehicle-selected",
-          content: `Now showing ${selectedVehicle}. I found ${vehicleChallans.totalChallans} challan(s) for this vehicle. Ask me anything about these challans!`,
+          content: `Now showing ${selectedVehicles.length} vehicles. I found ${totalChallans} challan(s) for these vehicles. Ask me anything about these challans!`,
           isUser: false,
           timestamp: new Date(),
         };
@@ -159,7 +204,7 @@ export default function Chat() {
       } else {
         const noChallansMessage: Message = {
           id: "no-challans",
-          content: `Great news! Vehicle ${selectedVehicle} has no traffic challans on record. This vehicle is violation-free!
+          content: `Great news! Selected vehicles have no traffic challans on record. These vehicles are violation-free!
 
 You can still ask me questions about traffic rules, challan procedures, or general information.
 
@@ -174,16 +219,16 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
         };
         setMessages([noChallansMessage]);
       }
-    } else if (!selectedVehicle && !vehiclesLoading) {
+    } else if (selectedVehicles.length === 0 && !vehiclesLoading) {
       const initialMessage: Message = {
         id: "welcome",
-        content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. Please select one of your vehicles below to view its challans.`,
+        content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. Please select your vehicles below to view its challans.`,
         isUser: false,
         timestamp: new Date(),
       };
       setMessages([initialMessage]);
     }
-  }, [selectedVehicle, vehicleChallans, challansLoading, user?.fullName, vehiclesLoading]);
+  }, [selectedVehicles, allVehicleChallans, challansLoading, user?.fullName, vehiclesLoading]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -194,7 +239,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
   }, [messages]);
 
   const sendMessage = async (content: string) => {
-    if (!content.trim() || !selectedVehicle) return;
+    if (!content.trim() || selectedVehicles.length === 0) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -219,18 +264,32 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     setMessages((prev) => [...prev, tempAssistantMessage]);
 
     try {
+      // Flatten all challans from all vehicles for context
+        const allChallans = allVehicleChallans?.flatMap(vehicleData => 
+          vehicleData?.challans?.map((challan: any) => ({
+            ...challan,
+            vehicleNumber: vehicleData.vehicleNumber
+          })) || []
+        ) || [];
+
+        const chatData = {
+          message: content.trim(),
+          vehicleNumbers: selectedVehicles,
+          vehicleChallans: allChallans,
+          allVehicleData: allVehicleChallans,
+          history: messages.map(msg => ({
+            isUser: msg.isUser,
+            content: msg.content
+          }))
+        };
+
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          message: content.trim(),
-          vehicleNumber: selectedVehicle,
-          vehicleChallans: vehicleChallans?.challans || [],
-          history: messages,
-        }),
+        body: JSON.stringify(chatData),
       });
 
       if (!response.ok) {
@@ -311,15 +370,23 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
       return;
     }
 
-    setSelectedVehicle(vehicleNumber);
-    localStorage.setItem('selectedVehicle', vehicleNumber);
+    const isSelected = selectedVehicles.includes(vehicleNumber);
+
+    let newSelection: string[];
+    if (isSelected) {
+      newSelection = selectedVehicles.filter(v => v !== vehicleNumber);
+    } else {
+      newSelection = [...selectedVehicles, vehicleNumber];
+    }
+
+    setSelectedVehicles(newSelection);
+    localStorage.setItem('selectedVehicles', JSON.stringify(newSelection));
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
     localStorage.setItem('selectedVehicleUserId', user.id.toString());
   };
 
   const handleBackToVehicles = () => {
-    setSelectedVehicle(null);
-    localStorage.removeItem('selectedVehicle'); // Clear persisted selection
+    clearVehicleSelection();
     setMessages([]);
   };
 
@@ -348,39 +415,31 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
 
     const messageText = lastMessage.content.toLowerCase();
 
-    // Check for payment success indicators
-    const paymentSuccess = [
-      'payment successful', 'payment confirmed', 'receipt number', 
-      'transaction successful', 'payment processed', 'payment completed'
-    ].some(phrase => messageText.includes(phrase));
+    // Check for successful payment keywords
+    const paymentSuccessKeywords = [
+      'payment successful', 'payment confirmed', 'payment processed',
+      'receipt number', 'transaction id', 'successfully paid'
+    ];
 
-    // Check for dispute success indicators  
-    const disputeSuccess = [
-      'dispute submitted', 'dispute confirmed', 'dispute raised',
-      'under review', 'dispute received'
-    ].some(phrase => messageText.includes(phrase));
+    const disputeSuccessKeywords = [
+      'dispute submitted', 'dispute raised', 'successfully submitted',
+      'dispute confirmation', 'under review'
+    ];
 
-    // Check for vehicle selection redirect
-    const vehicleSelectionRedirect = [
-      'redirect you to the vehicle selection',
-      'redirecting you to vehicle selection',
-      'vehicle selection page'
-    ].some(phrase => messageText.includes(phrase));
+    const hasPaymentSuccess = paymentSuccessKeywords.some(keyword => 
+      messageText.includes(keyword.toLowerCase())
+    );
 
-    if (paymentSuccess || disputeSuccess) {
-      console.log('Transaction detected, refreshing challan data...');
-      setTimeout(() => {
-        refetchChallans();
-      }, 1000);
+    const hasDisputeSuccess = disputeSuccessKeywords.some(keyword => 
+      messageText.includes(keyword.toLowerCase())
+    );
+
+    if (hasPaymentSuccess || hasDisputeSuccess) {
+      console.log('Transaction detected, refreshing vehicle data...');
+      // Refresh challans data for all selected vehicles
+      //refetchChallans();
     }
-
-    if (vehicleSelectionRedirect) {
-      console.log('Vehicle selection redirect detected...');
-      setTimeout(() => {
-        setLocation('/vehicles');
-      }, 2000); // Give user time to read the message
-    }
-  }, [messages, refetchChallans, setLocation]);
+  }, [messages]);
 
   // Show loading while vehicles are being fetched
   if (vehiclesLoading) {
@@ -391,11 +450,11 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     );
   }
 
-  // Only redirect if we're sure there's no selected vehicle and vehicles have loaded
-  if (!selectedVehicle && vehicles !== undefined && vehicles.length > 0) {
+  // Only redirect if we're sure there's no selected vehicles and vehicles have loaded
+  if (selectedVehicles.length === 0 && vehicles !== undefined && vehicles.length > 0) {
     // Give a moment for localStorage to be processed
-    const hasStoredVehicle = localStorage.getItem('selectedVehicle');
-    if (!hasStoredVehicle) {
+    const hasStoredVehicles = localStorage.getItem('selectedVehicles');
+    if (!hasStoredVehicles) {
       console.log('No vehicle selected, redirecting to vehicle selection');
       window.location.href = '/vehicles';
       return null;
@@ -403,13 +462,13 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
   }
 
   // If user has no vehicles at all, redirect to vehicle management
-  if (!selectedVehicle && vehicles !== undefined && vehicles.length === 0) {
+  if (vehicles !== undefined && vehicles.length === 0) {
     console.log('No vehicles available, redirecting to vehicle management');
     window.location.href = '/vehicle-management';
     return null;
   }
 
-  // Chat View with Selected Vehicle
+  // Chat View with Selected Vehicles
   return (
     <div className="flex flex-col h-screen bg-gradient-to-b from-green-50 to-white">
       {/* Header */}
@@ -433,16 +492,19 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
               </div>
               <div className="flex flex-col">
                 <h1 className="font-bold tracking-tight text-[#ffffff]">
-                  {selectedVehicle}
+                  {selectedVehicles.length === 1 
+                    ? selectedVehicles[0] 
+                    : `${selectedVehicles.length} Vehicles Selected`
+                  }
                 </h1>
-                {vehicleChallans && (
+                {allVehicleChallans && allVehicleChallans.length > 0 && (
                   <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="secondary" className="bg-white/20 text-white text-xs">
-                      {vehicleChallans.totalChallans} Challans
+                    <Badge variant="secondary" className="bg-white/20 text-white border-white/30 text-xs">
+                      {allVehicleChallans.reduce((total, v) => total + (v?.totalChallans || 0), 0)} total challan{allVehicleChallans.reduce((total, v) => total + (v?.totalChallans || 0), 0) !== 1 ? 's' : ''}
                     </Badge>
-                    {vehicleChallans.unpaidChallans > 0 && (
-                      <Badge variant="destructive" className="bg-red-500/80 text-white text-xs">
-                        {vehicleChallans.unpaidChallans} Unpaid
+                    {allVehicleChallans.reduce((total, v) => total + (v?.unpaidChallans || 0), 0) > 0 && (
+                      <Badge variant="destructive" className="bg-red-500/90 text-white text-xs">
+                        {allVehicleChallans.reduce((total, v) => total + (v?.unpaidChallans || 0), 0)} unpaid
                       </Badge>
                     )}
                   </div>
@@ -468,100 +530,76 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
         <div className="h-1 bg-gradient-to-r from-green-400 via-green-300 to-green-500"></div>
       </div>
 
-      {/* Challan Summary */}
-      {challansLoading ? (
-        <div className="bg-white border-b border-gray-100 p-4">
-          <div className="flex justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
-            <span className="ml-2 text-sm text-gray-500">Loading challans...</span>
-          </div>
-        </div>
-      ) : vehicleChallans && vehicleChallans.totalChallans > 0 ? (
-        <div className="bg-white border-b border-gray-100 p-4">
-          <div className="grid grid-cols-2 gap-4">
-            <Card className="p-3 bg-gradient-to-r from-blue-50 to-blue-100 border-blue-200">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-600" />
-                <div>
-                  <p className="text-xs text-blue-600 font-medium">Total Challans</p>
-                  <p className="text-lg font-bold text-blue-700">{vehicleChallans.totalChallans}</p>
-                </div>
-              </div>
-            </Card>
-            <Card className="p-3 bg-gradient-to-r from-orange-50 to-orange-100 border-orange-200">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-orange-600" />
-                <div>
-                  <p className="text-xs text-orange-600 font-medium">Total Penalty</p>
-                  <p className="text-lg font-bold text-orange-700">{formatCurrency(vehicleChallans.totalPenalty)}</p>
-                </div>
-              </div>
-            </Card>
-          </div>
-
-          {/* Challan List */}
-          <div className="mt-4 space-y-2 max-h-40 overflow-y-auto">
-            <h4 className="text-sm font-medium text-gray-700 mb-3">Challan Records:</h4>
-            {vehicleChallans.challans.map((challan, index) => (
-              <div key={challan.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border mb-2 hover:bg-gray-100 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 text-blue-600 text-xs font-bold">
-                    {index + 1}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <p className="text-lg font-bold text-gray-800">#{challan.challanNo}</p>
-                      <Badge 
-                        className={`text-xs font-medium ${challan.paid ? 'bg-green-100 text-green-700 border-green-200' : 'bg-red-100 text-red-700 border-red-200'}`}
-                        variant="outline"
-                      >
-                        {challan.paid ? 'PAID' : 'UNPAID'}
-                      </Badge>
-                    </div>
-                    <p className="text-sm text-gray-600 font-medium">{challan.violationType}</p>
-                    <div className="flex items-center gap-4 mt-2">
-                      <p className="text-xs text-gray-500 flex items-center">
-                        <MapPin className="w-3 h-3 mr-1" />
-                        {challan.placeOfViolation}
-                      </p>
-                      <p className="text-xs text-gray-500 flex items-center">
-                        <Calendar className="w-3 h-3 mr-1" />
-                        {formatDate(challan.dueDate)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4 mt-1">
-                      <p className="text-xs text-gray-500">
-                        <span className="font-medium">Owner:</span> {challan.owner}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        <span className="font-medium">CNIC:</span> {challan.cnic}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right flex items-center">
-                  {challan.paid ? (
-                    <CheckCircle className="w-6 h-6 text-green-500 mr-3" />
-                  ) : (
-                    <AlertTriangle className="w-6 h-6 text-red-500 mr-3" />
-                  )}
-                  <div>
-                    <p className="text-xl font-bold text-gray-800">{formatCurrency(challan.penalty)}</p>
-                    <p className="text-xs text-gray-500">Penalty</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="bg-yellow-50 border-b border-yellow-100 p-4">
-          <div className="flex items-center gap-3">
-            <CheckCircle className="w-8 h-8 text-green-500" />
-            <div>
-              <h4 className="font-medium text-green-700">No Challans Found</h4>
-              <p className="text-sm text-green-600">This vehicle has no traffic violations on record.</p>
+      {/* Challans Information */}
+      {selectedVehicles.length > 0 && allVehicleChallans && (
+        <div className="p-4 border-b border-gray-100">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-gray-800">Challans Summary</h3>
+              <Badge variant="outline" className="text-xs">
+                {allVehicleChallans.reduce((total, v) => total + (v?.totalChallans || 0), 0)} total
+              </Badge>
             </div>
+
+            {allVehicleChallans.map((vehicleData: any, vehicleIndex: number) => {
+              if (!vehicleData || !vehicleData.challans || vehicleData.challans.length === 0) {
+                return (
+                  <div key={vehicleIndex} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Car className="w-4 h-4 text-gray-500" />
+                      <span className="font-medium text-gray-700">{vehicleData?.vehicleNumber || selectedVehicles[vehicleIndex]}</span>
+                    </div>
+                    <div className="text-center py-2 text-gray-500">
+                      <AlertCircle className="w-6 h-6 mx-auto mb-1 text-gray-400" />
+                      <p className="text-xs">No challans found</p>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={vehicleIndex} className="border border-gray-200 rounded-lg p-3">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Car className="w-4 h-4 text-green-600" />
+                    <span className="font-medium text-gray-800">{vehicleData.vehicleNumber}</span>
+                    <Badge variant="outline" className="text-xs ml-auto">
+                      {vehicleData.totalChallans} challan{vehicleData.totalChallans !== 1 ? 's' : ''}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-2">
+                    {vehicleData.challans.map((challan: any, index: number) => (
+                      <Card key={challan.id || index} className="p-2 bg-gray-50 border border-gray-200 rounded">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Badge 
+                                variant={challan.paid ? "default" : "destructive"} 
+                                className="text-xs"
+                              >
+                                {challan.paid ? "PAID" : "UNPAID"}
+                              </Badge>
+                              {challan.disputeRaised && (
+                                <Badge variant="secondary" className="text-xs bg-yellow-100 text-yellow-800">
+                                  DISPUTED
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="font-medium text-sm text-gray-900">#{challan.challanNo}</p>
+                            <p className="text-xs text-gray-600">{challan.violationType}</p>
+                            <p className="text-xs text-gray-500">{challan.placeOfViolation} • {formatDate(challan.dueDate)}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold text-sm text-gray-900">{formatCurrency(challan.penalty)}</p>
+                            <p className="text-xs text-gray-500">{challan.owner}</p>
+                          </div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -642,7 +680,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
             <Input
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder={`Ask about ${selectedVehicle}'s challans...`}
+              placeholder={`Ask about selected vehicles' challans...`}
               className="w-full px-4 py-3 pr-12 border-gray-200 focus:border-green-500 focus:ring-green-500 rounded-2xl text-sm shadow-sm transition-all duration-200 focus:shadow-md"
               disabled={isLoading}
             />

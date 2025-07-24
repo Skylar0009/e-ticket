@@ -248,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Chat endpoint with streaming support
   app.post("/api/chat", authenticateJWT, async (req, res) => {
     try {
-      const { message, vehicleNumber, vehicleChallans, history } = req.body;
+      const { message, vehicleNumber, vehicleNumbers, vehicleChallans, allVehicleData, history } = req.body;
       const user = (req as any).user;
 
       if (!message) {
@@ -304,23 +304,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Build context data for vehicle challans
+      // Build context data for vehicle challans (support both single and multiple vehicles)
       let contextData = "";
-      if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
-        contextData = `Current Vehicle: ${vehicleNumber}\n`;
-        contextData += `Total Challans: ${vehicleChallans.length}\n\n`;
+      const currentVehicles = vehicleNumbers || (vehicleNumber ? [vehicleNumber] : []);
+      const currentChallans = vehicleChallans || [];
+      
+      if (currentVehicles.length > 0) {
+        if (currentVehicles.length === 1) {
+          contextData = `Current Vehicle: ${currentVehicles[0]}\n`;
+        } else {
+          contextData = `Current Vehicles: ${currentVehicles.join(', ')} (${currentVehicles.length} vehicles selected)\n`;
+        }
+        
+        contextData += `Total Challans: ${currentChallans.length}\n\n`;
 
-        vehicleChallans.forEach((challan: any, index: number) => {
-          contextData += `Challan ${index + 1}:\n`;
-          contextData += `- Challan No: ${challan.challanNo}\n`;
-          contextData += `- Violation: ${challan.violationType}\n`;
-          contextData += `- Fine Amount: PKR ${challan.penalty}\n`;
-          contextData += `- Location: ${challan.placeOfViolation}\n`;
-          contextData += `- Date: ${challan.dueDate}\n`;
-          contextData += `- Status: ${challan.paid ? "PAID" : "UNPAID"}\n`;
-          contextData += `- Owner: ${challan.owner}\n`;
-          contextData += `- Vehicle: ${challan.make} ${challan.year}\n\n`;
-        });
+        if (allVehicleData && allVehicleData.length > 0) {
+          // Detailed breakdown by vehicle
+          allVehicleData.forEach((vehicleData: any, vehicleIndex: number) => {
+            if (vehicleData && vehicleData.challans && vehicleData.challans.length > 0) {
+              contextData += `=== ${vehicleData.vehicleNumber} ===\n`;
+              contextData += `Vehicle Challans: ${vehicleData.challans.length}\n`;
+              
+              vehicleData.challans.forEach((challan: any, index: number) => {
+                contextData += `Challan ${index + 1} (${vehicleData.vehicleNumber}):\n`;
+                contextData += `- Challan No: ${challan.challanNo}\n`;
+                contextData += `- Violation: ${challan.violationType}\n`;
+                contextData += `- Fine Amount: PKR ${challan.penalty}\n`;
+                contextData += `- Location: ${challan.placeOfViolation}\n`;
+                contextData += `- Date: ${challan.dueDate}\n`;
+                contextData += `- Status: ${challan.paid ? "PAID" : "UNPAID"}\n`;
+                contextData += `- Owner: ${challan.owner}\n`;
+                contextData += `- Vehicle: ${challan.make} ${challan.year}\n\n`;
+              });
+            } else {
+              contextData += `=== ${vehicleData?.vehicleNumber || currentVehicles[vehicleIndex]} ===\n`;
+              contextData += `No challans found for this vehicle\n\n`;
+            }
+          });
+        } else if (currentChallans.length > 0) {
+          // Fallback to flat challan list
+          currentChallans.forEach((challan: any, index: number) => {
+            contextData += `Challan ${index + 1}:\n`;
+            contextData += `- Vehicle: ${challan.vehicleNumber || currentVehicles[0]}\n`;
+            contextData += `- Challan No: ${challan.challanNo}\n`;
+            contextData += `- Violation: ${challan.violationType}\n`;
+            contextData += `- Fine Amount: PKR ${challan.penalty}\n`;
+            contextData += `- Location: ${challan.placeOfViolation}\n`;
+            contextData += `- Date: ${challan.dueDate}\n`;
+            contextData += `- Status: ${challan.paid ? "PAID" : "UNPAID"}\n`;
+            contextData += `- Owner: ${challan.owner}\n`;
+            contextData += `- Vehicle: ${challan.make} ${challan.year}\n\n`;
+          });
+        }
       }
 
       if (genAI) {
@@ -357,8 +392,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           let paymentProcessedInThisRequest = false;
           let disputeSubmittedInThisRequest = false;
 
-          if (vehicleChallans && vehicleChallans.length > 0) {
-            for (const challan of vehicleChallans) {
+          if (currentChallans && currentChallans.length > 0) {
+            for (const challan of currentChallans) {
               // Payment validation and processing
               const messageText = message.trim();
 
@@ -579,17 +614,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // Add vehicle and challan context if provided
-          if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
-            conversationContext += `User Information - Vehicle: ${vehicleNumber}
-Total Challans Found: ${vehicleChallans.length}
+          if (currentVehicles.length > 0 && currentChallans.length > 0) {
+            if (currentVehicles.length === 1) {
+              conversationContext += `User Information - Vehicle: ${currentVehicles[0]}`;
+            } else {
+              conversationContext += `User Information - Vehicles: ${currentVehicles.join(', ')} (${currentVehicles.length} vehicles)`;
+            }
+            
+            conversationContext += `
+Total Challans Found: ${currentChallans.length}
 
 Challan Details:
 `;
 
-            vehicleChallans.forEach((challan: any, index: number) => {
+            currentChallans.forEach((challan: any, index: number) => {
               conversationContext += `
 Challan ${index + 1}:
-- Vehicle: ${challan.vehicleNumber}
+- Vehicle: ${challan.vehicleNumber || currentVehicles[0]}
 - Challan Number: ${challan.challanNo}
 - Violation: ${challan.violationType}
 - Fine Amount: PKR ${challan.penalty}

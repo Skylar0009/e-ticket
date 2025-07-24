@@ -265,6 +265,12 @@ Remember: Follow the exact patterns from the example scripts provided.
    - For any other response, ask again: "Please respond with either 'Yes' or 'No'"
    - After "Yes" confirmation for unauthorized vehicles, provide privacy protection message
    - After "Yes" confirmation for generic requests, redirect to /vehicles page
+
+**CURRENT CONTEXT:**
+- You are currently showing challan information for the user's selected vehicle(s)
+- User has authenticated and selected one or more specific vehicles to query about
+- All challan information provided is for vehicles registered under the user's CNIC
+- When multiple vehicles are selected, provide information organized by vehicle
 `;
 }
 

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/components/AuthContext';
 import { useLocation } from 'wouter';
 import { Car, Plus, Settings, ArrowLeft } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import logoPath from '@assets/Frame 2_1750804210656.png';
 
 interface Vehicle {
@@ -20,6 +21,7 @@ interface Vehicle {
 export default function VehicleSelection() {
   const { user, token } = useAuth();
   const [, setLocation] = useLocation();
+  const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
 
   // Fetch user's vehicles
   const { data: vehicles, isLoading: vehiclesLoading } = useQuery<Vehicle[]>({
@@ -37,7 +39,7 @@ export default function VehicleSelection() {
     }
   }, [vehicles, vehiclesLoading, setLocation]);
 
-  const handleVehicleSelect = (vehicleNumber: string) => {
+  const handleVehicleToggle = (vehicleNumber: string, checked: boolean) => {
     if (!user) return;
 
     // Verify this vehicle belongs to the current user
@@ -47,10 +49,22 @@ export default function VehicleSelection() {
       return;
     }
 
-    console.log('Vehicle selected:', vehicleNumber, 'navigating to chat...');
+    setSelectedVehicles(prev => {
+      if (checked) {
+        return prev.includes(vehicleNumber) ? prev : [...prev, vehicleNumber];
+      } else {
+        return prev.filter(v => v !== vehicleNumber);
+      }
+    });
+  };
+
+  const handleProceedToChat = () => {
+    if (!user || selectedVehicles.length === 0) return;
+
+    console.log('Selected vehicles:', selectedVehicles, 'navigating to chat...');
     
-    // Set vehicle selection in localStorage with user verification
-    localStorage.setItem('selectedVehicle', vehicleNumber);
+    // Set multiple vehicle selection in localStorage with user verification
+    localStorage.setItem('selectedVehicles', JSON.stringify(selectedVehicles));
     localStorage.setItem('selectedVehicleUserCnic', user.cnic);
     localStorage.setItem('selectedVehicleUserId', user.id.toString());
     
@@ -130,7 +144,7 @@ export default function VehicleSelection() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                السلام علیکم {user?.fullName}! Welcome to E-Challan Assistant. Please select one of your vehicles below to view its challans.
+                السلام علیکم {user?.fullName}! Welcome to E-Challan Assistant. Please select one or more vehicles below to view their challans.
               </p>
             </div>
           </div>
@@ -142,15 +156,23 @@ export default function VehicleSelection() {
         {vehicles && vehicles.length > 0 ? (
           <div className="space-y-3">
             <p className="text-sm text-gray-500 mb-4 text-center font-medium">
-              Select a vehicle to view its challans:
+              Select one or more vehicles to view their challans:
             </p>
             {vehicles.map((vehicle: Vehicle) => (
               <Card
                 key={vehicle.id}
-                className="p-4 border border-green-200 hover:bg-green-50 hover:border-green-400 transition-all duration-200 rounded-xl shadow-sm hover:shadow-md cursor-pointer"
-                onClick={() => handleVehicleSelect(vehicle.registrationNumber)}
+                className={`p-4 border transition-all duration-200 rounded-xl shadow-sm hover:shadow-md ${
+                  selectedVehicles.includes(vehicle.registrationNumber)
+                    ? 'border-green-400 bg-green-50'
+                    : 'border-green-200 hover:bg-green-50 hover:border-green-400'
+                }`}
               >
                 <div className="flex items-center gap-3">
+                  <Checkbox
+                    checked={selectedVehicles.includes(vehicle.registrationNumber)}
+                    onCheckedChange={(checked) => handleVehicleToggle(vehicle.registrationNumber, checked as boolean)}
+                    className="data-[state=checked]:bg-green-600 data-[state=checked]:border-green-600"
+                  />
                   <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
                     <Car className="w-5 h-5 text-green-600" />
                   </div>
@@ -165,6 +187,18 @@ export default function VehicleSelection() {
                 </div>
               </Card>
             ))}
+            
+            {vehicles.length > 0 && (
+              <div className="mt-6 text-center">
+                <Button
+                  onClick={handleProceedToChat}
+                  disabled={selectedVehicles.length === 0}
+                  className="bg-green-600 hover:bg-green-700 text-white px-8 py-2"
+                >
+                  Proceed to Chat ({selectedVehicles.length} vehicle{selectedVehicles.length !== 1 ? 's' : ''} selected)
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-center py-8">
