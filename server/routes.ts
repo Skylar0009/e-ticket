@@ -354,7 +354,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const isPaymentConfirmation = /^(yes,?\s*(pay|proceed|confirm|process)|pay\s*now|confirm\s*payment|process\s*payment|yes\s*proceed|proceed\s*payment)$/i.test(messageText);
               const isSimpleYesForPayment = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(messageText);
               
-              // Check if this is a payment confirmation and challan is unpaid
+              // Check if dispute is raised - block payment if dispute is active
+              if ((isPaymentConfirmation || isSimpleYesForPayment) && challan.disputeRaised) {
+                console.log(`🚫 Payment blocked - dispute is active for challan ${challan.id}`);
+                // Don't process payment when dispute is active - let AI handle the response
+                continue;
+              }
+              
+              // Check if this is a payment confirmation and challan is unpaid and no dispute
               if ((isPaymentConfirmation || isSimpleYesForPayment) && !challan.paid && !challan.disputeRaised) {
                 try {
                   console.log(`💰 Processing payment confirmation for challan ID ${challan.id}`);
@@ -438,7 +445,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 if (disputeSubmittedInThisRequest) {
                   conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
                 } else {
-                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - do not suggest raising another dispute\n`;
+                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS - inform user they cannot pay while dispute is active\n`;
                 }
               }
               if (!challan.paid && !challan.disputeRaised) {
