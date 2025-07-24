@@ -352,7 +352,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Build conversation context using ONLY the database system prompt
           let conversationContext = systemPrompt + "\n\n";
           
-          // Add current challan status information for AI awareness
+          // Add current challan status information for AI awareness (capture status BEFORE any updates)
+          let disputeJustSubmitted = false;
           if (vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
             vehicleChallans.forEach((challan: any) => {
@@ -361,13 +362,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 conversationContext += "ALREADY PAID (do not suggest payment)\n";
               }
               if (challan.disputeRaised) {
-                conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - do not suggest raising another dispute\n`;
+                // Check if this dispute was just submitted in this conversation
+                const disputeJustRaised = challan.disputeDate && 
+                  new Date(challan.disputeDate).getTime() > (Date.now() - 30000); // Within last 30 seconds
+                
+                if (disputeJustRaised) {
+                  disputeJustSubmitted = true;
+                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
+                } else {
+                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - do not suggest raising another dispute\n`;
+                }
               }
               if (!challan.paid && !challan.disputeRaised) {
                 conversationContext += "Available for payment or dispute\n";
               }
             });
             conversationContext += "\n";
+          }
+
+          // Add special instruction if dispute was just submitted
+          if (disputeJustSubmitted) {
+            conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps. Do not say the dispute was already raised before.\n\n";
           }
 
           conversationContext += `CONVERSATION CONTEXT:\n`;
