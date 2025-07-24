@@ -467,8 +467,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `CONVERSATION CONTEXT:\n`;
 
           // Handle vehicle number detection and switching logic
-          const vehicleHandler = new ChatVehicleHandler();
-          const vehicleQuery = await vehicleHandler.processVehicleQuery(
+          const vehicleQuery = await ChatVehicleHandler.processVehicleQuery(
             message, 
             user.id, 
             user.cnic, 
