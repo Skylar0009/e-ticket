@@ -335,8 +335,14 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                               localStorage.setItem('selectedVehicleUserId', user?.id?.toString() || '');
                               return updated;
                             });
+                            
+                            // Trigger accordion to open to show the new vehicle
+                            setAccordionValue("challans-summary");
                           }
                         }
+                        
+                        // Remove the special instruction from the displayed message
+                        accumulatedContent = accumulatedContent.replace(/SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:[A-Z]{2,3}\s?\d{3,4}/g, '');
                       }
 
                       setMessages((prev) =>
