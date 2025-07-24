@@ -350,9 +350,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 continue;
               }
               
-              // Payment confirmation phrases
-              const isPaymentConfirmation = /^(yes,?\s*(pay|proceed|confirm|process)|pay\s*now|confirm\s*payment|process\s*payment|yes\s*proceed|proceed\s*payment)$/i.test(messageText);
-              const isSimpleYesForPayment = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(messageText);
+              // Payment confirmation phrases - EXPLICIT VALIDATION ONLY
+              const isPaymentConfirmation = /^(yes|proceed|confirm|pay|submit)$/i.test(messageText.trim());
+              const isSimpleYesForPayment = /^(yes)$/i.test(messageText.trim());
               
               // Check if dispute is raised - block payment if dispute is active
               if ((isPaymentConfirmation || isSimpleYesForPayment) && challan.disputeRaised) {
@@ -385,11 +385,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
               
               // Handle dispute auto-submission in background (no hardcoded responses)
-              // Check for explicit final confirmation phrases (Step 5 of dispute process)
-              const isFinalConfirmation = /^(yes,?\s*(submit|confirm)|submit\s*dispute|confirm\s*dispute|officially\s*submit|yes\s*submit|submit\s*it|confirm\s*it)$/i.test(messageText);
+              // Check for explicit final confirmation phrases (Step 5 of dispute process) - EXACT MATCHES ONLY
+              const isFinalConfirmation = /^(submit|confirm)$/i.test(messageText.trim());
               
-              // Check for simple "yes" responses (could be Step 5 confirmation)
-              const isYesResponse = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(messageText);
+              // Check for simple "yes" responses (could be Step 5 confirmation) - EXACT MATCH ONLY
+              const isYesResponse = /^(yes)$/i.test(messageText.trim());
               
               // Only proceed with database update if this appears to be a final confirmation
               // and the challan can be disputed

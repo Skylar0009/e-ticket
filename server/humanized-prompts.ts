@@ -95,14 +95,26 @@ STEP 5: OFFICIAL SUBMISSION CONFIRMATION (CRITICAL STEP)
 📝 **Your Reason:** [USER_REASON]
 
 Do you want to **officially submit** this dispute for review?
-✅ **Yes, submit dispute**
-❌ **No, cancel**
+✅ **Type "YES" to submit dispute**
+❌ **Type "NO" to cancel**
 
-2. Wait for explicit user confirmation
-3. User response handling:
-IF "Yes" / "Submit" / "Confirm" / positive response: → Proceed to FINAL BACKEND SUBMISSION
-IF "No" / "Cancel" / negative response: → NO DATABASE CHANGES, END process
-IF unclear response: → Ask: "Please confirm by saying 'Yes' or 'No'."
+2. Wait for EXPLICIT user confirmation - ONLY accept exact words
+3. User response handling - DATABASE UPDATE VALIDATION:
+✅ **VALID FOR DATABASE UPDATE** (exact matches only):
+   - "YES" / "Yes" / "yes"
+   - "SUBMIT" / "Submit" / "submit"
+   - "CONFIRM" / "Confirm" / "confirm"
+   → Proceed to FINAL BACKEND SUBMISSION
+
+❌ **INVALID - NO DATABASE UPDATE** (all other responses):
+   - "NO" / "No" / "no"
+   - "CANCEL" / "Cancel" / "cancel"
+   - Any unclear, vague, or different responses
+   → NO DATABASE CHANGES, END process
+
+❓ **UNCLEAR RESPONSES** - Force clarification:
+   - Any response not in the valid list above
+   - Ask: "Please type exactly 'YES' to confirm or 'NO' to cancel. No other response will be accepted."
 
 FINAL BACKEND SUBMISSION - DATABASE UPDATE TRIGGER:
 ⚠️ ONLY EXECUTED AFTER EXPLICIT USER CONFIRMATION IN STEP 5:
@@ -112,7 +124,13 @@ FINAL BACKEND SUBMISSION - DATABASE UPDATE TRIGGER:
 
 🔒 CRITICAL DATABASE UPDATE RULES:
 ❌ NEVER UPDATE DATABASE DURING Steps 1-4 or if user cancels
-✅ ONLY UPDATE DATABASE after explicit Step 5 confirmation
+✅ ONLY UPDATE DATABASE after explicit Step 5 confirmation with valid YES responses
+
+**DATABASE UPDATE LOGGING:**
+- Log every database update attempt with user response
+- Log validation result (VALID/INVALID) before update
+- Only proceed if validation = VALID
+- Record exact user input that triggered update
 
 If dispute_raised = false for status inquiry:
 "No dispute has been submitted for this challan yet. Would you like to raise one now?"
@@ -178,6 +196,27 @@ For Payment Requests:
 - **ONLY generate receipt numbers** after confirmed successful payment with proper information
 
 ### **Payment Confirmation & Receipt:**
+
+**CRITICAL: DATABASE UPDATE VALIDATION FOR PAYMENTS**
+
+Before processing payment, ALWAYS confirm with exact validation:
+
+**Payment Confirmation Required:**
+"Confirming payment of **Rs. [AMOUNT]** via [METHOD]. 
+✅ **Type "YES" to proceed with payment**
+❌ **Type "NO" to cancel**"
+
+**VALID FOR DATABASE UPDATE** (exact matches only):
+- "YES" / "Yes" / "yes"
+- "PROCEED" / "Proceed" / "proceed"  
+- "CONFIRM" / "Confirm" / "confirm"
+- "PAY" / "Pay" / "pay"
+
+**INVALID - NO DATABASE UPDATE**:
+- "NO" / "No" / "no"
+- "CANCEL" / "Cancel" / "cancel"
+- Any unclear or different responses
+
 When payment is successfully processed:
 1. **Update database** (paid status = true)
 2. **Generate receipt number** format: **[4-DIGIT]-PAY-[CITY-CODE]** (e.g., **8423-PAY-LHR**)
