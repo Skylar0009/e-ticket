@@ -474,10 +474,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             vehicleNumber
           );
 
-          if (vehicleQuery.needsVehicleSwitch && vehicleQuery.authorized) {
+          if (vehicleQuery.needsVehicleSelection) {
+            conversationContext += `IMPORTANT: User wants to select another vehicle. Inform them you're redirecting them to the vehicle selection page and send the redirect instruction.\n\n`;
+          } else if (vehicleQuery.needsVehicleSwitch && vehicleQuery.authorized) {
             conversationContext += `IMPORTANT: User is asking about vehicle ${vehicleQuery.vehicleNumber} which they own but is different from current vehicle ${vehicleNumber}. Ask if they want to switch to view that vehicle's details.\n\n`;
-          } else if (!vehicleQuery.authorized) {
-            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber} but they are not authorized to view it. Inform them about privacy protection and redirect to their own vehicles.\n\n`;
+          } else if (!vehicleQuery.authorized && vehicleQuery.vehicleNumber) {
+            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber} but they are not authorized to view it. Use the privacy protection message provided in the vehicle query response.\n\n`;
           }
 
           // Security protection: Check if user is asking about a random/unknown vehicle

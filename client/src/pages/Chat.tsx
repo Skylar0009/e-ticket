@@ -21,7 +21,7 @@ import {
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 interface Message {
   id: string;
@@ -74,6 +74,7 @@ export default function Chat() {
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [, setLocation] = useLocation();
 
   // Fetch user's vehicles with user-specific cache key
   const { data: vehicles, isLoading: vehiclesLoading } = useQuery<Vehicle[]>({
@@ -337,6 +338,49 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
   const formatCurrency = (amount: number) => {
     return `PKR ${amount.toLocaleString()}`;
   };
+
+  // Detect successful transactions and refresh data
+  useEffect(() => {
+    if (messages.length === 0) return;
+
+    const lastMessage = messages[messages.length - 1];
+    if (!lastMessage || lastMessage.isUser) return;
+
+    const messageText = lastMessage.content.toLowerCase();
+
+    // Check for payment success indicators
+    const paymentSuccess = [
+      'payment successful', 'payment confirmed', 'receipt number', 
+      'transaction successful', 'payment processed', 'payment completed'
+    ].some(phrase => messageText.includes(phrase));
+
+    // Check for dispute success indicators  
+    const disputeSuccess = [
+      'dispute submitted', 'dispute confirmed', 'dispute raised',
+      'under review', 'dispute received'
+    ].some(phrase => messageText.includes(phrase));
+
+    // Check for vehicle selection redirect
+    const vehicleSelectionRedirect = [
+      'redirect you to the vehicle selection',
+      'redirecting you to vehicle selection',
+      'vehicle selection page'
+    ].some(phrase => messageText.includes(phrase));
+
+    if (paymentSuccess || disputeSuccess) {
+      console.log('Transaction detected, refreshing challan data...');
+      setTimeout(() => {
+        refetchChallans();
+      }, 1000);
+    }
+
+    if (vehicleSelectionRedirect) {
+      console.log('Vehicle selection redirect detected...');
+      setTimeout(() => {
+        setLocation('/vehicles');
+      }, 2000); // Give user time to read the message
+    }
+  }, [messages, refetchChallans, setLocation]);
 
   // Show loading while vehicles are being fetched
   if (vehiclesLoading) {

@@ -16,6 +16,23 @@ export class ChatVehicleHandler {
   }
 
   /**
+   * Check if user is asking about "another vehicle" generically
+   */
+  static isGenericVehicleRequest(message: string): boolean {
+    const genericPatterns = [
+      /another vehicle/i,
+      /different vehicle/i,
+      /other vehicle/i,
+      /switch vehicle/i,
+      /change vehicle/i,
+      /select vehicle/i,
+      /choose vehicle/i
+    ];
+    
+    return genericPatterns.some(pattern => pattern.test(message));
+  }
+
+  /**
    * Process vehicle number query and return appropriate response
    */
   static async processVehicleQuery(
@@ -25,77 +42,64 @@ export class ChatVehicleHandler {
     currentVehicle?: string
   ): Promise<{
     needsVehicleSwitch: boolean;
+    needsVehicleSelection: boolean;
     vehicleNumber?: string;
     response: string;
     authorized: boolean;
   }> {
+    // Check for generic "another vehicle" requests first
+    if (this.isGenericVehicleRequest(message)) {
+      return {
+        needsVehicleSwitch: false,
+        needsVehicleSelection: true,
+        response: "I'll redirect you to the vehicle selection page where you can choose from your registered vehicles.",
+        authorized: true
+      };
+    }
+
     const queriedVehicle = this.containsVehicleNumber(message);
 
     if (!queriedVehicle) {
       return {
         needsVehicleSwitch: false,
+        needsVehicleSelection: false,
         response: "I didn't find a vehicle number in your message. Please provide a vehicle number in format ABC 1234.",
         authorized: false
       };
     }
 
-    // SECURITY CHECK: For privacy protection, don't immediately reveal if vehicle exists or not
-    // Instead, ask for confirmation first when it's a different vehicle
-    if (currentVehicle && currentVehicle !== queriedVehicle) {
-      const exists = await checkVehicleExists(queriedVehicle);
-      if (!exists) {
-        return {
-          needsVehicleSwitch: false,
-          vehicleNumber: queriedVehicle,
-          response: `I couldn't find any challan records for vehicle ${queriedVehicle}. Please verify the vehicle number or contact traffic authorities if you believe this is an error.`,
-          authorized: false
-        };
-      }
-    } else if (!currentVehicle) {
-      // No vehicle selected and user mentioned a vehicle - ask for confirmation first
-      return {
-        needsVehicleSwitch: false,
-        vehicleNumber: queriedVehicle,
-        response: `For privacy and security reasons, I need to confirm: Do you want to query about vehicle ${queriedVehicle}? (Yes or No)`,
-        authorized: false
-      };
-    }
-
-    // Check if vehicle exists in database (only after confirmation or for current vehicle)
-    const exists = await checkVehicleExists(queriedVehicle);
-    if (!exists) {
-      return {
-        needsVehicleSwitch: false,
-        vehicleNumber: queriedVehicle,
-        response: `I couldn't find any challan records for vehicle ${queriedVehicle}. Please verify the vehicle number or contact traffic authorities if you believe this is an error.`,
-        authorized: false
-      };
-    }
-
-    // Verify ownership
+    // When user specifies a specific vehicle number, check ownership first
     const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
 
     if (!verification.authorized) {
+      // Check if the vehicle exists in the database
+      const exists = await checkVehicleExists(queriedVehicle);
+      
       return {
         needsVehicleSwitch: false,
+        needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: `I'm sorry, but I cannot provide information about vehicle ${queriedVehicle} due to confidentiality and privacy protection policies. I can only show challan details for vehicles that are registered under your CNIC number.
+        response: `I cannot provide information about vehicle ${queriedVehicle} due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC.
 
-If ${queriedVehicle} belongs to you, please add it to your account through Profile Settings > Vehicle Management. 
+${exists ? 
+  `If vehicle ${queriedVehicle} belongs to you, please add it to your vehicle list by going to:
+**Settings → Profile Settings → Vehicle Management → Add Vehicle**
 
-The vehicle information I have access to is for ${currentVehicle || 'your registered vehicles only'}.
+Once added, you'll be able to view its challan details.` : 
+  `Vehicle ${queriedVehicle} was not found in our records. Please verify the vehicle number.`}
 
-Would you like me to help you with information about your registered vehicles instead?`,
+Would you like me to help you with information about your currently registered vehicles instead?`,
         authorized: false
       };
     }
 
-    // Check if user is asking about a different vehicle than currently selected
+    // If user owns the vehicle but it's different from current selection
     if (currentVehicle && currentVehicle !== queriedVehicle) {
       return {
         needsVehicleSwitch: true,
+        needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: `I found vehicle ${queriedVehicle} in the system and verified your ownership. Would you like me to switch to this vehicle to show its challan details?`,
+        response: `I found vehicle ${queriedVehicle} in your registered vehicles. Would you like me to switch to this vehicle to show its challan details?`,
         authorized: true
       };
     }
@@ -103,6 +107,7 @@ Would you like me to help you with information about your registered vehicles in
     // If it's the same vehicle or no vehicle is selected, proceed normally
     return {
       needsVehicleSwitch: false,
+      needsVehicleSelection: false,
       vehicleNumber: queriedVehicle,
       response: verification.message || "Vehicle ownership verified. You can ask me about this vehicle's challan details.",
       authorized: true
