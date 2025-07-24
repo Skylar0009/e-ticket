@@ -262,6 +262,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "Cache-Control");
 
+      // Privacy-aware vehicle query detection
+      const vehicleNumberPattern = /\b[A-Z]{2,3}\s?\d{3,4}\b/g;
+      const detectedVehicles = message.match(vehicleNumberPattern);
+      const otherVehicleKeywords = [
+        'another vehicle', 'other vehicle', 'different vehicle', 'my other car',
+        'second vehicle', 'new vehicle', 'کوئی اور گاڑی', 'دوسری گاڑی'
+      ];
+      const hasOtherVehicleQuery = otherVehicleKeywords.some(keyword => 
+        message.toLowerCase().includes(keyword.toLowerCase())
+      );
+
+      // Check if user is asking about a different vehicle number
+      let isOtherVehicleSpecified = false;
+      let specifiedVehicle = '';
+      if (detectedVehicles && detectedVehicles.length > 0 && vehicleNumber) {
+        const normalizedCurrent = vehicleNumber.replace(/\s/g, '').toUpperCase();
+        for (const detected of detectedVehicles) {
+          const normalizedDetected = detected.replace(/\s/g, '').toUpperCase();
+          if (normalizedDetected !== normalizedCurrent) {
+            isOtherVehicleSpecified = true;
+            specifiedVehicle = detected.trim();
+            break;
+          }
+        }
+      }
+
       // Build context data for vehicle challans
       let contextData = "";
       if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
@@ -464,6 +490,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps. Do not say the dispute was already raised before.\n\n";
           }
 
+          // Handle privacy-aware vehicle queries
+          if (hasOtherVehicleQuery && !isOtherVehicleSpecified) {
+            conversationContext += "PRIVACY CHECK REQUIRED: User asked about another vehicle without specifying number. Ask: 'Do you want to know about another vehicle? (Yes/No)'. If yes, respond: 'Please go to the vehicles page to select a different vehicle: Settings → Vehicle Management'\n\n";
+          }
+          
+          if (isOtherVehicleSpecified) {
+            conversationContext += `PRIVACY PROTECTION: User asked about specific vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Ask: 'Do you want to know about vehicle ${specifiedVehicle}? (Yes/No)'. If yes, respond: 'We cannot reveal information about ${specifiedVehicle} due to privacy policies. To access this vehicle's information, please add it to your vehicle list: Settings → Add Vehicle → Enter ${specifiedVehicle}'\n\n`;
+          }
+
           conversationContext += `CONVERSATION CONTEXT:\n`;
 
           // Handle vehicle number detection and switching logic
@@ -482,7 +517,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (isYesResponse && history && history.length > 0) {
             const lastMessage = history[history.length - 1];
             if (lastMessage && !lastMessage.isUser && lastMessage.content.includes("Do you want to know about another vehicle?")) {
-              conversationContext += `IMPORTANT: User confirmed they want to know about another vehicle. Redirect them to vehicle selection page with message: "I'll redirect you to the vehicle selection page where you can choose from your registered vehicles."\n\n`;
+              conversationContext += `IMPORTANT: User confirmed they want to know about another vehicle. Provide redirect message: "Please go to the vehicles page to select a different vehicle. You can access it through: Settings → Vehicle Management"\n\n`;
             } else if (lastMessage && !lastMessage.isUser && lastMessage.content.includes("Do you want to query about vehicle")) {
               // Extract vehicle number from previous question
               const vehicleMatch = lastMessage.content.match(/vehicle\s+([A-Z]{2,3}\s?\d{3,4})/i);
@@ -490,7 +525,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const requestedVehicle = vehicleMatch[1];
                 const verification = await verifyVehicleAccess(user.id, user.cnic, requestedVehicle);
                 if (!verification.authorized) {
-                  conversationContext += `IMPORTANT: User confirmed query about unauthorized vehicle ${requestedVehicle}. Provide privacy protection message: "I cannot provide information about vehicle ${requestedVehicle} due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC. If vehicle ${requestedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Profile Settings → Vehicle Management → Add Vehicle. Once added, you'll be able to view its challan details."\n\n`;
+                  conversationContext += `IMPORTANT: User confirmed query about unauthorized vehicle ${requestedVehicle}. Provide privacy protection message: "We cannot reveal information about ${requestedVehicle} due to privacy policies. To access this vehicle's information, please add it to your vehicle list: Settings → Add Vehicle → Enter ${requestedVehicle}"\n\n`;
                 } else {
                   // User owns the vehicle - allow them to switch to it
                   conversationContext += `IMPORTANT: User confirmed switch to authorized vehicle ${requestedVehicle}. Redirect them to vehicle selection or switch context to this vehicle.\n\n`;

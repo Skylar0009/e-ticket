@@ -3,9 +3,24 @@
 ## Project Overview
 A mobile-first E-Challan Assistant application designed to streamline digital traffic violation management and payment processes. The application now features a complete Vehicle Management system and advanced Dispute Management workflow with intelligent AI processing and automated database operations.
 
-## Recent Changes (January 22, 2025)
+## Recent Changes (January 24, 2025)
 
-### ✅ Removed User Preferences System (Latest)
+### ✅ Privacy-Aware Vehicle Query System (Latest)
+- **Enhanced Privacy Protection**: Implemented comprehensive vehicle query validation with user confirmation prompts
+  - System detects when users ask about "another vehicle" without specifying number → asks confirmation → redirects to /vehicles page
+  - System detects specific vehicle numbers different from current selection → asks confirmation → explains privacy restrictions
+  - Multi-language keyword support: English ("another vehicle", "other vehicle") and Urdu ("کوئی اور گاڑی", "دوسری گاڑی")
+  - Regex pattern detection for Pakistani vehicle numbers (ABC 1234 format)
+- **Intelligent Response Flow**: AI provides clear navigation paths for users
+  - Generic queries: "Settings → Vehicle Management" redirect guidance
+  - Specific vehicle queries: Privacy explanation with "Settings → Add Vehicle → Enter [Vehicle Number]" path
+  - Prevents unauthorized vehicle information disclosure while maintaining user-friendly experience
+- **Fixed Dispute Handling Bug**: Resolved issue where AI incorrectly said "dispute already raised" after reason submission
+  - Added timestamp-based detection for just-submitted disputes (30-second window)
+  - AI now distinguishes between previously raised disputes vs just-submitted ones
+  - Special context instruction tells AI to acknowledge successful submission instead of showing confusion
+
+### ✅ Removed User Preferences System (Previous)
 - **Complete System Removal**: Eliminated all user preferences and chat history functionality as requested
   - Database cleanup: Dropped tables `user_preferences`, `user_interaction_patterns`, `chat_sessions`, `chat_messages`
   - Backend cleanup: Removed all related routes, services, and storage methods
