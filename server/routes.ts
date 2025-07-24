@@ -311,15 +311,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
             throw new Error("No available Gemini models");
           }
 
-          // Handle dispute auto-submission in background (no hardcoded responses)
+          // Handle payment validation and processing
+          let paymentProcessedInThisRequest = false;
           let disputeSubmittedInThisRequest = false;
+          
           if (vehicleChallans && vehicleChallans.length > 0) {
             for (const challan of vehicleChallans) {
+              // Payment validation and processing
+              const messageText = message.trim();
+              
+              // JazzCash/Easypaisa phone number validation (11 digits starting with 03)
+              const phoneNumberPattern = /^03\d{9}$/;
+              if (phoneNumberPattern.test(messageText)) {
+                console.log(`📱 Valid phone number detected: ${messageText}`);
+                // Don't process payment here, just validate format
+                continue;
+              }
+              
+              // Credit/Debit card number validation (16 digits)
+              const cardNumberPattern = /^\d{16}$/;
+              if (cardNumberPattern.test(messageText)) {
+                console.log(`💳 Valid card number detected: ${messageText}`);
+                // Don't process payment here, just validate format
+                continue;
+              }
+              
+              // CVV validation (3 digits)
+              const cvvPattern = /^\d{3}$/;
+              if (cvvPattern.test(messageText)) {
+                console.log(`🔒 Valid CVV detected: ${messageText}`);
+                continue;
+              }
+              
+              // Expiry date validation (MM/YY format)
+              const expiryPattern = /^(0[1-9]|1[0-2])\/\d{2}$/;
+              if (expiryPattern.test(messageText)) {
+                console.log(`📅 Valid expiry date detected: ${messageText}`);
+                continue;
+              }
+              
+              // Payment confirmation phrases
+              const isPaymentConfirmation = /^(yes,?\s*(pay|proceed|confirm|process)|pay\s*now|confirm\s*payment|process\s*payment|yes\s*proceed|proceed\s*payment)$/i.test(messageText);
+              const isSimpleYesForPayment = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(messageText);
+              
+              // Check if this is a payment confirmation and challan is unpaid
+              if ((isPaymentConfirmation || isSimpleYesForPayment) && !challan.paid && !challan.disputeRaised) {
+                try {
+                  console.log(`💰 Processing payment confirmation for challan ID ${challan.id}`);
+                  const updatedChallan = await storage.updateChallanPayment(challan.id, true);
+                  if (updatedChallan) {
+                    // Update the challan data in the array to reflect the payment
+                    challan.paid = true;
+                    paymentProcessedInThisRequest = true;
+                    console.log(`✅ Payment confirmed and processed successfully for challan ${challan.id}:`, {
+                      paid: challan.paid,
+                      challanNo: challan.challanNo,
+                      amount: challan.penalty
+                    });
+                  } else {
+                    console.error(`❌ Failed to process payment for challan ${challan.id}`);
+                  }
+                } catch (error) {
+                  console.error('Error processing payment:', error);
+                }
+                continue;
+              }
+              
+              // Handle dispute auto-submission in background (no hardcoded responses)
               // Check for explicit final confirmation phrases (Step 5 of dispute process)
-              const isFinalConfirmation = /^(yes,?\s*(submit|confirm)|submit\s*dispute|confirm\s*dispute|officially\s*submit|yes\s*submit|submit\s*it|confirm\s*it)$/i.test(message.trim());
+              const isFinalConfirmation = /^(yes,?\s*(submit|confirm)|submit\s*dispute|confirm\s*dispute|officially\s*submit|yes\s*submit|submit\s*it|confirm\s*it)$/i.test(messageText);
               
               // Check for simple "yes" responses (could be Step 5 confirmation)
-              const isYesResponse = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(message.trim());
+              const isYesResponse = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(messageText);
               
               // Only proceed with database update if this appears to be a final confirmation
               // and the challan can be disputed
@@ -360,13 +423,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           let conversationContext = systemPrompt + "\n\n";
           
           // Add current challan status information for AI awareness (capture status BEFORE any updates)
-          let disputeJustSubmitted = false;
           if (vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
             vehicleChallans.forEach((challan: any) => {
               conversationContext += `- Challan ${challan.challanNo}: `;
               if (challan.paid) {
-                conversationContext += "ALREADY PAID (do not suggest payment)\n";
+                if (paymentProcessedInThisRequest) {
+                  conversationContext += `PAYMENT JUST PROCESSED SUCCESSFULLY (Amount: Rs. ${challan.penalty}) - acknowledge the successful payment and provide receipt\n`;
+                } else {
+                  conversationContext += "ALREADY PAID (do not suggest payment)\n";
+                }
               }
               if (challan.disputeRaised) {
                 if (disputeSubmittedInThisRequest) {
@@ -382,7 +448,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             conversationContext += "\n";
           }
 
-          // Add special instruction if dispute was just submitted
+          // Add special instructions for recent actions
+          if (paymentProcessedInThisRequest) {
+            conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment. Provide confirmation details.\n\n";
+          }
+          
           if (disputeSubmittedInThisRequest) {
             conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps. Do not say the dispute was already raised before.\n\n";
           }
