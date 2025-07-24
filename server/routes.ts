@@ -245,6 +245,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     },
   );
 
+  // New endpoint for dynamic vehicle ownership checking
+  app.post("/api/check-vehicle-ownership", authenticateJWT, async (req, res) => {
+    try {
+      const { vehicleNumber } = req.body;
+      const user = (req as any).user;
+
+      if (!vehicleNumber) {
+        return res.status(400).json({ error: "Vehicle number is required" });
+      }
+
+      // Check if vehicle exists and get owner CNIC
+      const ownerCnic = await storage.getVehicleOwnerCnic(vehicleNumber);
+      const isOwned = ownerCnic === user.cnic;
+      const exists = !!ownerCnic; // If we got a CNIC, vehicle exists
+
+      console.log(`🔍 Vehicle ownership check for ${vehicleNumber}:`, {
+        userCnic: user.cnic,
+        ownerCnic,
+        isOwned,
+        exists
+      });
+
+      res.json({
+        vehicleNumber,
+        isOwned,
+        exists,
+        message: isOwned 
+          ? "Vehicle owned by user" 
+          : "Vehicle not owned by user or does not exist"
+      });
+    } catch (error) {
+      console.error("Error checking vehicle ownership:", error);
+      res.status(500).json({ error: "Failed to check vehicle ownership" });
+    }
+  });
+
   // Chat endpoint with streaming support
   app.post("/api/chat", authenticateJWT, async (req, res) => {
     try {

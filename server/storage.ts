@@ -22,6 +22,8 @@ export interface IStorage {
   updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
   getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]>;
   getChallanById(challanId: number): Promise<Challan | undefined>;
+  getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null>;
+  checkVehicleExists(vehicleNumber: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -110,6 +112,22 @@ export class MemStorage implements IStorage {
   async updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined> {
     // Mock implementation for MemStorage
     return undefined;
+  }
+
+  async getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]> {
+    return [];
+  }
+
+  async getChallanById(challanId: number): Promise<Challan | undefined> {
+    return undefined;
+  }
+
+  async getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null> {
+    return null;
+  }
+
+  async checkVehicleExists(vehicleNumber: string): Promise<boolean> {
+    return false;
   }
 }
 
@@ -421,6 +439,34 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error getting challan by ID:', error);
       throw new Error('Failed to get challan');
+    }
+  }
+
+  async getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null> {
+    try {
+      const { db } = await import("./db");
+      const [challan] = await db.select({ cnic: challans.cnic })
+        .from(challans)
+        .where(eq(challans.vehicleNumber, vehicleNumber.trim().toUpperCase()))
+        .limit(1);
+      return challan?.cnic || null;
+    } catch (error) {
+      console.error('Error fetching vehicle owner CNIC:', error);
+      return null;
+    }
+  }
+
+  async checkVehicleExists(vehicleNumber: string): Promise<boolean> {
+    try {
+      const { db } = await import("./db");
+      const [challan] = await db.select({ id: challans.id })
+        .from(challans)
+        .where(eq(challans.vehicleNumber, vehicleNumber.trim().toUpperCase()))
+        .limit(1);
+      return !!challan;
+    } catch (error) {
+      console.error('Error checking vehicle existence:', error);
+      return false;
     }
   }
 }

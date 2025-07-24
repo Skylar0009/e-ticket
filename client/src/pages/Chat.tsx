@@ -321,6 +321,24 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                     if (data.chunk) {
                       accumulatedContent += data.chunk;
 
+                      // Check for special instruction to add vehicle to summary
+                      if (data.chunk.includes("SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:")) {
+                        const vehicleMatch = data.chunk.match(/ADD_VEHICLE_TO_SUMMARY:([A-Z]{2,3}\s?\d{3,4})/);
+                        if (vehicleMatch) {
+                          const newVehicle = vehicleMatch[1].trim();
+                          if (!selectedVehicles.includes(newVehicle)) {
+                            console.log(`🚗 Adding vehicle ${newVehicle} to summary dynamically`);
+                            setSelectedVehicles(prev => {
+                              const updated = [...prev, newVehicle];
+                              localStorage.setItem('selectedVehicles', JSON.stringify(updated));
+                              localStorage.setItem('selectedVehicleUserCnic', user?.cnic || '');
+                              localStorage.setItem('selectedVehicleUserId', user?.id?.toString() || '');
+                              return updated;
+                            });
+                          }
+                        }
+                      }
+
                       setMessages((prev) =>
                         prev.map((msg) =>
                           msg.id === assistantMessageId

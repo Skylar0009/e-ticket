@@ -5,7 +5,24 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 24, 2025)
 
-### ✅ Enhanced Chat Interface with Collapsible Challan Summary (Latest)
+### ✅ Enhanced Vehicle Query System with Dynamic Summary Addition (Latest)
+- **Advanced Vehicle Ownership Verification**: Implemented comprehensive CNIC-based security system
+  - Added new storage methods: `getVehicleOwnerCnic()` and `checkVehicleExists()`
+  - Created `/api/check-vehicle-ownership` endpoint for real-time ownership validation
+  - Enhanced chat logic to check vehicle ownership before revealing any information
+  - Prevents unauthorized access to vehicle data with security-focused messaging
+- **Dynamic Vehicle Addition to Summary**: Revolutionary feature allowing real-time summary updates
+  - When user queries about owned vehicles not in current selection, system automatically adds them
+  - Special instruction system (`SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:`) triggers frontend updates
+  - Seamless integration with localStorage to persist dynamically added vehicles
+  - Maintains user session context across navigation while ensuring security
+- **Enhanced Security Messaging**: Professional privacy protection with user-friendly guidance
+  - Non-owned vehicles: "This vehicle is not owned by you. Due to privacy and security policies..."
+  - Non-existent vehicles treated as non-owned to prevent information disclosure
+  - Clear guidance: "Settings → Vehicle Management → Add Vehicle" for legitimate ownership
+  - No revelation of whether vehicles exist or not in database for security
+
+### ✅ Enhanced Chat Interface with Collapsible Challan Summary (Previous)
 - **Improved User Experience**: Added dropdown accordion for challan summary to prioritize chat interaction
   - Replaced static challan summary with collapsible accordion interface using Radix UI components
   - Accordion automatically collapses when user clicks in the chat input box for focused chat experience
