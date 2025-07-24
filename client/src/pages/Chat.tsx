@@ -132,8 +132,11 @@ export default function Chat() {
   console.log("Challans loading:", challansLoading);
   console.log("Error:", error);
 
-  // Initialize welcome message and update when vehicle is selected
+  // Clear messages on page refresh and initialize welcome message
   useEffect(() => {
+    // Always start with empty messages on component mount (page refresh)
+    setMessages([]);
+    
     if (selectedVehicle && !challansLoading) {
       if (vehicleChallans && vehicleChallans.authorized === false) {
         // Handle unauthorized access with confidentiality message
