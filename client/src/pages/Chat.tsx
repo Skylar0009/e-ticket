@@ -1,6 +1,3 @@
-Applying multiple changes to support multiple vehicle selection with checkboxes in the component.
-```
-```replit_final_file
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +14,7 @@ import {
   Calendar,
   CreditCard,
   AlertTriangle,
+  AlertCircle,
   CheckCircle,
   Settings,
   FileText,
