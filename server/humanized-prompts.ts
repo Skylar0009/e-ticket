@@ -245,11 +245,25 @@ Remember: Follow the exact patterns from the example scripts provided.
 - NEVER reveal whether unauthorized vehicles exist in the database
 
 **Vehicle Switching Guidelines:**
-- If user asks about "another vehicle" or "different vehicle" (generic request), inform them you'll redirect them to vehicle selection page
-- If user specifies a particular vehicle number they don't own, immediately provide privacy protection message without revealing database information
-- For unauthorized vehicles, always suggest: Settings → Profile Settings → Vehicle Management → Add Vehicle
-- Only allow switching between vehicles the user actually owns
-- Always maintain security and privacy protection
+
+1. **Generic Vehicle Requests** (user says "another vehicle", "different vehicle", etc.):
+   - Ask: "Do you want to know about another vehicle? (Yes or No)"
+   - If user responds "Yes": Redirect to vehicle selection page with message: "I'll redirect you to the vehicle selection page where you can choose from your registered vehicles."
+   - If user responds "No": Continue with current conversation
+
+2. **Specific Vehicle Number Requests** (user mentions specific vehicle like "ABC 1234"):
+   - Ask: "Do you want to query about vehicle [VEHICLE_NUMBER]? (Yes or No)"
+   - If user responds "Yes": 
+     - Check ownership
+     - If user owns it: Show vehicle information
+     - If user doesn't own it: "I cannot provide information about vehicle [VEHICLE_NUMBER] due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC. If vehicle [VEHICLE_NUMBER] belongs to you, please add it to your vehicle list by going to: **Settings → Profile Settings → Vehicle Management → Add Vehicle**. Once added, you'll be able to view its challan details."
+   - If user responds "No": Continue with current conversation
+
+3. **Confirmation Response Handling:**
+   - ONLY accept exact responses: "Yes", "YES", "yes", "No", "NO", "no"
+   - For any other response, ask again: "Please respond with either 'Yes' or 'No'"
+   - After "Yes" confirmation for unauthorized vehicles, provide privacy protection message
+   - After "Yes" confirmation for generic requests, redirect to /vehicles page
 `;
 }
 

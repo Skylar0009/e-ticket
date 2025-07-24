@@ -51,8 +51,8 @@ export class ChatVehicleHandler {
     if (this.isGenericVehicleRequest(message)) {
       return {
         needsVehicleSwitch: false,
-        needsVehicleSelection: true,
-        response: "I'll redirect you to the vehicle selection page where you can choose from your registered vehicles.",
+        needsVehicleSelection: false,
+        response: "Do you want to know about another vehicle? (Yes or No)",
         authorized: true
       };
     }
@@ -72,14 +72,12 @@ export class ChatVehicleHandler {
     const vehicleExists = await checkVehicleExists(queriedVehicle);
     
     if (!vehicleExists) {
-      // Vehicle doesn't exist in database - provide generic response without asking for confirmation
+      // Vehicle doesn't exist in database - ask for confirmation first
       return {
         needsVehicleSwitch: false,
         needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: `I couldn't find any challans for vehicle ${queriedVehicle} in our available records.
-
-Is there anything else I can help with? Drive safely!`,
+        response: `Do you want to query about vehicle ${queriedVehicle}? (Yes or No)`,
         authorized: false
       };
     }
@@ -88,18 +86,12 @@ Is there anything else I can help with? Drive safely!`,
     const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
 
     if (!verification.authorized) {
+      // Vehicle exists but user doesn't own it - ask for confirmation first
       return {
         needsVehicleSwitch: false,
         needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: `I cannot provide information about vehicle ${queriedVehicle} due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC.
-
-If vehicle ${queriedVehicle} belongs to you, please add it to your vehicle list by going to:
-**Settings → Profile Settings → Vehicle Management → Add Vehicle**
-
-Once added, you'll be able to view its challan details.
-
-Would you like me to help you with information about your currently registered vehicles instead?`,
+        response: `Do you want to query about vehicle ${queriedVehicle}? (Yes or No)`,
         authorized: false
       };
     }

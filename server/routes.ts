@@ -474,12 +474,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
             vehicleNumber
           );
 
+          // Check for Yes/No responses to previous vehicle confirmation questions
+          const isYesResponse = /^(yes|YES)$/i.test(message.trim());
+          const isNoResponse = /^(no|NO)$/i.test(message.trim());
+
+          // If user responded "Yes" to a generic vehicle request
+          if (isYesResponse && history && history.length > 0) {
+            const lastMessage = history[history.length - 1];
+            if (lastMessage && !lastMessage.isUser && lastMessage.content.includes("Do you want to know about another vehicle?")) {
+              conversationContext += `IMPORTANT: User confirmed they want to know about another vehicle. Redirect them to vehicle selection page with message: "I'll redirect you to the vehicle selection page where you can choose from your registered vehicles."\n\n`;
+            } else if (lastMessage && !lastMessage.isUser && lastMessage.content.includes("Do you want to query about vehicle")) {
+              // Extract vehicle number from previous question
+              const vehicleMatch = lastMessage.content.match(/vehicle\s+([A-Z]{2,3}\s?\d{3,4})/i);
+              if (vehicleMatch) {
+                const requestedVehicle = vehicleMatch[1];
+                const verification = await verifyVehicleAccess(user.id, user.cnic, requestedVehicle);
+                if (!verification.authorized) {
+                  conversationContext += `IMPORTANT: User confirmed query about unauthorized vehicle ${requestedVehicle}. Provide privacy protection message: "I cannot provide information about vehicle ${requestedVehicle} due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC. If vehicle ${requestedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Profile Settings → Vehicle Management → Add Vehicle. Once added, you'll be able to view its challan details."\n\n`;
+                }
+              }
+            }
+          }
+
+          // If user responded "No" to vehicle confirmation
+          if (isNoResponse && history && history.length > 0) {
+            const lastMessage = history[history.length - 1];
+            if (lastMessage && !lastMessage.isUser && (lastMessage.content.includes("Do you want to know about another vehicle?") || lastMessage.content.includes("Do you want to query about vehicle"))) {
+              conversationContext += `IMPORTANT: User declined vehicle query. Continue with current conversation and ask if there's anything else you can help with.\n\n`;
+            }
+          }
+
           if (vehicleQuery.needsVehicleSelection) {
-            conversationContext += `IMPORTANT: User wants to select another vehicle. Inform them you're redirecting them to the vehicle selection page and send the redirect instruction.\n\n`;
+            conversationContext += `IMPORTANT: User wants to select another vehicle. Ask for confirmation first.\n\n`;
           } else if (vehicleQuery.needsVehicleSwitch && vehicleQuery.authorized) {
             conversationContext += `IMPORTANT: User is asking about vehicle ${vehicleQuery.vehicleNumber} which they own but is different from current vehicle ${vehicleNumber}. Ask if they want to switch to view that vehicle's details.\n\n`;
           } else if (!vehicleQuery.authorized && vehicleQuery.vehicleNumber) {
-            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber} but they are not authorized to view it. Use the privacy protection message provided in the vehicle query response. DO NOT check database or reveal if vehicle exists.\n\n`;
+            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber}. Ask for confirmation first before providing any information.\n\n`;
           }
 
           // Security protection: Check if user is asking about a random/unknown vehicle
