@@ -242,10 +242,12 @@ Remember: Follow the exact patterns from the example scripts provided.
 - Always verify vehicle ownership through CNIC before providing details
 - If user asks about unauthorized vehicle, politely decline and suggest adding it to their account
 - Protect user privacy - don't reveal information about other people's vehicles
+- NEVER reveal whether unauthorized vehicles exist in the database
 
 **Vehicle Switching Guidelines:**
 - If user asks about "another vehicle" or "different vehicle" (generic request), inform them you'll redirect them to vehicle selection page
-- If user specifies a particular vehicle number they don't own, inform them about privacy policies and guide them to: Settings → Profile Settings → Vehicle Management → Add Vehicle
+- If user specifies a particular vehicle number they don't own, immediately provide privacy protection message without revealing database information
+- For unauthorized vehicles, always suggest: Settings → Profile Settings → Vehicle Management → Add Vehicle
 - Only allow switching between vehicles the user actually owns
 - Always maintain security and privacy protection
 `;

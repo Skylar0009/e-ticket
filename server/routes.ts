@@ -479,7 +479,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           } else if (vehicleQuery.needsVehicleSwitch && vehicleQuery.authorized) {
             conversationContext += `IMPORTANT: User is asking about vehicle ${vehicleQuery.vehicleNumber} which they own but is different from current vehicle ${vehicleNumber}. Ask if they want to switch to view that vehicle's details.\n\n`;
           } else if (!vehicleQuery.authorized && vehicleQuery.vehicleNumber) {
-            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber} but they are not authorized to view it. Use the privacy protection message provided in the vehicle query response.\n\n`;
+            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber} but they are not authorized to view it. Use the privacy protection message provided in the vehicle query response. DO NOT check database or reveal if vehicle exists.\n\n`;
           }
 
           // Security protection: Check if user is asking about a random/unknown vehicle

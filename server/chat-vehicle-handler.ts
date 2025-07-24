@@ -72,21 +72,16 @@ export class ChatVehicleHandler {
     const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
 
     if (!verification.authorized) {
-      // Check if the vehicle exists in the database
-      const exists = await checkVehicleExists(queriedVehicle);
-      
       return {
         needsVehicleSwitch: false,
         needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
         response: `I cannot provide information about vehicle ${queriedVehicle} due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC.
 
-${exists ? 
-  `If vehicle ${queriedVehicle} belongs to you, please add it to your vehicle list by going to:
+If vehicle ${queriedVehicle} belongs to you, please add it to your vehicle list by going to:
 **Settings → Profile Settings → Vehicle Management → Add Vehicle**
 
-Once added, you'll be able to view its challan details.` : 
-  `Vehicle ${queriedVehicle} was not found in our records. Please verify the vehicle number.`}
+Once added, you'll be able to view its challan details.
 
 Would you like me to help you with information about your currently registered vehicles instead?`,
         authorized: false
