@@ -39,7 +39,29 @@ export class ChatVehicleHandler {
       };
     }
 
-    // Check if vehicle exists in database
+    // SECURITY CHECK: For privacy protection, don't immediately reveal if vehicle exists or not
+    // Instead, ask for confirmation first when it's a different vehicle
+    if (currentVehicle && currentVehicle !== queriedVehicle) {
+      const exists = await checkVehicleExists(queriedVehicle);
+      if (!exists) {
+        return {
+          needsVehicleSwitch: false,
+          vehicleNumber: queriedVehicle,
+          response: `I couldn't find any challan records for vehicle ${queriedVehicle}. Please verify the vehicle number or contact traffic authorities if you believe this is an error.`,
+          authorized: false
+        };
+      }
+    } else if (!currentVehicle) {
+      // No vehicle selected and user mentioned a vehicle - ask for confirmation first
+      return {
+        needsVehicleSwitch: false,
+        vehicleNumber: queriedVehicle,
+        response: `For privacy and security reasons, I need to confirm: Do you want to query about vehicle ${queriedVehicle}? (Yes or No)`,
+        authorized: false
+      };
+    }
+
+    // Check if vehicle exists in database (only after confirmation or for current vehicle)
     const exists = await checkVehicleExists(queriedVehicle);
     if (!exists) {
       return {

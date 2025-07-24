@@ -466,6 +466,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           conversationContext += `CONVERSATION CONTEXT:\n`;
 
+          // Handle vehicle number detection and switching logic
+          const vehicleHandler = new ChatVehicleHandler();
+          const vehicleQuery = await vehicleHandler.processVehicleQuery(
+            message, 
+            user.id, 
+            user.cnic, 
+            vehicleNumber
+          );
+
+          if (vehicleQuery.needsVehicleSwitch && vehicleQuery.authorized) {
+            conversationContext += `IMPORTANT: User is asking about vehicle ${vehicleQuery.vehicleNumber} which they own but is different from current vehicle ${vehicleNumber}. Ask if they want to switch to view that vehicle's details.\n\n`;
+          } else if (!vehicleQuery.authorized) {
+            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber} but they are not authorized to view it. Inform them about privacy protection and redirect to their own vehicles.\n\n`;
+          }
+
+          // Security protection: Check if user is asking about a random/unknown vehicle
+          const detectedVehicle = ChatVehicleHandler.containsVehicleNumber(message);
+          if (detectedVehicle && !vehicleNumber) {
+            // User mentioned a vehicle number but no vehicle is currently selected
+            // This could be a random query - ask for confirmation first
+            conversationContext += `SECURITY ALERT: User mentioned vehicle ${detectedVehicle} without having a vehicle selected. For privacy and security, ask: "Do you want to query about another vehicle? (Yes or No)" before providing any information.\n\n`;
+          } else if (detectedVehicle && vehicleNumber && detectedVehicle !== vehicleNumber) {
+            // User mentioned a different vehicle than currently selected
+            // Ask for confirmation before switching or revealing information
+            conversationContext += `SECURITY ALERT: User mentioned vehicle ${detectedVehicle} which is different from current vehicle ${vehicleNumber}. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
+          }
+
           // Add vehicle and challan context if provided
           if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += `User Information - Vehicle: ${vehicleNumber}
