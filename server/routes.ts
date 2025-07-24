@@ -626,9 +626,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 if (!isOwned) {
                   conversationContext += `IMPORTANT: User confirmed query about non-owned vehicle ${requestedVehicle}. Provide security message: "This vehicle is not owned by you. Due to privacy and security policies, we cannot show challan details for vehicles not registered under your CNIC. If ${requestedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
                 } else {
-                  // Vehicle is owned by user - send special instruction to add it to summary
-                  conversationContext += `SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:${requestedVehicle}\n`;
-                  conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary. You can now ask questions about its challan details.\n\n`;
+                  // Vehicle is owned by user - fetch its challan data and include in context
+                  try {
+                    const vehicleChallans = await storage.getChallansByVehicleNumber(requestedVehicle);
+                    // Filter challans by user CNIC for security
+                    const authorizedChallans = vehicleChallans.filter(challan => challan.cnic === user.cnic);
+                    
+                    conversationContext += `SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:${requestedVehicle}\n`;
+                    
+                    if (authorizedChallans.length > 0) {
+                      conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary.\n\n`;
+                      conversationContext += `${requestedVehicle} Challan Details:\n`;
+                      authorizedChallans.forEach((challan: any, index: number) => {
+                        conversationContext += `Challan ${index + 1} (${requestedVehicle}):\n`;
+                        conversationContext += `- Challan No: ${challan.challanNo}\n`;
+                        conversationContext += `- Violation: ${challan.violationType}\n`;
+                        conversationContext += `- Fine Amount: PKR ${challan.penalty}\n`;
+                        conversationContext += `- Location: ${challan.placeOfViolation}\n`;
+                        conversationContext += `- Date: ${challan.dueDate}\n`;
+                        conversationContext += `- Status: ${challan.paid ? "PAID" : "UNPAID"}\n`;
+                        conversationContext += `- Owner: ${challan.owner}\n`;
+                        conversationContext += `- Vehicle: ${challan.make} ${challan.year}\n`;
+                        if (challan.disputeRaised) {
+                          conversationContext += `- Dispute Status: ${challan.disputeStatus}\n`;
+                        }
+                        conversationContext += `\n`;
+                      });
+                    } else {
+                      conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary but has no active challans.\n\n`;
+                    }
+                  } catch (error) {
+                    console.error(`Error fetching challans for vehicle ${requestedVehicle}:`, error);
+                    conversationContext += `SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:${requestedVehicle}\n`;
+                    conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary.\n\n`;
+                  }
                 }
               }
             }
