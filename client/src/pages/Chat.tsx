@@ -249,30 +249,37 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
           const lines = chunk.split("\n");
 
           for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              try {
-                const data = JSON.parse(line.slice(6));
-                if (data.chunk) {
-                  accumulatedContent += data.chunk;
+                if (line.startsWith("data: ")) {
+                  try {
+                    const data = JSON.parse(line.slice(6));
+                    if (data.chunk) {
+                      accumulatedContent += data.chunk;
 
-                  setMessages((prev) =>
-                    prev.map((msg) =>
-                      msg.id === assistantMessageId
-                        ? { ...msg, content: accumulatedContent }
-                        : msg,
-                    ),
-                  );
-                }
+                      setMessages((prev) =>
+                        prev.map((msg) =>
+                          msg.id === assistantMessageId
+                            ? { ...msg, content: accumulatedContent }
+                            : msg,
+                        ),
+                      );
+                    }
 
-                if (data.done) {
-                  setIsLoading(false);
-                  break;
+                    // Handle redirect for vehicle switching
+                    if (data.redirect) {
+                      setTimeout(() => {
+                        window.location.href = data.redirect;
+                      }, 2000); // 2 second delay to let user read the message
+                    }
+
+                    if (data.done) {
+                      setIsLoading(false);
+                      break;
+                    }
+                  } catch (e) {
+                    console.error("Error parsing SSE data:", e);
+                  }
                 }
-              } catch (e) {
-                console.error("Error parsing SSE data:", e);
               }
-            }
-          }
         }
       }
     } catch (error) {

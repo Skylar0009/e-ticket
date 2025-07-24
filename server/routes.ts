@@ -83,13 +83,13 @@ Respond with only "VALID" or "INVALID".
     // Enhanced fallback validation with violation type matching
     const reasonLower = reason.toLowerCase();
     const violationType = challan.violationType.toLowerCase();
-    
+
     // Check for vague responses
     const vaguePhrases = ['wrong', 'incorrect', 'not fair', 'i didn\'t do it', 'this is wrong', 'i don\'t agree'];
     if (vaguePhrases.some(phrase => reasonLower.includes(phrase)) && reason.length < 30) {
       return false;
     }
-    
+
     // Check for violation type mismatch
     if (violationType.includes('speeding') && reasonLower.includes('red light')) {
       return false;
@@ -97,7 +97,7 @@ Respond with only "VALID" or "INVALID".
     if (violationType.includes('red light') && reasonLower.includes('speeding')) {
       return false;
     }
-    
+
     // Valid if reason is detailed enough and matches context
     return reason.length > 20;
   }
@@ -128,11 +128,11 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
     if (!challan) {
       const cleanSearch = cleanVehicle.replace(/\s+/g, '');
       console.log(`🔍 Trying flexible search for: "${cleanSearch}"`);
-      
+
       const allChallans = await db
         .select()
         .from(challans);
-      
+
       const foundChallan = allChallans.find(c => 
         c.vehicleNumber.replace(/\s+/g, '').toUpperCase() === cleanSearch
       );
@@ -267,7 +267,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (vehicleNumber && vehicleChallans && vehicleChallans.length > 0) {
         contextData = `Current Vehicle: ${vehicleNumber}\n`;
         contextData += `Total Challans: ${vehicleChallans.length}\n\n`;
-        
+
         vehicleChallans.forEach((challan: any, index: number) => {
           contextData += `Challan ${index + 1}:\n`;
           contextData += `- Challan No: ${challan.challanNo}\n`;
@@ -314,12 +314,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Handle payment validation and processing
           let paymentProcessedInThisRequest = false;
           let disputeSubmittedInThisRequest = false;
-          
+
           if (vehicleChallans && vehicleChallans.length > 0) {
             for (const challan of vehicleChallans) {
               // Payment validation and processing
               const messageText = message.trim();
-              
+
               // JazzCash/Easypaisa phone number validation (11 digits starting with 03)
               const phoneNumberPattern = /^03\d{9}$/;
               if (phoneNumberPattern.test(messageText)) {
@@ -327,7 +327,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 // Don't process payment here, just validate format
                 continue;
               }
-              
+
               // Credit/Debit card number validation (16 digits)
               const cardNumberPattern = /^\d{16}$/;
               if (cardNumberPattern.test(messageText)) {
@@ -335,32 +335,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 // Don't process payment here, just validate format
                 continue;
               }
-              
+
               // CVV validation (3 digits)
               const cvvPattern = /^\d{3}$/;
               if (cvvPattern.test(messageText)) {
                 console.log(`🔒 Valid CVV detected: ${messageText}`);
                 continue;
               }
-              
+
               // Expiry date validation (MM/YY format)
               const expiryPattern = /^(0[1-9]|1[0-2])\/\d{2}$/;
               if (expiryPattern.test(messageText)) {
                 console.log(`📅 Valid expiry date detected: ${messageText}`);
                 continue;
               }
-              
+
               // Payment confirmation phrases - EXPLICIT VALIDATION ONLY
               const isPaymentConfirmation = /^(yes|proceed|confirm|pay|submit)$/i.test(messageText.trim());
               const isSimpleYesForPayment = /^(yes)$/i.test(messageText.trim());
-              
+
               // Check if dispute is raised - block payment if dispute is active
               if ((isPaymentConfirmation || isSimpleYesForPayment) && challan.disputeRaised) {
                 console.log(`🚫 Payment blocked - dispute is active for challan ${challan.id}`);
                 // Don't process payment when dispute is active - let AI handle the response
                 continue;
               }
-              
+
               // Check if this is a payment confirmation and challan is unpaid and no dispute
               if ((isPaymentConfirmation || isSimpleYesForPayment) && !challan.paid && !challan.disputeRaised) {
                 try {
@@ -383,25 +383,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 }
                 continue;
               }
-              
+
               // Handle dispute auto-submission in background (no hardcoded responses)
               // Check for explicit final confirmation phrases (Step 5 of dispute process) - EXACT MATCHES ONLY
               const isFinalConfirmation = /^(submit|confirm)$/i.test(messageText.trim());
-              
+
               // Check for simple "yes" responses (could be Step 5 confirmation) - EXACT MATCH ONLY
               const isYesResponse = /^(yes)$/i.test(messageText.trim());
-              
+
               // Only proceed with database update if this appears to be a final confirmation
               // and the challan can be disputed
               if ((isFinalConfirmation || isYesResponse) && !challan.disputeRaised && !challan.paid) {
                 // For final confirmations, use appropriate dispute reason
                 let disputeReason = message;
-                
+
                 // If it's a simple "yes" or final confirmation, create a generic reason
                 if (isYesResponse || isFinalConfirmation) {
                   disputeReason = `User confirmed dispute for ${challan.violationType} violation - submitted via chat confirmation`;
                 }
-                
+
                 try {
                   console.log(`🚨 Processing dispute confirmation for challan ID ${challan.id} with reason: "${disputeReason}"`);
                   const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
@@ -428,7 +428,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           // Build conversation context using ONLY the database system prompt
           let conversationContext = systemPrompt + "\n\n";
-          
+
           // Add current challan status information for AI awareness (capture status BEFORE any updates)
           if (vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
@@ -459,7 +459,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (paymentProcessedInThisRequest) {
             conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment. Provide confirmation details.\n\n";
           }
-          
+
           if (disputeSubmittedInThisRequest) {
             conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps. Do not say the dispute was already raised before.\n\n";
           }
@@ -544,7 +544,7 @@ Challan ${index + 1}:
             }
           }
 
-          
+
 
           res.write(
             `data: ${JSON.stringify({ chunk: "", done: true, fullResponse })}\n\n`,
@@ -552,19 +552,19 @@ Challan ${index + 1}:
           res.end();
         } catch (aiError: any) {
           console.error("Gemini AI error:", aiError);
-          
+
           // Get system prompt even for error handling - no hardcoded responses
           try {
             const systemPrompt = await storage.getSystemPrompt();
             const errorContext = `${systemPrompt}\n\nIMPORTANT: You are experiencing a temporary technical issue with the AI service. Please respond as your character but inform the user about the technical difficulty and suggest they try again shortly. Do not use generic error messages.\n\nUser Message: ${message}\nAssistant:`;
-            
+
             // Try to use the system prompt even for error responses
             if (genAI) {
               try {
                 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
                 const errorResult = await model.generateContent(errorContext);
                 const errorResponse = errorResult.response.text().replace(/[_*`#\-]/g, "");
-                
+
                 res.write(
                   `data: ${JSON.stringify({ chunk: errorResponse, done: true, fullResponse: errorResponse })}\n\n`,
                 );
@@ -577,7 +577,7 @@ Challan ${index + 1}:
           } catch (promptError) {
             console.error("Error getting system prompt for error handling:", promptError);
           }
-          
+
           // Final fallback - minimal response
           const fallbackResponse = "I'm experiencing technical difficulties. Please try again in a moment.";
           res.write(
@@ -590,7 +590,7 @@ Challan ${index + 1}:
         try {
           const systemPrompt = await storage.getSystemPrompt();
           const noApiContext = `${systemPrompt}\n\nIMPORTANT: The AI service is not configured (no API key). Please respond as your character but inform the user that the administrator needs to configure the AI service. Do not use generic technical messages.\n\nUser Message: ${message}\nAssistant:`;
-          
+
           const response = "The AI service is not currently configured. Please contact the administrator to set up the system.";
           res.write(
             `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
@@ -806,13 +806,13 @@ Challan ${index + 1}:
   app.get("/api/user/disputes", authenticateJWT, async (req, res) => {
     try {
       const user = (req as any).user;
-      
+
       // Get all user vehicles first
       const userVehicles = await storage.getUserVehicles(user.id);
       const vehicleNumbers = userVehicles.map(v => v.registrationNumber);
-      
+
       let allDisputes: any[] = [];
-      
+
       // Get disputed challans for each vehicle
       for (const vehicleNumber of vehicleNumbers) {
         const challans = await storage.getChallansByVehicleNumber(vehicleNumber);
@@ -919,10 +919,6 @@ Challan ${index + 1}:
 
   // Register database management routes
   registerDatabaseRoutes(app);
-
-  
-
-  
 
   const httpServer = createServer(app);
   return httpServer;
