@@ -142,6 +142,14 @@ export default function Chat() {
     }
   }, [user, vehicles]);
 
+  // Effect to refetch challans when selectedVehicles changes
+  useEffect(() => {
+    if (selectedVehicles.length > 0 && token) {
+      console.log('Selected vehicles changed, refetching challans...', selectedVehicles);
+      refetchChallans();
+    }
+  }, [selectedVehicles.length, token, refetchChallans]);
+
   const clearVehicleSelection = () => {
     localStorage.removeItem('selectedVehicles');
     localStorage.removeItem('selectedVehicleUserCnic');
@@ -167,8 +175,9 @@ export default function Chat() {
     data: allVehicleChallans,
     isLoading: challansLoading,
     error: challansError,
+    refetch: refetchChallans,
   } = useQuery({
-    queryKey: ["/api/challans/vehicles", selectedVehicles],
+    queryKey: ["/api/challans/vehicles", selectedVehicles.join(',')],
     queryFn: async () => {
       if (selectedVehicles.length === 0) return [];
 
@@ -182,6 +191,7 @@ export default function Chat() {
       return results;
     },
     enabled: selectedVehicles.length > 0 && !!token,
+    staleTime: 0, // Always consider data stale to trigger refetch
   });
 
   // Initialize messages based on selected vehicles and challans data
@@ -335,11 +345,12 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                               localStorage.setItem('selectedVehicleUserCnic', user?.cnic || '');
                               localStorage.setItem('selectedVehicleUserId', user?.id?.toString() || '');
                               
-                              // Invalidate and refetch challan queries to include new vehicle
+                              // Force immediate refetch of challan data
                               setTimeout(() => {
                                 queryClient.invalidateQueries({
                                   queryKey: ["/api/challans/vehicles"]
                                 });
+                                refetchChallans();
                               }, 100);
                               
                               return updated;
