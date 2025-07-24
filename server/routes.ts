@@ -312,6 +312,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // Handle dispute auto-submission in background (no hardcoded responses)
+          let disputeSubmittedInThisRequest = false;
           if (vehicleChallans && vehicleChallans.length > 0) {
             for (const challan of vehicleChallans) {
               // Auto-submit dispute if it's a valid dispute reason
@@ -319,7 +320,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 'was not', 'wasn\'t', 'speed limit', 'wrong', 'incorrect', 'false', 'mistake', 
                 'not guilty', 'not my fault', 'technical error', 'camera malfunction',
                 'emergency', 'medical', 'stolen', 'borrowed', 'max speed', 'limit',
-                'nahi tha', 'galat', 'ghalat', 'ghalti'
+                'nahi tha', 'galat', 'ghalat', 'ghalti', 'didn\'t break', 'didn\'t run',
+                'wasn\'t me', 'not me', 'wasn\'t driving'
               ];
               const hasDisputeReasonKeywords = disputeReasonIndicators.some(indicator => 
                 message.toLowerCase().includes(indicator.toLowerCase())
@@ -333,11 +335,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
                     console.log(`🚨 Auto-submitting dispute for challan ID ${challan.id} with reason: "${message}"`);
                     const updatedChallan = await storage.raiseChallanDispute(challan.id, message);
                     if (updatedChallan) {
-                      // Update the challan data to reflect the dispute submission
+                      // Update the challan data in the array to reflect the dispute submission
                       challan.disputeRaised = true;
                       challan.disputeStatus = "Pending";
-                      challan.disputeDate = new Date().toISOString();
-                      console.log(`✅ Dispute auto-submitted successfully for challan ${challan.id}`);
+                      challan.disputeDate = updatedChallan.disputeDate;
+                      disputeSubmittedInThisRequest = true;
+                      console.log(`✅ Dispute auto-submitted successfully for challan ${challan.id}:`, {
+                        disputeRaised: challan.disputeRaised,
+                        disputeStatus: challan.disputeStatus,
+                        disputeDate: challan.disputeDate
+                      });
                     } else {
                       console.error(`❌ Failed to auto-submit dispute for challan ${challan.id}`);
                     }
@@ -362,12 +369,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 conversationContext += "ALREADY PAID (do not suggest payment)\n";
               }
               if (challan.disputeRaised) {
-                // Check if this dispute was just submitted in this conversation
-                const disputeJustRaised = challan.disputeDate && 
-                  new Date(challan.disputeDate).getTime() > (Date.now() - 30000); // Within last 30 seconds
-                
-                if (disputeJustRaised) {
-                  disputeJustSubmitted = true;
+                if (disputeSubmittedInThisRequest) {
                   conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
                 } else {
                   conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - do not suggest raising another dispute\n`;
@@ -381,7 +383,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // Add special instruction if dispute was just submitted
-          if (disputeJustSubmitted) {
+          if (disputeSubmittedInThisRequest) {
             conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps. Do not say the dispute was already raised before.\n\n";
           }
 

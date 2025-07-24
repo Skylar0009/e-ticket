@@ -284,6 +284,34 @@ export class DatabaseStorage implements IStorage {
   async raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
     try {
       const { db } = await import("./db");
+      
+      console.log(`🚨 Attempting to raise dispute for challan ID ${challanId} with reason: "${reason}"`);
+      
+      // First check if challan exists and get current state
+      const [existingChallan] = await db.select()
+        .from(challans)
+        .where(eq(challans.id, challanId))
+        .limit(1);
+      
+      if (!existingChallan) {
+        console.error(`❌ Challan with ID ${challanId} not found`);
+        return undefined;
+      }
+      
+      console.log(`📋 Current challan state before update:`, {
+        id: existingChallan.id,
+        vehicleNumber: existingChallan.vehicleNumber,
+        disputeRaised: existingChallan.disputeRaised,
+        disputeDate: existingChallan.disputeDate,
+        disputeStatus: existingChallan.disputeStatus
+      });
+      
+      // Check if dispute already exists
+      if (existingChallan.disputeRaised) {
+        console.log(`⚠️ Dispute already exists for challan ${challanId}, returning existing data`);
+        return existingChallan;
+      }
+      
       const [updatedChallan] = await db
         .update(challans)
         .set({ 
@@ -295,6 +323,8 @@ export class DatabaseStorage implements IStorage {
         .returning();
 
       console.log(`✅ Dispute raised successfully for challan ID ${challanId}:`, {
+        id: updatedChallan?.id,
+        vehicleNumber: updatedChallan?.vehicleNumber,
         disputeRaised: updatedChallan?.disputeRaised,
         disputeDate: updatedChallan?.disputeDate,
         disputeStatus: updatedChallan?.disputeStatus
@@ -302,7 +332,7 @@ export class DatabaseStorage implements IStorage {
 
       return updatedChallan;
     } catch (error) {
-      console.error('Error raising challan dispute:', error);
+      console.error(`❌ Error raising challan dispute for ID ${challanId}:`, error);
       throw new Error('Failed to raise dispute');
     }
   }
