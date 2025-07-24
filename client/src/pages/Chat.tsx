@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 
 interface Message {
@@ -77,6 +77,7 @@ interface VehicleChallansData {
 
 export default function Chat() {
   const { user, token } = useAuth();
+  const queryClient = useQueryClient();
   const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
@@ -333,6 +334,14 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                               localStorage.setItem('selectedVehicles', JSON.stringify(updated));
                               localStorage.setItem('selectedVehicleUserCnic', user?.cnic || '');
                               localStorage.setItem('selectedVehicleUserId', user?.id?.toString() || '');
+                              
+                              // Invalidate and refetch challan queries to include new vehicle
+                              setTimeout(() => {
+                                queryClient.invalidateQueries({
+                                  queryKey: ["/api/challans/vehicles"]
+                                });
+                              }, 100);
+                              
                               return updated;
                             });
                             
