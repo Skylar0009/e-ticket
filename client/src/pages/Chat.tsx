@@ -4,6 +4,12 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
   Send,
   Bot,
   User,
@@ -18,6 +24,7 @@ import {
   CheckCircle,
   Settings,
   FileText,
+  ChevronDown,
 } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
@@ -530,14 +537,26 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
 
       {/* Challans Information */}
       {selectedVehicles.length > 0 && allVehicleChallans && (
-        <div className="p-4 border-b border-gray-100">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-gray-800">Challans Summary</h3>
-              <Badge variant="outline" className="text-xs">
-                {allVehicleChallans.reduce((total, v) => total + (v?.totalChallans || 0), 0)} total
-              </Badge>
-            </div>
+        <div className="border-b border-gray-100">
+          <Accordion type="single" collapsible className="w-full">
+            <AccordionItem value="challans-summary" className="border-b-0">
+              <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-gray-50/50">
+                <div className="flex items-center justify-between w-full mr-4">
+                  <h3 className="font-semibold text-gray-800">Challans Summary</h3>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs">
+                      {allVehicleChallans.reduce((total, v) => total + (v?.totalChallans || 0), 0)} total
+                    </Badge>
+                    {allVehicleChallans.reduce((total, v) => total + (v?.unpaidChallans || 0), 0) > 0 && (
+                      <Badge variant="destructive" className="bg-red-500/90 text-white text-xs">
+                        {allVehicleChallans.reduce((total, v) => total + (v?.unpaidChallans || 0), 0)} unpaid
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="px-4 pb-4">
+                <div className="space-y-4">
 
             {allVehicleChallans.map((vehicleData: any, vehicleIndex: number) => {
               if (!vehicleData || !vehicleData.challans || vehicleData.challans.length === 0) {
@@ -598,7 +617,10 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                 </div>
               );
             })}
-          </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         </div>
       )}
 
