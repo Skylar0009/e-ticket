@@ -273,6 +273,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message.toLowerCase().includes(keyword.toLowerCase())
       );
 
+      console.log(`🔍 Privacy Detection Check:`, {
+        message: message.substring(0, 100),
+        detectedVehicles,
+        hasOtherVehicleQuery,
+        currentVehicle: vehicleNumber
+      });
+
       // Check if user is asking about a different vehicle number
       let isOtherVehicleSpecified = false;
       let specifiedVehicle = '';
@@ -283,9 +290,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (normalizedDetected !== normalizedCurrent) {
             isOtherVehicleSpecified = true;
             specifiedVehicle = detected.trim();
+            console.log(`🚨 Different vehicle detected: ${specifiedVehicle} vs current ${vehicleNumber}`);
             break;
           }
         }
+      }
+
+      if (hasOtherVehicleQuery || isOtherVehicleSpecified) {
+        console.log(`🔒 Privacy protection triggered:`, {
+          hasOtherVehicleQuery,
+          isOtherVehicleSpecified,
+          specifiedVehicle
+        });
       }
 
       // Build context data for vehicle challans
