@@ -142,14 +142,6 @@ export default function Chat() {
     }
   }, [user, vehicles]);
 
-  // Effect to refetch challans when selectedVehicles changes
-  useEffect(() => {
-    if (selectedVehicles.length > 0 && token) {
-      console.log('Selected vehicles changed, refetching challans...', selectedVehicles);
-      refetchChallans();
-    }
-  }, [selectedVehicles.length, token, refetchChallans]);
-
   const clearVehicleSelection = () => {
     localStorage.removeItem('selectedVehicles');
     localStorage.removeItem('selectedVehicleUserCnic');
@@ -193,6 +185,14 @@ export default function Chat() {
     enabled: selectedVehicles.length > 0 && !!token,
     staleTime: 0, // Always consider data stale to trigger refetch
   });
+
+  // Effect to refetch challans when selectedVehicles changes
+  useEffect(() => {
+    if (selectedVehicles.length > 0 && token && refetchChallans) {
+      console.log('Selected vehicles changed, refetching challans...', selectedVehicles);
+      refetchChallans();
+    }
+  }, [selectedVehicles.length, token, refetchChallans]);
 
   // Initialize messages based on selected vehicles and challans data
   useEffect(() => {
@@ -350,7 +350,9 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                                 queryClient.invalidateQueries({
                                   queryKey: ["/api/challans/vehicles"]
                                 });
-                                refetchChallans();
+                                if (refetchChallans) {
+                                  refetchChallans();
+                                }
                               }, 100);
                               
                               return updated;
