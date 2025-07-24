@@ -92,53 +92,21 @@ export default function Chat() {
     enabled: !!token && !!user,
   });
 
-  // Restore selected vehicles from localStorage on component mount
+  // Auto-select all user vehicles on component mount
   useEffect(() => {
-    if (user && vehicles) {
-      const storedVehicles = localStorage.getItem('selectedVehicles');
-      const storedUserCnic = localStorage.getItem('selectedVehicleUserCnic');
-      const storedUserId = localStorage.getItem('selectedVehicleUserId');
-
-      console.log('Initializing vehicle selection:', {
-        storedVehicles,
-        storedUserCnic,
-        storedUserId,
-        userCnic: user.cnic,
-        userId: user.id
-      });
-
-      if (vehicles.length > 0) {
-        // Only restore selected vehicles if they belong to current user (check both CNIC and ID)
-        if (storedVehicles && 
-            storedUserCnic === user.cnic && 
-            storedUserId === user.id.toString()) {
-          try {
-            const parsedVehicles = JSON.parse(storedVehicles);
-            const validVehicles = parsedVehicles.filter((v: string) => 
-              vehicles.find(vehicle => vehicle.registrationNumber === v)
-            );
-
-            if (validVehicles.length > 0) {
-              console.log('Restoring selected vehicles:', validVehicles);
-              setSelectedVehicles(validVehicles);
-            } else {
-              console.log('No valid vehicles found, clearing selection');
-              clearVehicleSelection();
-            }
-          } catch (error) {
-            console.log('Error parsing stored vehicles, clearing selection');
-            clearVehicleSelection();
-          }
-        } else {
-          // Clear invalid/outdated selection for different user
-          console.log('Clearing invalid vehicle selection');
-          clearVehicleSelection();
-        }
-      } else {
-        // User has no vehicles, clear any stored selection
-        console.log('User has no vehicles, clearing selection');
-        clearVehicleSelection();
-      }
+    if (user && vehicles && vehicles.length > 0) {
+      // Always select all vehicles for the current user
+      const allVehicleNumbers = vehicles.map(v => v.registrationNumber);
+      console.log('Auto-selecting all user vehicles:', allVehicleNumbers);
+      
+      setSelectedVehicles(allVehicleNumbers);
+      localStorage.setItem('selectedVehicles', JSON.stringify(allVehicleNumbers));
+      localStorage.setItem('selectedVehicleUserCnic', user.cnic);
+      localStorage.setItem('selectedVehicleUserId', user.id.toString());
+    } else if (vehicles && vehicles.length === 0) {
+      // User has no vehicles, clear any stored selection
+      console.log('User has no vehicles, clearing selection');
+      clearVehicleSelection();
     }
   }, [user, vehicles]);
 
@@ -236,10 +204,10 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
         };
         setMessages([noChallansMessage]);
       }
-    } else if (selectedVehicles.length === 0 && !vehiclesLoading) {
+    } else if (selectedVehicles.length === 0 && !vehiclesLoading && vehicles && vehicles.length > 0) {
       const initialMessage: Message = {
         id: "welcome",
-        content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. Please select your vehicles below to view its challans.`,
+        content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. Loading all your vehicles...`,
         isUser: false,
         timestamp: new Date(),
       };
@@ -502,17 +470,6 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     );
   }
 
-  // Only redirect if we're sure there's no selected vehicles and vehicles have loaded
-  if (selectedVehicles.length === 0 && vehicles !== undefined && vehicles.length > 0) {
-    // Give a moment for localStorage to be processed
-    const hasStoredVehicles = localStorage.getItem('selectedVehicles');
-    if (!hasStoredVehicles) {
-      console.log('No vehicle selected, redirecting to vehicle selection');
-      window.location.href = '/vehicles';
-      return null;
-    }
-  }
-
   // If user has no vehicles at all, redirect to vehicle management
   if (vehicles !== undefined && vehicles.length === 0) {
     console.log('No vehicles available, redirecting to vehicle management');
@@ -531,7 +488,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => window.location.href = '/vehicles'}
+                onClick={() => window.location.href = '/profile-settings'}
                 className="text-white hover:bg-white/20 p-2 rounded-lg"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -546,7 +503,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                 <h1 className="font-bold tracking-tight text-[#ffffff]">
                   {selectedVehicles.length === 1 
                     ? selectedVehicles[0] 
-                    : `${selectedVehicles.length} Vehicles Selected`
+                    : `All Vehicles (${selectedVehicles.length})`
                   }
                 </h1>
                 {allVehicleChallans && allVehicleChallans.length > 0 && (

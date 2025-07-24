@@ -48,8 +48,8 @@ const VehicleManagement: React.FC = () => {
       if (isNewSignup === 'true') {
         localStorage.removeItem('isNewSignup');
         setTimeout(() => {
-          setLocation('/vehicles');
-        }, 1000);
+          setLocation('/chat');
+        }, 500);
       }
     },
     onError: (error: any) => {
