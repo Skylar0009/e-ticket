@@ -118,7 +118,7 @@ export default function Chat() {
   }, [user, vehicles]);
 
   // Fetch challans for selected vehicle with CNIC verification
-  const { data: vehicleChallans, isLoading: challansLoading, error } = useQuery<VehicleChallansData>({
+  const { data: vehicleChallans, isLoading: challansLoading, error, refetch: refetchChallans } = useQuery<VehicleChallansData>({
     queryKey: [`/api/challans/vehicle/${encodeURIComponent(selectedVehicle || '')}?cnic=${user?.cnic || ''}`],
     enabled: !!selectedVehicle && !!user?.cnic,
     retry: 1, // Only retry once on failure
@@ -136,7 +136,7 @@ export default function Chat() {
   useEffect(() => {
     // Always start with empty messages on component mount (page refresh)
     setMessages([]);
-    
+
     if (selectedVehicle && !challansLoading) {
       if (vehicleChallans && vehicleChallans.authorized === false) {
         // Handle unauthorized access with confidentiality message
