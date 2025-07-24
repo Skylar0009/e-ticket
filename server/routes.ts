@@ -315,54 +315,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
           let disputeSubmittedInThisRequest = false;
           if (vehicleChallans && vehicleChallans.length > 0) {
             for (const challan of vehicleChallans) {
-              // Check for explicit "yes" confirmation for dispute
-              const isYesConfirmation = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(message.trim());
+              // Check for explicit final confirmation phrases (Step 5 of dispute process)
+              const isFinalConfirmation = /^(yes,?\s*(submit|confirm)|submit\s*dispute|confirm\s*dispute|officially\s*submit|yes\s*submit|submit\s*it|confirm\s*it)$/i.test(message.trim());
               
-              // Auto-submit dispute if it's a valid dispute reason
-              const disputeReasonIndicators = [
-                'was not', 'wasn\'t', 'speed limit', 'wrong', 'incorrect', 'false', 'mistake', 
-                'not guilty', 'not my fault', 'technical error', 'camera malfunction',
-                'emergency', 'medical', 'stolen', 'borrowed', 'max speed', 'limit',
-                'nahi tha', 'galat', 'ghalat', 'ghalti', 'didn\'t break', 'didn\'t run',
-                'wasn\'t me', 'not me', 'wasn\'t driving'
-              ];
-              const hasDisputeReasonKeywords = disputeReasonIndicators.some(indicator => 
-                message.toLowerCase().includes(indicator.toLowerCase())
-              );
+              // Check for simple "yes" responses (could be Step 5 confirmation)
+              const isYesResponse = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(message.trim());
               
-              // Auto-submit dispute if conditions are met (including "yes" confirmation)
-              if ((hasDisputeReasonKeywords || isYesConfirmation) && !challan.disputeRaised && !challan.paid) {
+              // Only proceed with database update if this appears to be a final confirmation
+              // and the challan can be disputed
+              if ((isFinalConfirmation || isYesResponse) && !challan.disputeRaised && !challan.paid) {
+                // For final confirmations, use appropriate dispute reason
                 let disputeReason = message;
                 
-                // For "yes" confirmations, use a generic dispute reason
-                if (isYesConfirmation) {
-                  disputeReason = `User confirmed dispute for ${challan.violationType} violation`;
+                // If it's a simple "yes" or final confirmation, create a generic reason
+                if (isYesResponse || isFinalConfirmation) {
+                  disputeReason = `User confirmed dispute for ${challan.violationType} violation - submitted via chat confirmation`;
                 }
                 
-                // Validate reason (always true for "yes" confirmations)
-                const isValidReason = isYesConfirmation ? true : await validateDisputeReason(message, challan);
-                
-                if (isValidReason && disputeReason.length > 5) {
-                  try {
-                    console.log(`🚨 Auto-submitting dispute for challan ID ${challan.id} with reason: "${disputeReason}"`);
-                    const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
-                    if (updatedChallan) {
-                      // Update the challan data in the array to reflect the dispute submission
-                      challan.disputeRaised = true;
-                      challan.disputeStatus = "Pending";
-                      challan.disputeDate = updatedChallan.disputeDate;
-                      disputeSubmittedInThisRequest = true;
-                      console.log(`✅ Dispute auto-submitted successfully for challan ${challan.id}:`, {
-                        disputeRaised: challan.disputeRaised,
-                        disputeStatus: challan.disputeStatus,
-                        disputeDate: challan.disputeDate
-                      });
-                    } else {
-                      console.error(`❌ Failed to auto-submit dispute for challan ${challan.id}`);
-                    }
-                  } catch (error) {
-                    console.error('Error auto-submitting dispute:', error);
+                try {
+                  console.log(`🚨 Processing dispute confirmation for challan ID ${challan.id} with reason: "${disputeReason}"`);
+                  const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
+                  if (updatedChallan) {
+                    // Update the challan data in the array to reflect the dispute submission
+                    challan.disputeRaised = true;
+                    challan.disputeStatus = "UNDER REVIEW";
+                    challan.disputeDate = updatedChallan.disputeDate;
+                    disputeSubmittedInThisRequest = true;
+                    console.log(`✅ Dispute confirmed and submitted successfully for challan ${challan.id}:`, {
+                      disputeRaised: challan.disputeRaised,
+                      disputeStatus: challan.disputeStatus,
+                      disputeDate: challan.disputeDate
+                    });
+                  } else {
+                    console.error(`❌ Failed to submit confirmed dispute for challan ${challan.id}`);
                   }
+                } catch (error) {
+                  console.error('Error submitting confirmed dispute:', error);
                 }
               }
             }

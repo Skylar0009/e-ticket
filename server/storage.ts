@@ -317,7 +317,7 @@ export class DatabaseStorage implements IStorage {
         .set({ 
           disputeRaised: true,
           disputeDate: new Date(),
-          disputeStatus: 'Pending'
+          disputeStatus: 'UNDER REVIEW'
         })
         .where(eq(challans.id, challanId))
         .returning();
