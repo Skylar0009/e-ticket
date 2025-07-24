@@ -315,6 +315,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           let disputeSubmittedInThisRequest = false;
           if (vehicleChallans && vehicleChallans.length > 0) {
             for (const challan of vehicleChallans) {
+              // Check for explicit "yes" confirmation for dispute
+              const isYesConfirmation = /^(yes|ya|yeah|yep|haan|han|ji han|bilkul)$/i.test(message.trim());
+              
               // Auto-submit dispute if it's a valid dispute reason
               const disputeReasonIndicators = [
                 'was not', 'wasn\'t', 'speed limit', 'wrong', 'incorrect', 'false', 'mistake', 
@@ -327,13 +330,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 message.toLowerCase().includes(indicator.toLowerCase())
               );
               
-              // Auto-submit dispute if conditions are met
-              if (hasDisputeReasonKeywords && !challan.disputeRaised && !challan.paid && message.length > 10) {
-                const isValidReason = await validateDisputeReason(message, challan);
-                if (isValidReason) {
+              // Auto-submit dispute if conditions are met (including "yes" confirmation)
+              if ((hasDisputeReasonKeywords || isYesConfirmation) && !challan.disputeRaised && !challan.paid) {
+                let disputeReason = message;
+                
+                // For "yes" confirmations, use a generic dispute reason
+                if (isYesConfirmation) {
+                  disputeReason = `User confirmed dispute for ${challan.violationType} violation`;
+                }
+                
+                // Validate reason (always true for "yes" confirmations)
+                const isValidReason = isYesConfirmation ? true : await validateDisputeReason(message, challan);
+                
+                if (isValidReason && disputeReason.length > 5) {
                   try {
-                    console.log(`🚨 Auto-submitting dispute for challan ID ${challan.id} with reason: "${message}"`);
-                    const updatedChallan = await storage.raiseChallanDispute(challan.id, message);
+                    console.log(`🚨 Auto-submitting dispute for challan ID ${challan.id} with reason: "${disputeReason}"`);
+                    const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
                     if (updatedChallan) {
                       // Update the challan data in the array to reflect the dispute submission
                       challan.disputeRaised = true;
