@@ -81,6 +81,7 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [accordionValue, setAccordionValue] = useState<string>("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
 
@@ -538,7 +539,13 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
       {/* Challans Information */}
       {selectedVehicles.length > 0 && allVehicleChallans && (
         <div className="border-b border-gray-100">
-          <Accordion type="single" collapsible className="w-full">
+          <Accordion 
+            type="single" 
+            collapsible 
+            className="w-full"
+            value={accordionValue}
+            onValueChange={setAccordionValue}
+          >
             <AccordionItem value="challans-summary" className="border-b-0">
               <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-gray-50/50">
                 <div className="flex items-center justify-between w-full mr-4">
@@ -700,6 +707,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
             <Input
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
+              onFocus={() => setAccordionValue("")} // Hide accordion when user clicks in chatbox
               placeholder={`Ask about selected vehicles' challans...`}
               className="w-full px-4 py-3 pr-12 border-gray-200 focus:border-green-500 focus:ring-green-500 rounded-2xl text-sm shadow-sm transition-all duration-200 focus:shadow-md"
               disabled={isLoading}

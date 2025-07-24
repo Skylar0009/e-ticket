@@ -5,7 +5,22 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 24, 2025)
 
-### ✅ Privacy-Aware Vehicle Query System (Latest)
+### ✅ Enhanced Chat Interface with Collapsible Challan Summary (Latest)
+- **Improved User Experience**: Added dropdown accordion for challan summary to prioritize chat interaction
+  - Replaced static challan summary with collapsible accordion interface using Radix UI components
+  - Accordion automatically collapses when user clicks in the chat input box for focused chat experience
+  - Summary shows total challans count and unpaid badges in header for quick reference
+  - Detailed challan information hidden by default but expandable when needed
+- **Smart State Management**: Implemented controlled accordion state with proper event handling
+  - Added `accordionValue` state to manage expansion/collapse behavior
+  - `onFocus` event on chat input automatically sets accordion value to empty (collapsed)
+  - Smooth animations and transitions for better user experience
+- **Mobile-First Design**: Optimized for mobile usage with clean, accessible accordion interface
+  - Proper hover states and visual feedback for accordion trigger
+  - Maintained all existing challan display functionality within expandable content
+  - Preserved vehicle-specific challan organization and status indicators
+
+### ✅ Privacy-Aware Vehicle Query System (Previous)
 - **Enhanced Privacy Protection**: Implemented comprehensive vehicle query validation with user confirmation prompts
   - System detects when users ask about "another vehicle" without specifying number → asks confirmation → redirects to /vehicles page
   - System detects specific vehicle numbers different from current selection → asks confirmation → explains privacy restrictions
