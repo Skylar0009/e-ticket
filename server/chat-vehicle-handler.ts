@@ -68,7 +68,23 @@ export class ChatVehicleHandler {
       };
     }
 
-    // When user specifies a specific vehicle number, check ownership first
+    // First check if the vehicle exists in the database at all
+    const vehicleExists = await checkVehicleExists(queriedVehicle);
+    
+    if (!vehicleExists) {
+      // Vehicle doesn't exist in database - provide generic response without asking for confirmation
+      return {
+        needsVehicleSwitch: false,
+        needsVehicleSelection: false,
+        vehicleNumber: queriedVehicle,
+        response: `I couldn't find any challans for vehicle ${queriedVehicle} in our available records.
+
+Is there anything else I can help with? Drive safely!`,
+        authorized: false
+      };
+    }
+
+    // Vehicle exists, now check ownership
     const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
 
     if (!verification.authorized) {
