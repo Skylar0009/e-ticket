@@ -42,15 +42,7 @@ const VehicleManagement: React.FC = () => {
         title: "Success",
         description: "Vehicle added successfully",
       });
-
-      // Check if this is a new signup and redirect to vehicle selection
-      const isNewSignup = localStorage.getItem('isNewSignup');
-      if (isNewSignup === 'true') {
-        localStorage.removeItem('isNewSignup');
-        setTimeout(() => {
-          setLocation('/chat');
-        }, 500);
-      }
+      // Don't auto-redirect anymore - let user add multiple vehicles
     },
     onError: (error: any) => {
       toast({
@@ -134,7 +126,12 @@ const VehicleManagement: React.FC = () => {
     );
   }
 
-  // Remove debug log
+  const handleProceedToChat = () => {
+    localStorage.removeItem('isNewSignup');
+    setLocation('/chat');
+  };
+
+  const isNewSignup = localStorage.getItem('isNewSignup') === 'true';
 
   return (
     <PageContainer>
@@ -146,20 +143,21 @@ const VehicleManagement: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const isNewSignup = localStorage.getItem('isNewSignup');
-                  if (isNewSignup === 'true') {
-                    // For new users, stay on vehicle management until they add a vehicle
+                  if (isNewSignup) {
+                    // For new users, stay on vehicle management until they proceed
                     return;
                   }
                   setLocation('/vehicles');
                 }}
                 className="flex items-center gap-2"
-                disabled={localStorage.getItem('isNewSignup') === 'true'}
+                disabled={isNewSignup}
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back
               </Button>
-              <h1 className="text-2xl font-bold text-gray-900">My Vehicles</h1>
+              <h1 className="text-2xl font-bold text-gray-900">
+                {isNewSignup ? 'Add Your Vehicles' : 'My Vehicles'}
+              </h1>
             </div>
             <Button
               onClick={() => setShowAddForm(true)}
@@ -170,6 +168,24 @@ const VehicleManagement: React.FC = () => {
               Add Vehicle
             </Button>
           </div>
+
+          {/* New Signup Instructions */}
+          {isNewSignup && (
+            <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+              <h3 className="font-semibold text-blue-800 mb-2">Welcome! Add Your Vehicles</h3>
+              <p className="text-sm text-blue-700 mb-3">
+                To get started with the E-Challan Assistant, please add your vehicles. You can add up to 5 vehicles and proceed to the chat when ready.
+              </p>
+              {vehicles.length > 0 && (
+                <Button
+                  onClick={handleProceedToChat}
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  Proceed to Chat ({vehicles.length} vehicle{vehicles.length !== 1 ? 's' : ''} added)
+                </Button>
+              )}
+            </div>
+          )}
 
           {vehicles.length >= 5 && (
             <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
@@ -261,10 +277,13 @@ const VehicleManagement: React.FC = () => {
                   <div className="text-center">
                     <Car className="w-12 h-12 text-gray-400 mx-auto mb-4" />
                     <h3 className="text-lg font-medium text-gray-900 mb-2">
-                      No vehicles added yet
+                      {isNewSignup ? 'Add your first vehicle' : 'No vehicles added yet'}
                     </h3>
                     <p className="text-gray-600 mb-4">
-                      Add your first vehicle to get started with managing your traffic records.
+                      {isNewSignup 
+                        ? 'To use the E-Challan Assistant, please add at least one vehicle. You can add more later.'
+                        : 'Add your first vehicle to get started with managing your traffic records.'
+                      }
                     </p>
                     <Button
                       onClick={() => setShowAddForm(true)}
@@ -300,6 +319,7 @@ const VehicleManagement: React.FC = () => {
                         size="sm"
                         onClick={() => handleDelete(vehicle.registrationNumber)}
                         className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        disabled={isNewSignup && vehicles.length === 1}
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -308,6 +328,29 @@ const VehicleManagement: React.FC = () => {
                 </Card>
               ))
             )}
+
+          {/* Proceed Button for New Signups */}
+          {isNewSignup && vehicles.length > 0 && (
+            <Card className="mt-6">
+              <CardContent className="py-6">
+                <div className="text-center">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                    Ready to get started?
+                  </h3>
+                  <p className="text-gray-600 mb-4">
+                    You've added {vehicles.length} vehicle{vehicles.length !== 1 ? 's' : ''}. 
+                    You can add more later or proceed to start using the E-Challan Assistant.
+                  </p>
+                  <Button
+                    onClick={handleProceedToChat}
+                    className="bg-green-600 hover:bg-green-700 text-white px-6 py-2"
+                  >
+                    Proceed to Chat
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
           </div>
         </div>
       </MainContent>
