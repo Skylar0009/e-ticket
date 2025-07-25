@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { challans, vehicles } from "../shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 export interface VehicleVerificationResult {
   authorized: boolean;
@@ -23,8 +23,10 @@ export async function verifyVehicleAccess(
     const registeredVehicle = await db
       .select()
       .from(vehicles)
-      .where(eq(vehicles.userId, userId))
-      .where(eq(vehicles.registrationNumber, vehicleNumber))
+      .where(and(
+        eq(vehicles.userId, userId),
+        eq(vehicles.registrationNumber, vehicleNumber)
+      ))
       .limit(1);
 
     const isRegistered = registeredVehicle.length > 0;
