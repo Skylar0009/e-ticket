@@ -82,7 +82,7 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [accordionValue, setAccordionValue] = useState<string>("");
+  const [accordionValue, setAccordionValue] = useState<string>("challans-summary");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
 
@@ -710,7 +710,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
             <Input
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              onFocus={() => setAccordionValue("")} // Hide accordion when user clicks in chatbox
+              onFocus={() => setAccordionValue("")} // Collapse accordion when user focuses on chat input
               placeholder={`Ask about selected vehicles' challans...`}
               className="w-full px-4 py-3 pr-12 border-gray-200 focus:border-green-500 focus:ring-green-500 rounded-2xl text-sm shadow-sm transition-all duration-200 focus:shadow-md"
               disabled={isLoading}
