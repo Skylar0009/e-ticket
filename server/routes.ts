@@ -638,14 +638,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           if (isOtherVehicleSpecified) {
-            // Check if vehicle is in user's registered vehicle list
-            const userVehicles = await storage.getUserVehicles(user.id);
-            const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === specifiedVehicle.trim().toUpperCase());
+            // Use comprehensive CNIC verification instead of just checking registered vehicles
+            const verification = await verifyVehicleAccess(user.id, user.cnic, specifiedVehicle);
 
-            if (!isInVehicleList) {
-              conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} which is not in their registered vehicle list. Provide privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+            if (!verification.authorized) {
+              conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} but access denied by CNIC verification. Provide privacy message: "I can only provide challan information for vehicles that are registered in your account or owned by you. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
             } else {
-              conversationContext += `PRIVACY PROTECTION: User asked about registered vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Ask: 'Do you want to query about vehicle ${specifiedVehicle}? (Yes/No)' before adding it to summary.\n\n`;
+              conversationContext += `PRIVACY PROTECTION: User asked about authorized vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Ask: 'Do you want to query about vehicle ${specifiedVehicle}? (Yes/No)' before adding it to summary.\n\n`;
             }
           }
 
@@ -674,12 +673,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               if (vehicleMatch) {
                 const requestedVehicle = vehicleMatch[1];
 
-                // Check if vehicle is in user's registered vehicle list
-                const userVehicles = await storage.getUserVehicles(user.id);
-                const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === requestedVehicle.trim().toUpperCase());
-
-                if (!isInVehicleList) {
-                  conversationContext += `IMPORTANT: User confirmed query about vehicle ${requestedVehicle} which is not in their registered vehicle list. Provide privacy message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+                // Use comprehensive CNIC verification instead of just checking registered vehicles
+                const verification = await verifyVehicleAccess(user.id, user.cnic, requestedVehicle);
+                
+                if (!verification.authorized) {
+                  conversationContext += `IMPORTANT: User confirmed query about vehicle ${requestedVehicle} but access denied by CNIC verification. Provide privacy message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
                 } else {
                   // Vehicle is owned by user - fetch its challan data and include in context
                   try {

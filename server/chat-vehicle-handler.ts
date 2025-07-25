@@ -34,6 +34,7 @@ export class ChatVehicleHandler {
 
   /**
    * Process vehicle number query and return appropriate response
+   * Uses comprehensive CNIC-based verification system
    */
   static async processVehicleQuery(
     message: string,
@@ -68,53 +69,44 @@ export class ChatVehicleHandler {
       };
     }
 
-    // First check if the vehicle exists in the database at all
-    const vehicleExists = await checkVehicleExists(queriedVehicle);
+    console.log(`🚗 PROCESSING VEHICLE QUERY: ${queriedVehicle} for user ${userId} (CNIC: ${userCnic})`);
+
+    // Use the comprehensive CNIC verification system
+    const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
     
-    if (!vehicleExists) {
-      // Vehicle doesn't exist in database - ask for confirmation first
+    console.log(`🔍 VERIFICATION RESULT:`, verification);
+
+    // If not authorized, deny access with privacy message
+    if (!verification.authorized) {
+      console.log(`🚫 ACCESS DENIED for vehicle ${queriedVehicle}`);
       return {
         needsVehicleSwitch: false,
         needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: `Do you want to query about vehicle ${queriedVehicle}? (Yes or No)`,
+        response: verification.message || "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential.",
         authorized: false
       };
     }
 
-    // Check if vehicle is in user's registered vehicle list
-    const { storage } = await import("./storage");
-    const userVehicles = await storage.getUserVehicles(userId);
-    const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === queriedVehicle.trim().toUpperCase());
-
-    if (!isInVehicleList) {
-      // Vehicle not in user's registered list - ask for confirmation first
-      return {
-        needsVehicleSwitch: false,
-        needsVehicleSelection: false,
-        vehicleNumber: queriedVehicle,
-        response: `Do you want to query about vehicle ${queriedVehicle}? (Yes or No)`,
-        authorized: false
-      };
-    }
-
-    // If user owns the vehicle but it's different from current selection
+    // If authorized and it's a different vehicle from current selection
     if (currentVehicle && currentVehicle !== queriedVehicle) {
+      console.log(`🔄 VEHICLE SWITCH requested from ${currentVehicle} to ${queriedVehicle}`);
       return {
         needsVehicleSwitch: true,
         needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: `I found vehicle ${queriedVehicle} in your registered vehicles. Would you like me to switch to this vehicle to show its challan details?`,
+        response: `I found vehicle ${queriedVehicle} in your authorized vehicles. Would you like me to switch to this vehicle to show its challan details?`,
         authorized: true
       };
     }
 
     // If it's the same vehicle or no vehicle is selected, proceed normally
+    console.log(`✅ PROCEEDING with vehicle ${queriedVehicle} query`);
     return {
       needsVehicleSwitch: false,
       needsVehicleSelection: false,
       vehicleNumber: queriedVehicle,
-      response: "Vehicle ownership verified. You can ask me about this vehicle's challan details.",
+      response: verification.message || "Vehicle ownership verified. You can ask me about this vehicle's challan details.",
       authorized: true
     };
   }
