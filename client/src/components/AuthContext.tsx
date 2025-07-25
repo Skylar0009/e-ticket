@@ -82,6 +82,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    // Clear chat messages for the current user before logout
+    if (user) {
+      localStorage.removeItem(`chatMessages_${user.id}`);
+      localStorage.removeItem(`chatInitialized_${user.id}`);
+    }
+    
     setToken(null);
     setUser(null);
     
@@ -90,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('auth_user');
     localStorage.removeItem('selectedVehicle');
     localStorage.removeItem('selectedVehicleUserCnic');
+    localStorage.removeItem('selectedVehicles');
     localStorage.removeItem('returnToChatAfterNavigation');
     
     // Clear all React Query cache to prevent data leakage between users

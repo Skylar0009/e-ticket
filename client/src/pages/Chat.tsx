@@ -83,6 +83,7 @@ export default function Chat() {
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [accordionValue, setAccordionValue] = useState<string>("challans-summary");
+  const [chatInitialized, setChatInitialized] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
 
@@ -162,12 +163,36 @@ export default function Chat() {
     }
   }, [selectedVehicles.length, token, refetchChallans]);
 
-  // Initialize messages based on selected vehicles and challans data
+  // Load persisted chat messages on component mount
   useEffect(() => {
-    // Always start with empty messages on component mount (page refresh)
-    setMessages([]);
+    if (!user) return;
+    
+    // Load persisted messages for current user if they exist
+    const persistedMessages = localStorage.getItem(`chatMessages_${user.id}`);
+    const persistedChatInit = localStorage.getItem(`chatInitialized_${user.id}`);
+    
+    if (persistedMessages && persistedChatInit === 'true') {
+      try {
+        const parsedMessages = JSON.parse(persistedMessages);
+        // Restore timestamp objects
+        const messagesWithDates = parsedMessages.map((msg: any) => ({
+          ...msg,
+          timestamp: new Date(msg.timestamp)
+        }));
+        setMessages(messagesWithDates);
+        setChatInitialized(true);
+        console.log('Restored persisted chat messages:', messagesWithDates.length);
+        return; // Don't initialize new messages if we have persisted ones
+      } catch (error) {
+        console.error('Error parsing persisted messages:', error);
+        // Clear corrupted data
+        localStorage.removeItem(`chatMessages_${user.id}`);
+        localStorage.removeItem(`chatInitialized_${user.id}`);
+      }
+    }
 
-    if (selectedVehicles.length > 0 && !challansLoading) {
+    // Initialize new messages only if no persisted messages exist
+    if (selectedVehicles.length > 0 && !challansLoading && !chatInitialized) {
       if (allVehicleChallans && allVehicleChallans.some(v => v && v.authorized === false)) {
         // Handle unauthorized access with confidentiality message
         const unauthorizedMessage: Message = {
@@ -177,6 +202,7 @@ export default function Chat() {
           timestamp: new Date(),
         };
         setMessages([unauthorizedMessage]);
+        setChatInitialized(true);
       } else if (allVehicleChallans && allVehicleChallans.length > 0) {
         const totalChallans = allVehicleChallans.reduce((sum, v) => sum + (v?.totalChallans || 0), 0);
         const welcomeMessage: Message = {
@@ -186,6 +212,7 @@ export default function Chat() {
           timestamp: new Date(),
         };
         setMessages([welcomeMessage]);
+        setChatInitialized(true);
       } else {
         const noChallansMessage: Message = {
           id: "no-challans",
@@ -203,8 +230,9 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
           timestamp: new Date(),
         };
         setMessages([noChallansMessage]);
+        setChatInitialized(true);
       }
-    } else if (selectedVehicles.length === 0 && !vehiclesLoading && vehicles && vehicles.length > 0) {
+    } else if (selectedVehicles.length === 0 && !vehiclesLoading && vehicles && vehicles.length > 0 && !chatInitialized) {
       const initialMessage: Message = {
         id: "welcome",
         content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. Loading all your vehicles...`,
@@ -212,8 +240,9 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
         timestamp: new Date(),
       };
       setMessages([initialMessage]);
+      setChatInitialized(true);
     }
-  }, [selectedVehicles, allVehicleChallans, challansLoading, user?.fullName, vehiclesLoading]);
+  }, [selectedVehicles, allVehicleChallans, challansLoading, user?.fullName, vehiclesLoading, chatInitialized, user]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -222,6 +251,19 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Persist messages to localStorage whenever they change
+  useEffect(() => {
+    if (!user || messages.length === 0) return;
+    
+    try {
+      localStorage.setItem(`chatMessages_${user.id}`, JSON.stringify(messages));
+      localStorage.setItem(`chatInitialized_${user.id}`, 'true');
+      console.log('Persisted chat messages:', messages.length);
+    } catch (error) {
+      console.error('Error persisting messages:', error);
+    }
+  }, [messages, user]);
 
   const sendMessage = async (content: string) => {
     if (!content.trim() || selectedVehicles.length === 0) return;
@@ -407,7 +449,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
 
   const handleBackToVehicles = () => {
     clearVehicleSelection();
-    setMessages([]);
+    // Don't clear messages here - let them persist
   };
 
   const formatDate = (dateString: string) => {
