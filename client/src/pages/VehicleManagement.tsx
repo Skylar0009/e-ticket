@@ -7,14 +7,14 @@ import PageContainer, { MainContent } from '@/components/ui/PageContainer';
 import { useAuth } from '@/components/AuthContext';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Car, Trash2, ArrowLeft } from 'lucide-react';
+import { Plus, Car, Trash2, ArrowLeft, LogOut } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { insertVehicleSchema, type InsertVehicle, type Vehicle } from '@shared/schema';
 
 const VehicleManagement: React.FC = () => {
-  const { user, token } = useAuth();
+  const { user, token, logout } = useAuth();
   const [, setLocation] = useLocation();
   const [showAddForm, setShowAddForm] = useState(false);
   const { toast } = useToast();
@@ -161,14 +161,28 @@ const VehicleManagement: React.FC = () => {
               </Button>
               <h1 className="text-2xl font-bold text-gray-900">My Vehicles</h1>
             </div>
-            <Button
-              onClick={() => setShowAddForm(true)}
-              disabled={vehicles.length >= 5}
-              className="flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              Add Vehicle
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setShowAddForm(true)}
+                disabled={vehicles.length >= 5}
+                className="flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                Add Vehicle
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  logout();
+                  setLocation('/login');
+                }}
+                className="flex items-center gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+              >
+                <LogOut className="w-4 h-4" />
+                Logout
+              </Button>
+            </div>
           </div>
 
           {vehicles.length >= 5 && (
