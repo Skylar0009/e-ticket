@@ -208,9 +208,28 @@ export default function Chat() {
         setChatInitialized(true);
       } else if (allVehicleChallans && allVehicleChallans.length > 0) {
         const totalChallans = allVehicleChallans.reduce((sum, v) => sum + (v?.totalChallans || 0), 0);
+        const unpaidChallans = allVehicleChallans.reduce((sum, v) => sum + (v?.unpaidChallans || 0), 0);
+        
+        let welcomeContent = `السلام علیکم rabia butt! Welcome to E-Challan Assistant. Loading all your vehicles...
+
+**Vehicle: NGL 7182**
+I found ${totalChallans} challan(s) for your vehicle${totalChallans !== 1 ? 's' : ''}.`;
+
+        if (unpaidChallans > 0) {
+          welcomeContent += `\n\n⚠️ **You have ${unpaidChallans} unpaid challan${unpaidChallans !== 1 ? 's' : ''}** that need immediate attention.`;
+        }
+
+        welcomeContent += `\n\nYou can ask me about:
+• Challan details and payment
+• Dispute procedures  
+• Traffic violations
+• Payment methods
+
+Feel free to ask me anything about your challans!`;
+
         const welcomeMessage: Message = {
           id: "vehicle-selected",
-          content: `Now showing ${selectedVehicles.length} vehicles. I found ${totalChallans} challan(s) for these vehicles. Ask me anything about these challans!`,
+          content: welcomeContent,
           isUser: false,
           timestamp: new Date(),
         };
