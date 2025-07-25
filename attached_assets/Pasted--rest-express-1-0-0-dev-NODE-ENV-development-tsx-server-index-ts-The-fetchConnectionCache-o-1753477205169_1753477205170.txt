@@ -1,0 +1,44 @@
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+The `fetchConnectionCache` option is deprecated (now always `true`)
+8:59:34 PM [express] serving on port 5000
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+8:59:38 PM [express] GET /api/auth/verify 304 in 4ms :: {"user":{"id":3,"cnic":"3520212345671","full…
+🚗 Fetching vehicles for user ID: 3, CNIC: 3520212345671
+📋 Found 0 vehicles for user 3: []
+8:59:38 PM [express] GET /api/vehicles 304 in 741ms :: []
+🚗 Fetching vehicles for user ID: 3, CNIC: 3520212345671
+📋 Found 0 vehicles for user 3: []
+8:59:39 PM [express] GET /api/vehicles 304 in 235ms :: []
+Error adding vehicle: NeonDbError: insert or update on table "vehicles" violates foreign key constraint "vehicles_user_id_users_id_fk"
+    at execute (file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1556:55)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async NeonHttpPreparedQuery.execute (/home/runner/workspace/node_modules/src/neon-http/session.ts:68:18)
+    at async DatabaseStorage.addVehicle (/home/runner/workspace/server/storage.ts:265:28)
+    at async <anonymous> (/home/runner/workspace/server/routes.ts:211:26) {
+  severity: 'ERROR',
+  code: '23503',
+  detail: 'Key (user_id)=(3) is not present in table "users".',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: 'public',
+  table: 'vehicles',
+  column: undefined,
+  dataType: undefined,
+  constraint: 'vehicles_user_id_users_id_fk',
+  file: 'ri_triggers.c',
+  line: '2608',
+  routine: 'ri_ReportViolation',
+  sourceError: undefined
+}
+Error adding vehicle: Error: Failed to add vehicle
+    at DatabaseStorage.addVehicle (/home/runner/workspace/server/storage.ts:269:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async <anonymous> (/home/runner/workspace/server/routes.ts:211:26)
+8:59:51 PM [express] POST /api/vehicles 500 in 970ms :: {"error":"Failed to add vehicle"}
