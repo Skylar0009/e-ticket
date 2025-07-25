@@ -5,7 +5,21 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 25, 2025)
 
-### ✅ Interactive Dispute Status Button with Hover Tooltip (Latest)
+### ✅ Enhanced Language Detection System (Latest)
+- **Strict Language Matching Protocol**: Updated system prompt with mandatory language detection
+  - English input → English response only
+  - Urdu script input → Urdu script response only  
+  - Roman Urdu input → Roman Urdu response only
+  - Added comprehensive language detection rules with specific indicators
+  - Enforced consistency throughout entire conversation
+  - Enhanced with language-specific examples for all three languages
+- **Critical Language Rules**: Implemented strict enforcement
+  - Response language MUST exactly match user input language
+  - No language mixing allowed in responses
+  - Immediate language switching when user changes language mid-conversation
+  - Updated system prompt with detailed detection patterns and examples
+
+### ✅ Interactive Dispute Status Button with Hover Tooltip (Previous)
 - **Enhanced User Experience**: Replaced static "DISPUTED" badge with interactive button
   - Converted dispute badge to clickable button with hover effects
   - Added Tooltip component to show detailed dispute information on hover
