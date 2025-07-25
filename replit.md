@@ -5,7 +5,21 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 25, 2025)
 
-### ✅ Enhanced Language Detection System (Latest)
+### ✅ Fixed Critical Dispute vs Payment Workflow Separation (Latest)
+- **CRITICAL BUG FIX**: Completely separated dispute and payment logic to prevent mixing
+  - **Issue**: System was incorrectly processing disputes as payments due to shared "yes" response detection
+  - **Solution**: Implemented independent workflow detection with keyword-based separation
+  - **Dispute Workflow**: Only updates dispute_raised=true, dispute_date, dispute_status="UNDER REVIEW"
+  - **Payment Workflow**: Only updates paid=true field, completely separate from disputes
+  - **Keyword Detection**: Dispute keywords (dispute, aetraz, emergency) vs Payment keywords (pay, jazzcash, card)
+  - **Context Analysis**: Checks conversation history to determine workflow context
+  - **Mutual Exclusion**: Blocks payment if dispute active, blocks dispute if payment made
+- **Database Integrity**: Each workflow now updates only its relevant fields
+  - Disputes: dispute_raised, dispute_date, dispute_status
+  - Payments: paid field only
+  - No cross-contamination between workflows
+
+### ✅ Enhanced Language Detection System (Previous)
 - **Strict Language Matching Protocol**: Updated system prompt with mandatory language detection
   - English input → English response only
   - Urdu script input → Urdu script response only  

@@ -445,129 +445,151 @@ export async function registerRoutes(app: Express): Promise<Server> {
             throw new Error("No available Gemini models");
           }
 
-          // Handle payment validation and processing
+          // === COMPLETELY SEPARATE DISPUTE AND PAYMENT WORKFLOWS ===
           let paymentProcessedInThisRequest = false;
           let disputeSubmittedInThisRequest = false;
 
           if (currentChallans && currentChallans.length > 0) {
+            const messageText = message.trim().toLowerCase();
+
+            // === DISPUTE WORKFLOW DETECTION ===
+            // Check for dispute-related keywords and context first
+            const disputeKeywords = ['dispute', 'aetraz', 'اعتراض', 'etraaz', 'galat', 'غلط', 'emergency', 'injustice'];
+            const hasDisputeKeyword = disputeKeywords.some(keyword => messageText.includes(keyword));
+
+            // Check conversation history for dispute context
+            const recentMessages = history ? history.slice(-3) : [];
+            const hasDisputeContext = recentMessages.some((msg: any) => 
+              !msg.isUser && (
+                msg.content.toLowerCase().includes('dispute summary') ||
+                msg.content.toLowerCase().includes('submit this dispute') ||
+                msg.content.toLowerCase().includes('dispute for review') ||
+                msg.content.toLowerCase().includes('specific reason') ||
+                msg.content.toLowerCase().includes('emergency') && msg.content.toLowerCase().includes('reason')
+              )
+            );
+
+            // === PAYMENT WORKFLOW DETECTION ===
+            // Check for payment-related keywords and context
+            const paymentKeywords = ['pay', 'payment', 'ادا', 'ada', 'paisa', 'paise', 'jazzcash', 'easypaisa', 'card'];
+            const hasPaymentKeyword = paymentKeywords.some(keyword => messageText.includes(keyword));
+
+            // Check conversation history for payment context
+            const hasPaymentContext = recentMessages.some((msg: any) => 
+              !msg.isUser && (
+                msg.content.toLowerCase().includes('payment method') ||
+                msg.content.toLowerCase().includes('jazzcash') ||
+                msg.content.toLowerCase().includes('easypaisa') ||
+                msg.content.toLowerCase().includes('credit card') ||
+                msg.content.toLowerCase().includes('mobile number') ||
+                msg.content.toLowerCase().includes('proceed with payment')
+              )
+            );
+
+            // Process each challan independently
             for (const challan of currentChallans) {
-              // Payment validation and processing
-              const messageText = message.trim();
-
-              // JazzCash/Easypaisa phone number validation (11 digits starting with 03)
-              const phoneNumberPattern = /^03\d{9}$/;
-              if (phoneNumberPattern.test(messageText)) {
-                console.log(`📱 Valid phone number detected: ${messageText}`);
-                // Don't process payment here, just validate format
-                continue;
-              }
-
-              // Credit/Debit card number validation (16 digits)
-              const cardNumberPattern = /^\d{16}$/;
-              if (cardNumberPattern.test(messageText)) {
-                console.log(`💳 Valid card number detected: ${messageText}`);
-                // Don't process payment here, just validate format
-                continue;
-              }
-
-              // CVV validation (3 digits)
-              const cvvPattern = /^\d{3}$/;
-              if (cvvPattern.test(messageText)) {
-                console.log(`🔒 Valid CVV detected: ${messageText}`);
-                continue;
-              }
-
-              // Expiry date validation (MM/YY format)
-              const expiryPattern = /^(0[1-9]|1[0-2])\/\d{2}$/;
-              if (expiryPattern.test(messageText)) {
-                console.log(`📅 Valid expiry date detected: ${messageText}`);
-                continue;
-              }
-
-              // Payment confirmation phrases - EXPLICIT VALIDATION ONLY
-              const isPaymentConfirmation = /^(yes|proceed|confirm|pay|submit)$/i.test(messageText.trim());
-              const isSimpleYesForPayment = /^(yes)$/i.test(messageText.trim());
-
-              // Check if dispute is raised - block payment if dispute is active
-              if ((isPaymentConfirmation || isSimpleYesForPayment) && challan.disputeRaised) {
-                console.log(`🚫 Payment blocked - dispute is active for challan ${challan.id}`);
-                // Don't process payment when dispute is active - let AI handle the response
-                continue;
-              }
-
-              // Check if this is a payment confirmation and challan is unpaid and no dispute
-              if ((isPaymentConfirmation || isSimpleYesForPayment) && !challan.paid && !challan.disputeRaised) {
-                try {
-                  console.log(`💰 Processing payment confirmation for challan ID ${challan.id}`);
-                  const updatedChallan = await storage.updateChallanPayment(challan.id, true);
-                  if (updatedChallan) {
-                    // Update the challan data in the array to reflect the payment
-                    challan.paid = true;
-                    paymentProcessedInThisRequest = true;
-                    console.log(`✅ Payment confirmed and processed successfully for challan ${challan.id}:`, {
-                      paid: challan.paid,
-                      challanNo: challan.challanNo,
-                      amount: challan.penalty
-                    });
-                  } else {
-                    console.error(`❌ Failed to process payment for challan ${challan.id}`);
-                  }
-                } catch (error) {
-                  console.error('Error processing payment:', error);
-                }
-                continue;
-              }
-
-              // Handle dispute auto-submission AFTER payment processing (no hardcoded responses)
-              // Check for explicit final confirmation phrases (Step 5 of dispute process) - EXACT MATCHES ONLY
-              const isFinalConfirmation = /^(submit|confirm)$/i.test(messageText.trim());
-
-              // Check for simple "yes" responses (could be Step 5 confirmation) - EXACT MATCH ONLY
-              const isYesResponse = /^(yes)$/i.test(messageText.trim());
-
-              // Only proceed with dispute if not a payment scenario and challan can be disputed
-              if ((isFinalConfirmation || isYesResponse) && !challan.disputeRaised && !challan.paid && !paymentProcessedInThisRequest) {
-                // Check conversation history to see if this is a dispute context
-                const recentMessages = history ? history.slice(-5) : [];
-                const hasDisputeContext = recentMessages.some((msg: any) => 
-                  !msg.isUser && (
-                    msg.content.toLowerCase().includes('dispute summary') ||
-                    msg.content.toLowerCase().includes('submit this dispute') ||
-                    msg.content.toLowerCase().includes('dispute for review') ||
-                    msg.content.toLowerCase().includes('emergency') && msg.content.toLowerCase().includes('reason')
-                  )
-                );
-
-                if (hasDisputeContext) {
-                  // For final confirmations, use appropriate dispute reason
-                  let disputeReason = message;
-
-                  // If it's a simple "yes" or final confirmation, create a generic reason
-                  if (isYesResponse || isFinalConfirmation) {
-                    disputeReason = `User confirmed dispute for ${challan.violationType} violation - submitted via chat confirmation`;
-                  }
-
+              // === DISPUTE PROCESSING ===
+              if ((hasDisputeKeyword || hasDisputeContext) && !challan.disputeRaised && !challan.paid) {
+                // Check for dispute confirmation keywords
+                const disputeConfirmations = /^(yes|submit|confirm|اس|han|haan)$/i.test(message.trim());
+                
+                if (disputeConfirmations && hasDisputeContext) {
                   try {
-                    console.log(`🚨 Processing dispute confirmation for challan ID ${challan.id} with reason: "${disputeReason}"`);
+                    console.log(`🚨 Processing DISPUTE confirmation for challan ID ${challan.id}`);
+                    
+                    // Extract dispute reason from recent conversation or use generic
+                    let disputeReason = "User confirmed dispute via chat";
+                    const reasonMessage = recentMessages.find((msg: any) => 
+                      msg.isUser && !['yes', 'submit', 'confirm', 'اس', 'han', 'haan'].includes(msg.content.toLowerCase().trim())
+                    );
+                    if (reasonMessage) {
+                      disputeReason = reasonMessage.content;
+                    }
+
                     const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
                     if (updatedChallan) {
-                      // Update the challan data in the array to reflect the dispute submission
+                      // Update ONLY dispute fields
                       challan.disputeRaised = true;
                       challan.disputeStatus = "UNDER REVIEW";
                       challan.disputeDate = updatedChallan.disputeDate;
                       disputeSubmittedInThisRequest = true;
-                      console.log(`✅ Dispute confirmed and submitted successfully for challan ${challan.id}:`, {
+                      
+                      console.log(`✅ DISPUTE submitted successfully for challan ${challan.id}:`, {
                         disputeRaised: challan.disputeRaised,
                         disputeStatus: challan.disputeStatus,
-                        disputeDate: challan.disputeDate
+                        disputeDate: challan.disputeDate,
+                        paid: challan.paid // Should remain unchanged
                       });
-                    } else {
-                      console.error(`❌ Failed to submit confirmed dispute for challan ${challan.id}`);
                     }
                   } catch (error) {
-                    console.error('Error submitting confirmed dispute:', error);
+                    console.error('Error submitting dispute:', error);
                   }
+                  continue; // Skip payment processing for this challan
                 }
+              }
+
+              // === PAYMENT PROCESSING (COMPLETELY SEPARATE) ===
+              if ((hasPaymentKeyword || hasPaymentContext) && !challan.paid && !challan.disputeRaised) {
+                // Check for payment confirmation keywords
+                const paymentConfirmations = /^(yes|proceed|confirm|pay|submit)$/i.test(message.trim());
+                
+                // Validate payment details first
+                const phoneNumberPattern = /^03\d{9}$/;
+                const cardNumberPattern = /^\d{16}$/;
+                const cvvPattern = /^\d{3}$/;
+                const expiryPattern = /^(0[1-9]|1[0-2])\/\d{2}$/;
+
+                if (phoneNumberPattern.test(message.trim())) {
+                  console.log(`📱 Valid phone number detected for payment: ${message.trim()}`);
+                  continue; // Just validate, don't process payment yet
+                }
+
+                if (cardNumberPattern.test(message.trim())) {
+                  console.log(`💳 Valid card number detected for payment: ${message.trim()}`);
+                  continue; // Just validate, don't process payment yet
+                }
+
+                if (cvvPattern.test(message.trim()) || expiryPattern.test(message.trim())) {
+                  console.log(`🔒 Payment details detected: ${message.trim()}`);
+                  continue; // Just validate, don't process payment yet
+                }
+
+                if (paymentConfirmations && hasPaymentContext) {
+                  try {
+                    console.log(`💰 Processing PAYMENT confirmation for challan ID ${challan.id}`);
+                    
+                    const updatedChallan = await storage.updateChallanPayment(challan.id, true);
+                    if (updatedChallan) {
+                      // Update ONLY payment field
+                      challan.paid = true;
+                      paymentProcessedInThisRequest = true;
+                      
+                      console.log(`✅ PAYMENT processed successfully for challan ${challan.id}:`, {
+                        paid: challan.paid,
+                        challanNo: challan.challanNo,
+                        amount: challan.penalty,
+                        disputeRaised: challan.disputeRaised // Should remain unchanged
+                      });
+                    }
+                  } catch (error) {
+                    console.error('Error processing payment:', error);
+                  }
+                  continue; // Skip dispute processing for this challan
+                }
+              }
+
+              // === BLOCK PAYMENT IF DISPUTE IS ACTIVE ===
+              if ((hasPaymentKeyword || hasPaymentContext) && challan.disputeRaised) {
+                console.log(`🚫 PAYMENT blocked - dispute is active for challan ${challan.id} (Status: ${challan.disputeStatus})`);
+                // Let AI handle the blocking message
+                continue;
+              }
+
+              // === BLOCK DISPUTE IF PAYMENT IS MADE ===
+              if ((hasDisputeKeyword || hasDisputeContext) && challan.paid) {
+                console.log(`🚫 DISPUTE blocked - challan ${challan.id} is already paid`);
+                // Let AI handle the blocking message
+                continue;
               }
             }
           }
