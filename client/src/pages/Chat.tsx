@@ -25,6 +25,7 @@ import {
   Settings,
   FileText,
   ChevronDown,
+  Trash2,
 } from "lucide-react";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
@@ -79,7 +80,23 @@ export default function Chat() {
   const { user, token } = useAuth();
   const queryClient = useQueryClient();
   const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    // Load messages from localStorage on component mount
+    const savedMessages = localStorage.getItem(`chat-messages-${user?.id}`);
+    if (savedMessages) {
+      try {
+        const parsed = JSON.parse(savedMessages);
+        return parsed.map((msg: any) => ({
+          ...msg,
+          timestamp: new Date(msg.timestamp)
+        }));
+      } catch (error) {
+        console.error('Error parsing saved messages:', error);
+        return [];
+      }
+    }
+    return [];
+  });
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [accordionValue, setAccordionValue] = useState<string>("challans-summary");
@@ -114,7 +131,28 @@ export default function Chat() {
     localStorage.removeItem('selectedVehicles');
     localStorage.removeItem('selectedVehicleUserCnic');
     localStorage.removeItem('selectedVehicleUserId');
+    if (user?.id) {
+      localStorage.removeItem(`chat-messages-${user.id}`);
+    }
     setSelectedVehicles([]);
+  };
+
+  const clearChat = () => {
+    if (user?.id) {
+      localStorage.removeItem(`chat-messages-${user.id}`);
+    }
+    setMessages([]);
+    // Reinitialize with welcome message
+    if (selectedVehicles.length > 0 && allVehicleChallans && allVehicleChallans.length > 0) {
+      const totalChallans = allVehicleChallans.reduce((sum, v) => sum + (v?.totalChallans || 0), 0);
+      const welcomeMessage: Message = {
+        id: "vehicle-selected",
+        content: `Now showing ${selectedVehicles.length} vehicles. I found ${totalChallans} challan(s) for these vehicles. Ask me anything about these challans!`,
+        isUser: false,
+        timestamp: new Date(),
+      };
+      setMessages([welcomeMessage]);
+    }
   };
 
   // Function to make API requests with authorization token
@@ -164,10 +202,10 @@ export default function Chat() {
 
   // Initialize messages based on selected vehicles and challans data
   useEffect(() => {
-    // Always start with empty messages on component mount (page refresh)
-    setMessages([]);
-
-    if (selectedVehicles.length > 0 && !challansLoading) {
+    // Only initialize with welcome messages if no messages exist in localStorage
+    const hasExistingMessages = localStorage.getItem(`chat-messages-${user?.id}`);
+    
+    if (!hasExistingMessages && selectedVehicles.length > 0 && !challansLoading) {
       if (allVehicleChallans && allVehicleChallans.some(v => v && v.authorized === false)) {
         // Handle unauthorized access with confidentiality message
         const unauthorizedMessage: Message = {
@@ -221,7 +259,11 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+    // Save messages to localStorage whenever they change (but skip empty initial state)
+    if (messages.length > 0 && user?.id) {
+      localStorage.setItem(`chat-messages-${user.id}`, JSON.stringify(messages));
+    }
+  }, [messages, user?.id]);
 
   const sendMessage = async (content: string) => {
     if (!content.trim() || selectedVehicles.length === 0) return;
@@ -522,6 +564,15 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
             </div>
 
             <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-white/50 text-white border-white/30 hover:bg-white hover:text-green-700 transition-all duration-200 backdrop-blur-sm rounded-xl shadow-sm hover:shadow-md"
+                onClick={clearChat}
+                title="Clear Chat"
+              >
+                <Trash2 className="w-4 h-4" />
+              </Button>
 
               <Button
                 variant="outline"
