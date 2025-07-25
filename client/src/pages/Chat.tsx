@@ -99,7 +99,7 @@ export default function Chat() {
       // Always select all vehicles for the current user
       const allVehicleNumbers = vehicles.map(v => v.registrationNumber);
       console.log('Auto-selecting all user vehicles:', allVehicleNumbers);
-      
+
       setSelectedVehicles(allVehicleNumbers);
       localStorage.setItem('selectedVehicles', JSON.stringify(allVehicleNumbers));
       localStorage.setItem('selectedVehicleUserCnic', user.cnic);
@@ -132,27 +132,41 @@ export default function Chat() {
   };
 
   // Fetch challans for all selected vehicles
-  const {
-    data: allVehicleChallans,
-    isLoading: challansLoading,
-    error: challansError,
-    refetch: refetchChallans,
-  } = useQuery({
-    queryKey: ["/api/challans/vehicles", selectedVehicles.join(',')],
+  const { data: allVehicleChallans, isLoading: challansLoading } = useQuery({
+    queryKey: ["/api/challans/vehicles", selectedVehicles, user?.id],
     queryFn: async () => {
-      if (selectedVehicles.length === 0) return [];
+      if (!selectedVehicles || selectedVehicles.length === 0) {
+        return [];
+      }
 
-      const promises = selectedVehicles.map(async (vehicle) => {
-        const response = await apiRequest(`/api/challans/vehicle/${encodeURIComponent(vehicle)}`);
-        return await response.json();
+      console.log('🔍 Fetching challans for vehicles:', selectedVehicles, 'for user CNIC:', user.cnic);
+
+      const vehicleDataPromises = selectedVehicles.map(async (vehicleNumber) => {
+        try {
+          // Include user CNIC in the request for proper authorization
+          const url = `/api/challans/vehicle/${encodeURIComponent(vehicleNumber)}?cnic=${encodeURIComponent(user.cnic)}`;
+          const response = await apiRequest(url);
+          const data = await response.json();
+          return {
+            vehicleNumber,
+            challans: data.challans || [],
+            ...data
+          };
+        } catch (error) {
+          console.error(`Error fetching challans for ${vehicleNumber}:`, error);
+          return {
+            vehicleNumber,
+            challans: [],
+            authorized: false
+          };
+        }
       });
 
-      const results = await Promise.all(promises);
-      console.log('All vehicle challans data:', results);
+      const results = await Promise.all(vehicleDataPromises);
+      console.log('📊 All vehicle data loaded:', results);
       return results;
     },
-    enabled: selectedVehicles.length > 0 && !!token,
-    staleTime: 0, // Always consider data stale to trigger refetch
+    enabled: !!token && !!user && selectedVehicles.length > 0,
   });
 
   // Effect to refetch challans when selectedVehicles changes
@@ -166,7 +180,7 @@ export default function Chat() {
   // Initialize chat with fresh messages on component mount
   useEffect(() => {
     if (!user) return;
-    
+
     // Clear any existing persisted messages on page load/refresh
     localStorage.removeItem(`chatMessages_${user.id}`);
     localStorage.removeItem(`chatInitialized_${user.id}`);
@@ -332,7 +346,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                               localStorage.setItem('selectedVehicles', JSON.stringify(updated));
                               localStorage.setItem('selectedVehicleUserCnic', user?.cnic || '');
                               localStorage.setItem('selectedVehicleUserId', user?.id?.toString() || '');
-                              
+
                               // Force immediate refetch of challan data
                               setTimeout(() => {
                                 queryClient.invalidateQueries({
@@ -342,15 +356,15 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                                   refetchChallans();
                                 }
                               }, 100);
-                              
+
                               return updated;
                             });
-                            
+
                             // Trigger accordion to open to show the new vehicle
                             setAccordionValue("challans-summary");
                           }
                         }
-                        
+
                         // Remove the special instruction from the displayed message
                         accumulatedContent = accumulatedContent.replace(/SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:[A-Z]{2,3}\s?\d{3,4}/g, '');
                       }

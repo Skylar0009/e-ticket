@@ -343,7 +343,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Build context data for vehicle challans (support both single and multiple vehicles)
       let contextData = "";
       const currentVehicles = vehicleNumbers || (vehicleNumber ? [vehicleNumber] : []);
-      const currentChallans = vehicleChallans || [];
+      let currentChallans = vehicleChallans || [];
+
+      // If no challans provided but we have vehicles, fetch them with proper CNIC verification
+      if (currentVehicles.length > 0 && currentChallans.length === 0) {
+        console.log(`🔍 No challans provided, fetching for vehicles: ${currentVehicles.join(', ')} with user CNIC: ${user.cnic}`);
+
+        try {
+          const allVehicleChallans = [];
+          for (const vehicle of currentVehicles) {
+            const vehicleChallans = await storage.getChallansByVehicleNumber(vehicle);
+            // Filter by user CNIC for security
+            const authorizedChallans = vehicleChallans.filter(challan => challan.cnic === user.cnic);
+            allVehicleChallans.push(...authorizedChallans);
+          }
+          currentChallans = allVehicleChallans;
+          console.log(`✅ Fetched ${currentChallans.length} authorized challans for user ${user.cnic}`);
+        } catch (error) {
+          console.error('Error fetching challans in chat:', error);
+        }
+      }
 
       if (currentVehicles.length > 0) {
         if (currentVehicles.length === 1) {
@@ -378,10 +397,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           });
         } else if (currentChallans.length > 0) {
-          // Fallback to flat challan list
+          // Use the fetched challans with CNIC verification
           currentChallans.forEach((challan: any, index: number) => {
             contextData += `Challan ${index + 1}:\n`;
-            contextData += `- Vehicle: ${challan.vehicleNumber || currentVehicles[0]}\n`;
+            contextData += `- Vehicle: ${challan.vehicleNumber}\n`;
             contextData += `- Challan No: ${challan.challanNo}\n`;
             contextData += `- Violation: ${challan.violationType}\n`;
             contextData += `- Fine Amount: PKR ${challan.penalty}\n`;
@@ -391,6 +410,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             contextData += `- Owner: ${challan.owner}\n`;
             contextData += `- Vehicle: ${challan.make} ${challan.year}\n\n`;
           });
+        } else {
+          contextData += `No challans found for the selected vehicle(s)\n\n`;
         }
       }
 
