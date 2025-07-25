@@ -82,11 +82,13 @@ export class ChatVehicleHandler {
       };
     }
 
-    // Vehicle exists, now check ownership
-    const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
+    // Check if vehicle is in user's registered vehicle list
+    const { storage } = await import("./storage");
+    const userVehicles = await storage.getUserVehicles(userId);
+    const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === queriedVehicle.trim().toUpperCase());
 
-    if (!verification.authorized) {
-      // Vehicle exists but user doesn't own it - ask for confirmation first
+    if (!isInVehicleList) {
+      // Vehicle not in user's registered list - ask for confirmation first
       return {
         needsVehicleSwitch: false,
         needsVehicleSelection: false,

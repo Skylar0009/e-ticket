@@ -583,14 +583,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           if (isOtherVehicleSpecified) {
-            // Enhanced vehicle ownership check
-            const ownerCnic = await storage.getVehicleOwnerCnic(specifiedVehicle);
-            const isOwned = ownerCnic === user.cnic;
+            // Check if vehicle is in user's registered vehicle list
+            const userVehicles = await storage.getUserVehicles(user.id);
+            const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === specifiedVehicle.trim().toUpperCase());
 
-            if (!isOwned) {
-              conversationContext += `IMPORTANT: User asked about non-owned vehicle ${specifiedVehicle}. Provide generic privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+            if (!isInVehicleList) {
+              conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} which is not in their registered vehicle list. Provide privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
             } else {
-              conversationContext += `PRIVACY PROTECTION: User asked about owned vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Ask: 'Do you want to query about vehicle ${specifiedVehicle}? (Yes/No)' before adding it to summary.\n\n`;
+              conversationContext += `PRIVACY PROTECTION: User asked about registered vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Ask: 'Do you want to query about vehicle ${specifiedVehicle}? (Yes/No)' before adding it to summary.\n\n`;
             }
           }
 
@@ -619,13 +619,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
               if (vehicleMatch) {
                 const requestedVehicle = vehicleMatch[1];
 
-                // Enhanced vehicle ownership check using new storage methods
-                const ownerCnic = await storage.getVehicleOwnerCnic(requestedVehicle);
-                const isOwned = ownerCnic === user.cnic;
-                const verification = await verifyVehicleAccess(user.id, user.cnic, requestedVehicle);
+                // Check if vehicle is in user's registered vehicle list
+                const userVehicles = await storage.getUserVehicles(user.id);
+                const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === requestedVehicle.trim().toUpperCase());
 
-                if (!isOwned) {
-                  conversationContext += `IMPORTANT: User confirmed query about non-owned vehicle ${requestedVehicle}. Provide generic privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+                if (!isInVehicleList) {
+                  conversationContext += `IMPORTANT: User confirmed query about vehicle ${requestedVehicle} which is not in their registered vehicle list. Provide privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
                 } else {
                   // Vehicle is owned by user - fetch its challan data and include in context
                   try {
@@ -682,19 +681,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
             conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber}. Ask for confirmation first before providing any information.\n\n`;
           }
 
-          // Enhanced security protection with CNIC ownership verification
+          // Enhanced security protection with vehicle list verification
           const detectedVehicle = ChatVehicleHandler.containsVehicleNumber(message);
           if (detectedVehicle && (!vehicleNumber || detectedVehicle !== vehicleNumber)) {
-            // Check ownership for vehicles mentioned
-            const ownerCnic = await storage.getVehicleOwnerCnic(detectedVehicle);
-            const isOwned = ownerCnic === user.cnic;
+            // Check if vehicle is in user's registered vehicle list
+            const userVehicles = await storage.getUserVehicles(user.id);
+            const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === detectedVehicle.trim().toUpperCase());
 
-            if (!isOwned) {
-              conversationContext += `SECURITY ALERT: User mentioned non-owned vehicle ${detectedVehicle}. Provide security message immediately: "This vehicle is not owned by you. Due to privacy and security policies, we cannot show challan details for vehicles not registered under your CNIC. If ${detectedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+            if (!isInVehicleList) {
+              conversationContext += `SECURITY ALERT: User mentioned vehicle ${detectedVehicle} which is not in their registered vehicle list. Provide security message immediately: "I can only provide challan information for vehicles that are registered in your account. If ${detectedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
             } else if (!vehicleNumber) {
-              conversationContext += `SECURITY ALERT: User mentioned owned vehicle ${detectedVehicle} without having a vehicle selected. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
+              conversationContext += `SECURITY ALERT: User mentioned registered vehicle ${detectedVehicle} without having a vehicle selected. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
             } else {
-              conversationContext += `SECURITY ALERT: User mentioned owned vehicle ${detectedVehicle} which is different from current vehicle ${vehicleNumber}. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
+              conversationContext += `SECURITY ALERT: User mentioned registered vehicle ${detectedVehicle} which is different from current vehicle ${vehicleNumber}. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
             }
           }
 
