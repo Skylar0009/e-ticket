@@ -664,14 +664,29 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                                       <Button
                                         variant="secondary"
                                         size="sm"
-                                        className="text-xs bg-yellow-100 text-yellow-800 hover:bg-yellow-200 h-5 px-2 py-1 font-medium rounded-sm"
+                                        className="text-xs bg-yellow-100 text-yellow-800 hover:bg-yellow-200 h-5 px-2 py-1 font-medium rounded-sm cursor-pointer"
+                                        onClick={() => {
+                                          const statusMessage = `Dispute Status for Challan #${challan.challanNo}:
+                                          
+Status: ${challan.disputeStatus || 'UNDER REVIEW'}
+Vehicle: ${challan.vehicleNumber}
+Violation: ${challan.violationType}
+Amount: ${formatCurrency(challan.penalty)}
+${challan.disputeDate ? `Submitted: ${formatDate(challan.disputeDate)}` : ''}
+
+Your dispute is being reviewed by our team. You'll receive an update within 72 hours. Thank you for your patience!`;
+                                          
+                                          sendMessage(`Check dispute status for challan ${challan.challanNo}`);
+                                        }}
                                       >
                                         DISPUTED
                                       </Button>
                                     </TooltipTrigger>
                                     <TooltipContent>
                                       <p className="text-sm">
-                                        Status: <span className="font-semibold">{challan.disputeStatus || 'Under Review'}</span>
+                                        <span className="font-semibold">Click to view dispute status</span>
+                                        <br />
+                                        Current Status: <span className="font-semibold">{challan.disputeStatus || 'Under Review'}</span>
                                         {challan.disputeDate && (
                                           <>
                                             <br />

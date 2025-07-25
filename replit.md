@@ -33,19 +33,21 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
   - Immediate language switching when user changes language mid-conversation
   - Updated system prompt with detailed detection patterns and examples
 
-### ✅ Interactive Dispute Status Button with Hover Tooltip (Previous)
-- **Enhanced User Experience**: Replaced static "DISPUTED" badge with interactive button
-  - Converted dispute badge to clickable button with hover effects
+### ✅ Interactive Dispute Status Button with Click Action (Previous)
+- **Enhanced User Experience**: Replaced static "DISPUTED" badge with interactive clickable button
+  - Converted dispute badge to clickable button with hover effects and click functionality
   - Added Tooltip component to show detailed dispute information on hover
+  - **Click Action**: Button now triggers chat message to check dispute status when clicked
   - Displays current dispute status (Under Review, Approved, Rejected, etc.)
   - Shows dispute submission date when available
   - Maintains yellow color scheme for disputed status consistency
   - Responsive design with proper hover states and accessibility
-- **Technical Implementation**: Integrated shadcn/ui Tooltip component
+- **Technical Implementation**: Enhanced shadcn/ui Tooltip component with onClick handler
   - Added TooltipProvider, Tooltip, TooltipTrigger, and TooltipContent imports
-  - Implemented proper button styling with hover transitions
+  - Implemented proper button styling with hover transitions and click interactions
+  - onClick handler sends status inquiry message to chat API for detailed response
   - Formatted dispute date using existing formatDate utility function
-  - Preserved all existing functionality while enhancing user interaction
+  - Preserved all existing functionality while adding interactive status checking
 
 ### ✅ Enhanced Vehicle Query System with Dynamic Summary Addition (Previous)
 - **Advanced Vehicle Ownership Verification**: Implemented comprehensive CNIC-based security system
