@@ -344,14 +344,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let contextData = "";
       const currentVehicles = vehicleNumbers || (vehicleNumber ? [vehicleNumber] : []);
       const currentChallans = vehicleChallans || [];
-      
+
       if (currentVehicles.length > 0) {
         if (currentVehicles.length === 1) {
           contextData = `Current Vehicle: ${currentVehicles[0]}\n`;
         } else {
           contextData = `Current Vehicles: ${currentVehicles.join(', ')} (${currentVehicles.length} vehicles selected)\n`;
         }
-        
+
         contextData += `Total Challans: ${currentChallans.length}\n\n`;
 
         if (allVehicleData && allVehicleData.length > 0) {
@@ -360,7 +360,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (vehicleData && vehicleData.challans && vehicleData.challans.length > 0) {
               contextData += `=== ${vehicleData.vehicleNumber} ===\n`;
               contextData += `Vehicle Challans: ${vehicleData.challans.length}\n`;
-              
+
               vehicleData.challans.forEach((challan: any, index: number) => {
                 contextData += `Challan ${index + 1} (${vehicleData.vehicleNumber}):\n`;
                 contextData += `- Challan No: ${challan.challanNo}\n`;
@@ -581,14 +581,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (hasOtherVehicleQuery && !isOtherVehicleSpecified) {
             conversationContext += "PRIVACY CHECK REQUIRED: User asked about another vehicle without specifying number. Ask: 'Do you want to know about another vehicle? (Yes/No)'. If yes, respond: 'Please go to the vehicles page to select a different vehicle: Settings → Vehicle Management'\n\n";
           }
-          
+
           if (isOtherVehicleSpecified) {
             // Enhanced vehicle ownership check
             const ownerCnic = await storage.getVehicleOwnerCnic(specifiedVehicle);
             const isOwned = ownerCnic === user.cnic;
-            
+
             if (!isOwned) {
-              conversationContext += `IMPORTANT: User asked about non-owned vehicle ${specifiedVehicle}. Provide security message immediately: "This vehicle is not owned by you. Due to privacy and security policies, we cannot show challan details for vehicles not registered under your CNIC. If ${specifiedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+              conversationContext += `IMPORTANT: User asked about non-owned vehicle ${specifiedVehicle}. Provide generic privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
             } else {
               conversationContext += `PRIVACY PROTECTION: User asked about owned vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Ask: 'Do you want to query about vehicle ${specifiedVehicle}? (Yes/No)' before adding it to summary.\n\n`;
             }
@@ -618,22 +618,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const vehicleMatch = lastMessage.content.match(/vehicle\s+([A-Z]{2,3}\s?\d{3,4})/i);
               if (vehicleMatch) {
                 const requestedVehicle = vehicleMatch[1];
-                
+
                 // Enhanced vehicle ownership check using new storage methods
                 const ownerCnic = await storage.getVehicleOwnerCnic(requestedVehicle);
                 const isOwned = ownerCnic === user.cnic;
-                
+                const verification = await verifyVehicleAccess(user.id, user.cnic, requestedVehicle);
+
                 if (!isOwned) {
-                  conversationContext += `IMPORTANT: User confirmed query about non-owned vehicle ${requestedVehicle}. Provide security message: "This vehicle is not owned by you. Due to privacy and security policies, we cannot show challan details for vehicles not registered under your CNIC. If ${requestedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+                  conversationContext += `IMPORTANT: User confirmed query about non-owned vehicle ${requestedVehicle}. Provide generic privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
                 } else {
                   // Vehicle is owned by user - fetch its challan data and include in context
                   try {
                     const vehicleChallans = await storage.getChallansByVehicleNumber(requestedVehicle);
                     // Filter challans by user CNIC for security
                     const authorizedChallans = vehicleChallans.filter(challan => challan.cnic === user.cnic);
-                    
+
                     conversationContext += `SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:${requestedVehicle}\n`;
-                    
+
                     if (authorizedChallans.length > 0) {
                       conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary.\n\n`;
                       conversationContext += `${requestedVehicle} Challan Details:\n`;
@@ -687,7 +688,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             // Check ownership for vehicles mentioned
             const ownerCnic = await storage.getVehicleOwnerCnic(detectedVehicle);
             const isOwned = ownerCnic === user.cnic;
-            
+
             if (!isOwned) {
               conversationContext += `SECURITY ALERT: User mentioned non-owned vehicle ${detectedVehicle}. Provide security message immediately: "This vehicle is not owned by you. Due to privacy and security policies, we cannot show challan details for vehicles not registered under your CNIC. If ${detectedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
             } else if (!vehicleNumber) {
@@ -703,8 +704,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               conversationContext += `User Information - Vehicle: ${currentVehicles[0]}`;
             } else {
               conversationContext += `User Information - Vehicles: ${currentVehicles.join(', ')} (${currentVehicles.length} vehicles)`;
-            }
-            
+}
+
             conversationContext += `
 Total Challans Found: ${currentChallans.length}
 

@@ -256,7 +256,7 @@ Remember: Follow the exact patterns from the example scripts provided.
    - If user responds "Yes": 
      - Check ownership first
      - If user owns it: Show vehicle information or redirect to vehicle selection
-     - If user doesn't own it: IMMEDIATELY provide privacy protection message: "I cannot provide information about vehicle [VEHICLE_NUMBER] due to privacy and confidentiality policies. I can only show challan details for vehicles registered under your CNIC. If vehicle [VEHICLE_NUMBER] belongs to you, please add it to your vehicle list by going to: **Settings → Profile Settings → Vehicle Management → Add Vehicle**. Once added, you'll be able to view its challan details."
+     - If user doesn't own it: IMMEDIATELY provide generic privacy protection message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle [VEHICLE_NUMBER], please add it to your vehicle list by going to: **Settings → Profile Settings → Vehicle Management → Add Vehicle**. Once added, you'll be able to view its challan details."
    - If user responds "No": Continue with current conversation
    - NEVER check for challans or say "no challans found" for unauthorized vehicles
 
