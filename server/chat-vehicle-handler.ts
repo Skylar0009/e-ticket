@@ -114,7 +114,7 @@ export class ChatVehicleHandler {
       needsVehicleSwitch: false,
       needsVehicleSelection: false,
       vehicleNumber: queriedVehicle,
-      response: verification.message || "Vehicle ownership verified. You can ask me about this vehicle's challan details.",
+      response: "Vehicle ownership verified. You can ask me about this vehicle's challan details.",
       authorized: true
     };
   }
