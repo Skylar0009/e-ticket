@@ -518,43 +518,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 continue;
               }
 
-              // Handle dispute auto-submission in background (no hardcoded responses)
+              // Handle dispute auto-submission AFTER payment processing (no hardcoded responses)
               // Check for explicit final confirmation phrases (Step 5 of dispute process) - EXACT MATCHES ONLY
               const isFinalConfirmation = /^(submit|confirm)$/i.test(messageText.trim());
 
               // Check for simple "yes" responses (could be Step 5 confirmation) - EXACT MATCH ONLY
               const isYesResponse = /^(yes)$/i.test(messageText.trim());
 
-              // Only proceed with database update if this appears to be a final confirmation
-              // and the challan can be disputed
-              if ((isFinalConfirmation || isYesResponse) && !challan.disputeRaised && !challan.paid) {
-                // For final confirmations, use appropriate dispute reason
-                let disputeReason = message;
+              // Only proceed with dispute if not a payment scenario and challan can be disputed
+              if ((isFinalConfirmation || isYesResponse) && !challan.disputeRaised && !challan.paid && !paymentProcessedInThisRequest) {
+                // Check conversation history to see if this is a dispute context
+                const recentMessages = history ? history.slice(-5) : [];
+                const hasDisputeContext = recentMessages.some((msg: any) => 
+                  !msg.isUser && (
+                    msg.content.toLowerCase().includes('dispute summary') ||
+                    msg.content.toLowerCase().includes('submit this dispute') ||
+                    msg.content.toLowerCase().includes('dispute for review') ||
+                    msg.content.toLowerCase().includes('emergency') && msg.content.toLowerCase().includes('reason')
+                  )
+                );
 
-                // If it's a simple "yes" or final confirmation, create a generic reason
-                if (isYesResponse || isFinalConfirmation) {
-                  disputeReason = `User confirmed dispute for ${challan.violationType} violation - submitted via chat confirmation`;
-                }
+                if (hasDisputeContext) {
+                  // For final confirmations, use appropriate dispute reason
+                  let disputeReason = message;
 
-                try {
-                  console.log(`🚨 Processing dispute confirmation for challan ID ${challan.id} with reason: "${disputeReason}"`);
-                  const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
-                  if (updatedChallan) {
-                    // Update the challan data in the array to reflect the dispute submission
-                    challan.disputeRaised = true;
-                    challan.disputeStatus = "UNDER REVIEW";
-                    challan.disputeDate = updatedChallan.disputeDate;
-                    disputeSubmittedInThisRequest = true;
-                    console.log(`✅ Dispute confirmed and submitted successfully for challan ${challan.id}:`, {
-                      disputeRaised: challan.disputeRaised,
-                      disputeStatus: challan.disputeStatus,
-                      disputeDate: challan.disputeDate
-                    });
-                  } else {
-                    console.error(`❌ Failed to submit confirmed dispute for challan ${challan.id}`);
+                  // If it's a simple "yes" or final confirmation, create a generic reason
+                  if (isYesResponse || isFinalConfirmation) {
+                    disputeReason = `User confirmed dispute for ${challan.violationType} violation - submitted via chat confirmation`;
                   }
-                } catch (error) {
-                  console.error('Error submitting confirmed dispute:', error);
+
+                  try {
+                    console.log(`🚨 Processing dispute confirmation for challan ID ${challan.id} with reason: "${disputeReason}"`);
+                    const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
+                    if (updatedChallan) {
+                      // Update the challan data in the array to reflect the dispute submission
+                      challan.disputeRaised = true;
+                      challan.disputeStatus = "UNDER REVIEW";
+                      challan.disputeDate = updatedChallan.disputeDate;
+                      disputeSubmittedInThisRequest = true;
+                      console.log(`✅ Dispute confirmed and submitted successfully for challan ${challan.id}:`, {
+                        disputeRaised: challan.disputeRaised,
+                        disputeStatus: challan.disputeStatus,
+                        disputeDate: challan.disputeDate
+                      });
+                    } else {
+                      console.error(`❌ Failed to submit confirmed dispute for challan ${challan.id}`);
+                    }
+                  } catch (error) {
+                    console.error('Error submitting confirmed dispute:', error);
+                  }
                 }
               }
             }
@@ -697,7 +709,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (vehicleQuery.needsVehicleSelection) {
             conversationContext += `IMPORTANT: User wants to select another vehicle. Ask for confirmation first.\n\n`;
           } else if (vehicleQuery.needsVehicleSwitch && vehicleQuery.authorized) {
-            conversationContext += `IMPORTANT: User is asking about vehicle ${vehicleQuery.vehicleNumber} which they own but is different from current vehicle ${vehicleNumber}. Ask if they want to switch to view that vehicle's details.\n\n`;
+            conversationContext += `IMPORTANT: User is asking about vehicle ${vehicleQuery.vehicleNumber} which they own but is different from current vehicle ${vehicleNumber}. Ask if they want to switch to view that vehicle'sdetails.\n\n`;
           } else if (!vehicleQuery.authorized && vehicleQuery.vehicleNumber) {
             conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber}. Ask for confirmation first before providing any information.\n\n`;
           }
