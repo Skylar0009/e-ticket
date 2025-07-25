@@ -26,6 +26,7 @@ import {
   FileText,
   ChevronDown,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -657,9 +658,30 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                                 {challan.paid ? "PAID" : "UNPAID"}
                               </Badge>
                               {challan.disputeRaised && (
-                                <Badge variant="secondary" className="text-xs bg-yellow-100 text-yellow-800">
-                                  DISPUTED
-                                </Badge>
+                                <TooltipProvider>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        className="text-xs bg-yellow-100 text-yellow-800 hover:bg-yellow-200 h-5 px-2 py-1 font-medium rounded-sm"
+                                      >
+                                        DISPUTED
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p className="text-sm">
+                                        Status: <span className="font-semibold">{challan.disputeStatus || 'Under Review'}</span>
+                                        {challan.disputeDate && (
+                                          <>
+                                            <br />
+                                            Submitted: {formatDate(challan.disputeDate)}
+                                          </>
+                                        )}
+                                      </p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
                               )}
                             </div>
                             <p className="font-medium text-sm text-gray-900">#{challan.challanNo}</p>
