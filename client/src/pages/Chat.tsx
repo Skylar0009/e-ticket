@@ -171,11 +171,11 @@ export default function Chat() {
 
   // Effect to refetch challans when selectedVehicles changes
   useEffect(() => {
-    if (selectedVehicles.length > 0 && token && refetchChallans) {
+    if (selectedVehicles.length > 0 && token) {
       console.log('Selected vehicles changed, refetching challans...', selectedVehicles);
-      refetchChallans();
+      // Refetch will be triggered automatically by the query key change
     }
-  }, [selectedVehicles.length, token, refetchChallans]);
+  }, [selectedVehicles.length, token]);
 
   // Initialize chat with fresh messages on component mount
   useEffect(() => {
@@ -352,9 +352,6 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
                                 queryClient.invalidateQueries({
                                   queryKey: ["/api/challans/vehicles"]
                                 });
-                                if (refetchChallans) {
-                                  refetchChallans();
-                                }
                               }, 100);
 
                               return updated;
