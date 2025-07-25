@@ -82,7 +82,7 @@ export default function Chat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [accordionValue, setAccordionValue] = useState<string>("challans-summary");
+  const [accordionValue, setAccordionValue] = useState<string>("");
   const [chatInitialized, setChatInitialized] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
@@ -170,6 +170,15 @@ export default function Chat() {
     // Clear any existing persisted messages on page load/refresh
     localStorage.removeItem(`chatMessages_${user.id}`);
     localStorage.removeItem(`chatInitialized_${user.id}`);
+
+    // Check if this is a fresh page load (not navigation)
+    const isPageRefresh = !sessionStorage.getItem('chatPageVisited');
+    if (isPageRefresh) {
+      // Mark that chat page has been visited in this session
+      sessionStorage.setItem('chatPageVisited', 'true');
+      // Open accordion on fresh page load/login/signup
+      setAccordionValue("challans-summary");
+    }
 
     // Initialize new messages only if no persisted messages exist
     if (selectedVehicles.length > 0 && !challansLoading && !chatInitialized) {

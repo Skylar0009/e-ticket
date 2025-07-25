@@ -99,6 +99,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('selectedVehicles');
     localStorage.removeItem('returnToChatAfterNavigation');
     
+    // Clear session storage to reset accordion behavior for next login
+    sessionStorage.removeItem('chatPageVisited');
+    
     // Clear all React Query cache to prevent data leakage between users
     if (typeof window !== 'undefined' && window.queryClient) {
       window.queryClient.clear();
