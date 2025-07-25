@@ -163,33 +163,13 @@ export default function Chat() {
     }
   }, [selectedVehicles.length, token, refetchChallans]);
 
-  // Load persisted chat messages on component mount
+  // Initialize chat with fresh messages on component mount
   useEffect(() => {
     if (!user) return;
     
-    // Load persisted messages for current user if they exist
-    const persistedMessages = localStorage.getItem(`chatMessages_${user.id}`);
-    const persistedChatInit = localStorage.getItem(`chatInitialized_${user.id}`);
-    
-    if (persistedMessages && persistedChatInit === 'true') {
-      try {
-        const parsedMessages = JSON.parse(persistedMessages);
-        // Restore timestamp objects
-        const messagesWithDates = parsedMessages.map((msg: any) => ({
-          ...msg,
-          timestamp: new Date(msg.timestamp)
-        }));
-        setMessages(messagesWithDates);
-        setChatInitialized(true);
-        console.log('Restored persisted chat messages:', messagesWithDates.length);
-        return; // Don't initialize new messages if we have persisted ones
-      } catch (error) {
-        console.error('Error parsing persisted messages:', error);
-        // Clear corrupted data
-        localStorage.removeItem(`chatMessages_${user.id}`);
-        localStorage.removeItem(`chatInitialized_${user.id}`);
-      }
-    }
+    // Clear any existing persisted messages on page load/refresh
+    localStorage.removeItem(`chatMessages_${user.id}`);
+    localStorage.removeItem(`chatInitialized_${user.id}`);
 
     // Initialize new messages only if no persisted messages exist
     if (selectedVehicles.length > 0 && !challansLoading && !chatInitialized) {
@@ -252,18 +232,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     scrollToBottom();
   }, [messages]);
 
-  // Persist messages to localStorage whenever they change
-  useEffect(() => {
-    if (!user || messages.length === 0) return;
-    
-    try {
-      localStorage.setItem(`chatMessages_${user.id}`, JSON.stringify(messages));
-      localStorage.setItem(`chatInitialized_${user.id}`, 'true');
-      console.log('Persisted chat messages:', messages.length);
-    } catch (error) {
-      console.error('Error persisting messages:', error);
-    }
-  }, [messages, user]);
+  // No longer persist messages to localStorage
 
   const sendMessage = async (content: string) => {
     if (!content.trim() || selectedVehicles.length === 0) return;
