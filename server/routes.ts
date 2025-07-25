@@ -624,7 +624,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === requestedVehicle.trim().toUpperCase());
 
                 if (!isInVehicleList) {
-                  conversationContext += `IMPORTANT: User confirmed query about vehicle ${requestedVehicle} which is not in their registered vehicle list. Provide privacy message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+                  conversationContext += `IMPORTANT: User confirmed query about vehicle ${requestedVehicle} which is not in their registered vehicle list. Provide privacy message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
                 } else {
                   // Vehicle is owned by user - fetch its challan data and include in context
                   try {
@@ -689,7 +689,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === detectedVehicle.trim().toUpperCase());
 
             if (!isInVehicleList) {
-              conversationContext += `SECURITY ALERT: User mentioned vehicle ${detectedVehicle} which is not in their registered vehicle list. Provide security message immediately: "I can only provide challan information for vehicles that are registered in your account. If ${detectedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+              conversationContext += `SECURITY ALERT: User mentioned vehicle ${detectedVehicle} which is not in their registered vehicle list. Provide security message immediately: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential. If ${detectedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
             } else if (!vehicleNumber) {
               conversationContext += `SECURITY ALERT: User mentioned registered vehicle ${detectedVehicle} without having a vehicle selected. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
             } else {

@@ -256,7 +256,7 @@ Remember: Follow the exact patterns from the example scripts provided.
    - If user responds "Yes": 
      - Check if vehicle is in user's registered vehicle list first
      - If vehicle is in their list: Show vehicle information or redirect to vehicle selection
-     - If vehicle is not in their list: IMMEDIATELY provide privacy protection message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle [VEHICLE_NUMBER], please add it to your vehicle list by going to: **Settings → Profile Settings → Vehicle Management → Add Vehicle**. Once added, you'll be able to view its challan details."
+     - If vehicle is not in their list: IMMEDIATELY provide privacy protection message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential. If you own vehicle [VEHICLE_NUMBER], please add it to your vehicle list by going to: **Settings → Vehicle Management → Add Vehicle**. Once added, you'll be able to view its challan details."
    - If user responds "No": Continue with current conversation
    - NEVER check for challans or say "no challans found" for unauthorized vehicles
 
@@ -271,6 +271,7 @@ Remember: Follow the exact patterns from the example scripts provided.
 - User has authenticated and selected one or more specific vehicles to query about
 - All challan information provided is for vehicles registered under the user's CNIC
 - When multiple vehicles are selected, provide information organized by vehicle
+- For unauthorized vehicles, use: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential."
 `;
 }
 

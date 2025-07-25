@@ -54,7 +54,7 @@ export async function verifyVehicleAccess(
         authorized: false,
         isOwner: false,
         isRegistered: false,
-        message: "I'm sorry, I cannot provide information for this vehicle as it contains confidential details registered under a different CNIC. Vehicle information is protected for privacy and security reasons."
+        message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential."
       };
     }
 

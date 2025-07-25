@@ -172,7 +172,7 @@ export default function Chat() {
         // Handle unauthorized access with confidentiality message
         const unauthorizedMessage: Message = {
           id: "unauthorized-access",
-          content: "I'm sorry, I cannot provide information for some vehicles as it contains confidential details registered under a different CNIC. Vehicle information is protected for privacy and security reasons.",
+          content: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential.",
           isUser: false,
           timestamp: new Date(),
         };
