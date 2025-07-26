@@ -5,7 +5,24 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 25, 2025)
 
-### ✅ Implemented Exact User Requirements for Vehicle Access Control (Latest)  
+### ✅ Fixed Critical Language Detection Issue (Latest)
+- **LANGUAGE DETECTION BUG FIX**: System was responding in wrong language despite user requirements
+  - **Issue**: User typed "QOQ 1616" in English but system responded in Urdu
+  - **Root Cause**: Language detection was not being enforced at request processing level
+  - **Solution**: Added explicit language detection function in routes.ts with strict enforcement
+  - **Implementation**: detectLanguage() function analyzes user input and forces AI to respond in same language
+- **Enhanced Language Enforcement**: 
+  - Added Unicode detection for Urdu script characters (\u0600-\u06FF)
+  - Roman Urdu detection using keyword indicators (aap, main, kya, hai, etc.)
+  - Default to English for vehicle numbers and English alphabet text
+  - Critical instruction sent to AI: "YOU MUST respond in: [DETECTED_LANGUAGE] ONLY"
+- **Strict Language Rules**: 
+  - English input (like "QOQ 1616") → English response only
+  - Urdu script input → Urdu script response only
+  - Roman Urdu input → Roman Urdu response only
+  - No language mixing allowed in responses
+
+### ✅ Implemented Exact User Requirements for Vehicle Access Control (Previous)  
 - **CRITICAL USER REQUIREMENT IMPLEMENTATION**: Complete rewrite to match exact user specifications
   - **Two-Step Verification Process**: 1) Check CNIC ownership first, 2) Then check vehicle list membership
   - **New Access Logic**: User can access vehicle ONLY IF (CNIC matches challan owner AND vehicle is in registered list)

@@ -802,6 +802,35 @@ Challan ${index + 1}:
             conversationContext += "\n";
           }
 
+          // CRITICAL: Language Detection and Response Language Enforcement
+          const detectLanguage = (text: string): 'english' | 'urdu' | 'roman_urdu' => {
+            // Check for Urdu script characters
+            if (/[\u0600-\u06FF]/.test(text)) {
+              return 'urdu';
+            }
+            
+            // Check for Roman Urdu indicators
+            const romanUrduIndicators = ['aap', 'main', 'kya', 'hai', 'karna', 'chahta', 'hun', 'karo', 'ke', 'se', 'mein', 'aur', 'yeh', 'woh'];
+            const lowerText = text.toLowerCase();
+            if (romanUrduIndicators.some(indicator => lowerText.includes(indicator))) {
+              return 'roman_urdu';
+            }
+            
+            // Default to English for vehicle numbers and English text
+            return 'english';
+          };
+
+          const userLanguage = detectLanguage(message);
+          
+          // Add strict language enforcement instruction
+          conversationContext += `\nCRITICAL LANGUAGE INSTRUCTION:
+User wrote in: ${userLanguage.toUpperCase()}
+YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
+- If user language is ENGLISH: Respond only in English
+- If user language is URDU: Respond only in Urdu script  
+- If user language is ROMAN_URDU: Respond only in Roman Urdu
+NEVER mix languages in your response!\n\n`;
+
           conversationContext += `User Message: ${message}\nAssistant:`;
 
           // Use streaming with Gemini with retry logic

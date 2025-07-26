@@ -129,7 +129,7 @@ export class ChatVehicleHandler {
       needsVehicleSwitch: false,
       needsVehicleSelection: false,
       vehicleNumber: queriedVehicle,
-      response: `Here are the challan details for vehicle ${queriedVehicle}:`,
+      response: `Showing challan details for vehicle ${queriedVehicle}:`,
       authorized: true
     };
   }
