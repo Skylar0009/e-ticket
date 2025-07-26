@@ -638,13 +638,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           if (isOtherVehicleSpecified) {
-            // Use comprehensive CNIC verification instead of just checking registered vehicles
+            // STEP 1: Check CNIC ownership first
             const verification = await verifyVehicleAccess(user.id, user.cnic, specifiedVehicle);
-
-            if (!verification.authorized) {
-              conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} but access denied by CNIC verification. Provide privacy message: "I can only provide challan information for vehicles that are registered in your account or owned by you. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+            
+            if (!verification.isOwner) {
+              // User doesn't own vehicle by CNIC - deny access
+              conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} but they don't own it by CNIC. Provide privacy message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential."\n\n`;
             } else {
-              conversationContext += `PRIVACY PROTECTION: User asked about authorized vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Ask: 'Do you want to query about vehicle ${specifiedVehicle}? (Yes/No)' before adding it to summary.\n\n`;
+              // STEP 2: Check if vehicle is in user's registered list
+              const userVehicles = await storage.getUserVehicles(user.id);
+              const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === specifiedVehicle.trim().toUpperCase());
+              
+              if (!isInVehicleList) {
+                // Owned by CNIC but not in vehicle list - don't show details
+                conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} which they own by CNIC but is not in their registered vehicle list. Provide message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
+              } else {
+                // Both conditions met - proceed without asking questions
+                conversationContext += `VEHICLE SWITCH: User asked about registered vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Switch immediately and show details without asking questions.\n\n`;
+              }
             }
           }
 

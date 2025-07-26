@@ -33,8 +33,11 @@ export class ChatVehicleHandler {
   }
 
   /**
-   * Process vehicle number query and return appropriate response
-   * Uses comprehensive CNIC-based verification system
+   * Process vehicle number query with exact user requirements:
+   * 1. Check CNIC ownership first
+   * 2. Then check if vehicle is in user's registered list
+   * 3. ONLY show details if BOTH conditions are met
+   * 4. NEVER ask questions if vehicle is in user's list
    */
   static async processVehicleQuery(
     message: string,
@@ -71,42 +74,62 @@ export class ChatVehicleHandler {
 
     console.log(`🚗 PROCESSING VEHICLE QUERY: ${queriedVehicle} for user ${userId} (CNIC: ${userCnic})`);
 
-    // Use the comprehensive CNIC verification system
+    // STEP 1: Check CNIC ownership first
     const verification = await verifyVehicleAccess(userId, userCnic, queriedVehicle);
-    
-    console.log(`🔍 VERIFICATION RESULT:`, verification);
+    console.log(`🔍 CNIC VERIFICATION:`, verification);
 
-    // If not authorized, deny access with privacy message
-    if (!verification.authorized) {
-      console.log(`🚫 ACCESS DENIED for vehicle ${queriedVehicle}`);
+    // If user doesn't own the vehicle by CNIC, deny access immediately
+    if (!verification.isOwner) {
+      console.log(`🚫 ACCESS DENIED - User does not own vehicle ${queriedVehicle} by CNIC`);
       return {
         needsVehicleSwitch: false,
         needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: verification.message || "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential.",
+        response: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential.",
         authorized: false
       };
     }
 
-    // If authorized and it's a different vehicle from current selection
+    // STEP 2: Check if vehicle is in user's registered vehicle list
+    const { storage } = await import("./storage");
+    const userVehicles = await storage.getUserVehicles(userId);
+    const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === queriedVehicle.trim().toUpperCase());
+    
+    console.log(`📋 VEHICLE LIST CHECK: ${isInVehicleList ? 'IN LIST' : 'NOT IN LIST'}`);
+
+    // If owned by CNIC but NOT in vehicle list, don't show details
+    if (!isInVehicleList) {
+      console.log(`🚫 ACCESS DENIED - Vehicle ${queriedVehicle} owned by CNIC but not in vehicle list`);
+      return {
+        needsVehicleSwitch: false,
+        needsVehicleSelection: false,
+        vehicleNumber: queriedVehicle,
+        response: "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle.",
+        authorized: false
+      };
+    }
+
+    // BOTH conditions met: owned by CNIC AND in vehicle list
+    console.log(`✅ FULL ACCESS GRANTED - Vehicle ${queriedVehicle} owned and registered`);
+
+    // If it's a different vehicle from current selection, switch without asking
     if (currentVehicle && currentVehicle !== queriedVehicle) {
-      console.log(`🔄 VEHICLE SWITCH requested from ${currentVehicle} to ${queriedVehicle}`);
+      console.log(`🔄 AUTO-SWITCHING from ${currentVehicle} to ${queriedVehicle}`);
       return {
         needsVehicleSwitch: true,
         needsVehicleSelection: false,
         vehicleNumber: queriedVehicle,
-        response: `I found vehicle ${queriedVehicle} in your authorized vehicles. Would you like me to switch to this vehicle to show its challan details?`,
+        response: `Switching to vehicle ${queriedVehicle}. Here are your challan details:`,
         authorized: true
       };
     }
 
-    // If it's the same vehicle or no vehicle is selected, proceed normally
-    console.log(`✅ PROCEEDING with vehicle ${queriedVehicle} query`);
+    // Same vehicle or no vehicle selected - proceed directly
     return {
       needsVehicleSwitch: false,
       needsVehicleSelection: false,
       vehicleNumber: queriedVehicle,
-      response: verification.message || "Vehicle ownership verified. You can ask me about this vehicle's challan details.",
+      response: `Here are the challan details for vehicle ${queriedVehicle}:`,
       authorized: true
     };
   }
