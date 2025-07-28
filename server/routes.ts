@@ -24,7 +24,71 @@ const genAI = process.env.GEMINI_API_KEY
   ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
   : null;
 
-// Use imported functions from humanized-prompts.ts
+// Vehicle access control helper function
+async function checkVehicleAccessControl(userCnic: string, userId: number, vehicleNumber: string) {
+  try {
+    // Step 1: Check CNIC ownership
+    const ownerCnic = await storage.getVehicleOwnerCnic(vehicleNumber);
+    if (!ownerCnic || ownerCnic !== userCnic) {
+      return {
+        authorized: false,
+        reason: 'cnic_mismatch',
+        message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it is confidential."
+      };
+    }
+
+    // Step 2: Check if vehicle is in user's registered list
+    const userVehicles = await storage.getUserVehicles(userId);
+    const isInVehicleList = userVehicles.some(v => 
+      v.registrationNumber.trim().toUpperCase() === vehicleNumber.trim().toUpperCase()
+    );
+
+    if (!isInVehicleList) {
+      return {
+        authorized: false,
+        reason: 'not_in_list',
+        message: "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."
+      };
+    }
+
+    // Both conditions met - access granted
+    return {
+      authorized: true,
+      reason: 'access_granted',
+      message: null
+    };
+  } catch (error) {
+    console.error('Error in vehicle access control:', error);
+    return {
+      authorized: false,
+      reason: 'error',
+      message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it is confidential."
+    };
+  }
+}
+
+// Vehicle number detection helper
+function extractVehicleNumbers(text: string): string[] {
+  const vehiclePattern = /\b[A-Z]{2,3}\s?\d{3,4}\b/g;
+  return text.match(vehiclePattern) || [];
+}
+
+// Language detection helper
+function detectLanguage(text: string): 'english' | 'urdu' | 'roman_urdu' {
+  // Check for Urdu script characters
+  if (/[\u0600-\u06FF]/.test(text)) {
+    return 'urdu';
+  }
+
+  // Check for Roman Urdu indicators
+  const romanUrduIndicators = ['aap', 'main', 'kya', 'hai', 'karna', 'chahta', 'hun', 'karo', 'ke', 'se', 'mein', 'aur', 'yeh', 'woh'];
+  const lowerText = text.toLowerCase();
+  if (romanUrduIndicators.some(indicator => lowerText.includes(indicator))) {
+    return 'roman_urdu';
+  }
+
+  return 'english';
+}
 
 // AI-powered dispute reason validation function
 async function validateDisputeReason(reason: string, challan: any): Promise<boolean> {
@@ -281,7 +345,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Chat endpoint with streaming support
+  // Chat endpoint with streaming support - FIXED VEHICLE ACCESS CONTROL
   app.post("/api/chat", authenticateJWT, async (req, res) => {
     try {
       const { message, vehicleNumber, vehicleNumbers, vehicleChallans, allVehicleData, history } = req.body;
@@ -298,46 +362,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "Cache-Control");
 
-      // Privacy-aware vehicle query detection
-      const vehicleNumberPattern = /\b[A-Z]{2,3}\s?\d{3,4}\b/g;
-      const detectedVehicles = message.match(vehicleNumberPattern);
-      const otherVehicleKeywords = [
-        'another vehicle', 'other vehicle', 'different vehicle', 'my other car',
-        'second vehicle', 'new vehicle', 'کوئی اور گاڑی', 'دوسری گاڑی'
-      ];
-      const hasOtherVehicleQuery = otherVehicleKeywords.some(keyword => 
-        message.toLowerCase().includes(keyword.toLowerCase())
-      );
+      // CRITICAL: Vehicle number detection and immediate access control
+      const detectedVehicles = extractVehicleNumbers(message);
 
-      console.log(`🔍 Privacy Detection Check:`, {
+      console.log(`🔍 Vehicle Detection:`, {
         message: message.substring(0, 100),
         detectedVehicles,
-        hasOtherVehicleQuery,
         currentVehicle: vehicleNumber
       });
 
-      // Check if user is asking about a different vehicle number
-      let isOtherVehicleSpecified = false;
-      let specifiedVehicle = '';
-      if (detectedVehicles && detectedVehicles.length > 0 && vehicleNumber) {
-        const normalizedCurrent = vehicleNumber.replace(/\s/g, '').toUpperCase();
+      // Check if user mentioned any vehicle numbers directly
+      let unauthorizedVehicleDetected = false;
+      let unauthorizedMessage = "";
+
+      if (detectedVehicles.length > 0) {
         for (const detected of detectedVehicles) {
-          const normalizedDetected = detected.replace(/\s/g, '').toUpperCase();
-          if (normalizedDetected !== normalizedCurrent) {
-            isOtherVehicleSpecified = true;
-            specifiedVehicle = detected.trim();
-            console.log(`🚨 Different vehicle detected: ${specifiedVehicle} vs current ${vehicleNumber}`);
+          // Skip if it's the same as current vehicle
+          if (vehicleNumber && detected.trim().toUpperCase() === vehicleNumber.trim().toUpperCase()) {
+            continue;
+          }
+
+          console.log(`🔒 Checking access for detected vehicle: ${detected}`);
+
+          // Run immediate two-step verification
+          const accessCheck = await checkVehicleAccessControl(user.cnic, user.id, detected);
+
+          if (!accessCheck.authorized) {
+            unauthorizedVehicleDetected = true;
+            unauthorizedMessage = accessCheck.message!;
+            console.log(`🚫 Access denied for vehicle ${detected}: ${accessCheck.reason}`);
             break;
+          } else {
+            console.log(`✅ Access granted for vehicle ${detected}`);
+            // If vehicle is authorized and different from current, we could auto-switch here
+            // For now, we'll let the AI handle the switch through conversation context
           }
         }
       }
 
-      if (hasOtherVehicleQuery || isOtherVehicleSpecified) {
-        console.log(`🔒 Privacy protection triggered:`, {
-          hasOtherVehicleQuery,
-          isOtherVehicleSpecified,
-          specifiedVehicle
-        });
+      // If unauthorized vehicle detected, immediately block and return security message
+      if (unauthorizedVehicleDetected) {
+        const userLanguage = detectLanguage(message);
+        let securityMessage = unauthorizedMessage;
+
+        // Translate security message based on detected language
+        if (userLanguage === 'urdu') {
+          securityMessage = "پرائیویسی اور سیکیورٹی پالیسیوں کی وجہ سے میں مخصوص گاڑی کی چالان کی معلومات دکھا نہیں سکتا، کیونکہ یہ خفیہ ہے۔";
+        } else if (userLanguage === 'roman_urdu') {
+          securityMessage = "Privacy aur security policies ki wajah se main specified vehicle ki challan information display nahi kar sakta, kyunke ye confidential hai.";
+        }
+
+        res.write(
+          `data: ${JSON.stringify({ chunk: securityMessage, done: true, fullResponse: securityMessage })}\n\n`,
+        );
+        res.end();
+        return;
       }
 
       // Build context data for vehicle challans (support both single and multiple vehicles)
@@ -352,10 +431,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           const allVehicleChallans = [];
           for (const vehicle of currentVehicles) {
-            const vehicleChallans = await storage.getChallansByVehicleNumber(vehicle);
-            // Filter by user CNIC for security
-            const authorizedChallans = vehicleChallans.filter(challan => challan.cnic === user.cnic);
-            allVehicleChallans.push(...authorizedChallans);
+            // Verify access before fetching challans
+            const accessCheck = await checkVehicleAccessControl(user.cnic, user.id, vehicle);
+            if (accessCheck.authorized) {
+              const vehicleChallans = await storage.getChallansByVehicleNumber(vehicle);
+              // Filter by user CNIC for additional security
+              const authorizedChallans = vehicleChallans.filter(challan => challan.cnic === user.cnic);
+              allVehicleChallans.push(...authorizedChallans);
+            } else {
+              console.log(`🚫 Skipping unauthorized vehicle: ${vehicle}`);
+            }
           }
           currentChallans = allVehicleChallans;
           console.log(`✅ Fetched ${currentChallans.length} authorized challans for user ${user.cnic}`);
@@ -374,7 +459,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         contextData += `Total Challans: ${currentChallans.length}\n\n`;
 
         if (allVehicleData && allVehicleData.length > 0) {
-          // Detailed breakdown by vehicle
+          // Detailed breakdown by vehicle with access verification
           allVehicleData.forEach((vehicleData: any, vehicleIndex: number) => {
             if (vehicleData && vehicleData.challans && vehicleData.challans.length > 0) {
               contextData += `=== ${vehicleData.vehicleNumber} ===\n`;
@@ -453,11 +538,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const messageText = message.trim().toLowerCase();
 
             // === DISPUTE WORKFLOW DETECTION ===
-            // Check for dispute-related keywords and context first
             const disputeKeywords = ['dispute', 'aetraz', 'اعتراض', 'etraaz', 'galat', 'غلط', 'emergency', 'injustice'];
             const hasDisputeKeyword = disputeKeywords.some(keyword => messageText.includes(keyword));
 
-            // Check conversation history for dispute context
             const recentMessages = history ? history.slice(-3) : [];
             const hasDisputeContext = recentMessages.some((msg: any) => 
               !msg.isUser && (
@@ -470,11 +553,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             );
 
             // === PAYMENT WORKFLOW DETECTION ===
-            // Check for payment-related keywords and context
             const paymentKeywords = ['pay', 'payment', 'ادا', 'ada', 'paisa', 'paise', 'jazzcash', 'easypaisa', 'card'];
             const hasPaymentKeyword = paymentKeywords.some(keyword => messageText.includes(keyword));
 
-            // Check conversation history for payment context
             const hasPaymentContext = recentMessages.some((msg: any) => 
               !msg.isUser && (
                 msg.content.toLowerCase().includes('payment method') ||
@@ -490,14 +571,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             for (const challan of currentChallans) {
               // === DISPUTE PROCESSING ===
               if ((hasDisputeKeyword || hasDisputeContext) && !challan.disputeRaised && !challan.paid) {
-                // Check for dispute confirmation keywords
                 const disputeConfirmations = /^(yes|submit|confirm|اس|han|haan)$/i.test(message.trim());
-                
+
                 if (disputeConfirmations && hasDisputeContext) {
                   try {
                     console.log(`🚨 Processing DISPUTE confirmation for challan ID ${challan.id}`);
-                    
-                    // Extract dispute reason from recent conversation or use generic
+
                     let disputeReason = "User confirmed dispute via chat";
                     const reasonMessage = recentMessages.find((msg: any) => 
                       msg.isUser && !['yes', 'submit', 'confirm', 'اس', 'han', 'haan'].includes(msg.content.toLowerCase().trim())
@@ -508,32 +587,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
                     const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
                     if (updatedChallan) {
-                      // Update ONLY dispute fields
                       challan.disputeRaised = true;
                       challan.disputeStatus = "UNDER REVIEW";
                       challan.disputeDate = updatedChallan.disputeDate;
                       disputeSubmittedInThisRequest = true;
-                      
-                      console.log(`✅ DISPUTE submitted successfully for challan ${challan.id}:`, {
-                        disputeRaised: challan.disputeRaised,
-                        disputeStatus: challan.disputeStatus,
-                        disputeDate: challan.disputeDate,
-                        paid: challan.paid // Should remain unchanged
-                      });
+
+                      console.log(`✅ DISPUTE submitted successfully for challan ${challan.id}`);
                     }
                   } catch (error) {
                     console.error('Error submitting dispute:', error);
                   }
-                  continue; // Skip payment processing for this challan
+                  continue;
                 }
               }
 
-              // === PAYMENT PROCESSING (COMPLETELY SEPARATE) ===
+              // === PAYMENT PROCESSING ===
               if ((hasPaymentKeyword || hasPaymentContext) && !challan.paid && !challan.disputeRaised) {
-                // Check for payment confirmation keywords
                 const paymentConfirmations = /^(yes|proceed|confirm|pay|submit)$/i.test(message.trim());
-                
-                // Validate payment details first
+
                 const phoneNumberPattern = /^03\d{9}$/;
                 const cardNumberPattern = /^\d{16}$/;
                 const cvvPattern = /^\d{3}$/;
@@ -541,54 +612,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
                 if (phoneNumberPattern.test(message.trim())) {
                   console.log(`📱 Valid phone number detected for payment: ${message.trim()}`);
-                  continue; // Just validate, don't process payment yet
+                  continue;
                 }
 
                 if (cardNumberPattern.test(message.trim())) {
                   console.log(`💳 Valid card number detected for payment: ${message.trim()}`);
-                  continue; // Just validate, don't process payment yet
+                  continue;
                 }
 
                 if (cvvPattern.test(message.trim()) || expiryPattern.test(message.trim())) {
                   console.log(`🔒 Payment details detected: ${message.trim()}`);
-                  continue; // Just validate, don't process payment yet
+                  continue;
                 }
 
                 if (paymentConfirmations && hasPaymentContext) {
                   try {
                     console.log(`💰 Processing PAYMENT confirmation for challan ID ${challan.id}`);
-                    
+
                     const updatedChallan = await storage.updateChallanPayment(challan.id, true);
                     if (updatedChallan) {
-                      // Update ONLY payment field
                       challan.paid = true;
                       paymentProcessedInThisRequest = true;
-                      
-                      console.log(`✅ PAYMENT processed successfully for challan ${challan.id}:`, {
-                        paid: challan.paid,
-                        challanNo: challan.challanNo,
-                        amount: challan.penalty,
-                        disputeRaised: challan.disputeRaised // Should remain unchanged
-                      });
+
+                      console.log(`✅ PAYMENT processed successfully for challan ${challan.id}`);
                     }
                   } catch (error) {
                     console.error('Error processing payment:', error);
                   }
-                  continue; // Skip dispute processing for this challan
+                  continue;
                 }
               }
 
               // === BLOCK PAYMENT IF DISPUTE IS ACTIVE ===
               if ((hasPaymentKeyword || hasPaymentContext) && challan.disputeRaised) {
-                console.log(`🚫 PAYMENT blocked - dispute is active for challan ${challan.id} (Status: ${challan.disputeStatus})`);
-                // Let AI handle the blocking message
+                console.log(`🚫 PAYMENT blocked - dispute is active for challan ${challan.id}`);
                 continue;
               }
 
               // === BLOCK DISPUTE IF PAYMENT IS MADE ===
               if ((hasDisputeKeyword || hasDisputeContext) && challan.paid) {
                 console.log(`🚫 DISPUTE blocked - challan ${challan.id} is already paid`);
-                // Let AI handle the blocking message
                 continue;
               }
             }
@@ -597,7 +660,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Build conversation context using ONLY the database system prompt
           let conversationContext = systemPrompt + "\n\n";
 
-          // Add current challan status information for AI awareness (capture status BEFORE any updates)
+          // Add current challan status information for AI awareness
           if (vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
             vehicleChallans.forEach((challan: any) => {
@@ -611,155 +674,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
               if (challan.disputeRaised) {
                 if (disputeSubmittedInThisRequest) {
-                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
-                } else {
-                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS - inform user they cannot pay while dispute is active\n`;
-                }
-              }
-              if (!challan.paid && !challan.disputeRaised) {
-                conversationContext += "Available for payment or dispute\n";
-              }
-            });
-            conversationContext += "\n";
+            conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps.\n\n";
           }
 
-          // Add special instructions for recent actions
-          if (paymentProcessedInThisRequest) {
-            conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment. Provide confirmation details.\n\n";
-          }
+          // CRITICAL: Language Detection and Response Language Enforcement
+          const userLanguage = detectLanguage(message);
 
-          if (disputeSubmittedInThisRequest) {
-            conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps. Do not say the dispute was already raised before.\n\n";
-          }
-
-          // Handle privacy-aware vehicle queries
-          if (hasOtherVehicleQuery && !isOtherVehicleSpecified) {
-            conversationContext += "PRIVACY CHECK REQUIRED: User asked about another vehicle without specifying number. Ask: 'Do you want to know about another vehicle? (Yes/No)'. If yes, respond: 'Please go to the vehicles page to select a different vehicle: Settings → Vehicle Management'\n\n";
-          }
-
-          if (isOtherVehicleSpecified) {
-            // STEP 1: Check CNIC ownership first
-            const verification = await verifyVehicleAccess(user.id, user.cnic, specifiedVehicle);
-            
-            if (!verification.isOwner) {
-              // User doesn't own vehicle by CNIC - deny access
-              conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} but they don't own it by CNIC. Provide privacy message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential."\n\n`;
-            } else {
-              // STEP 2: Check if vehicle is in user's registered list
-              const userVehicles = await storage.getUserVehicles(user.id);
-              const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === specifiedVehicle.trim().toUpperCase());
-              
-              if (!isInVehicleList) {
-                // Owned by CNIC but not in vehicle list - don't show details
-                conversationContext += `IMPORTANT: User asked about vehicle ${specifiedVehicle} which they own by CNIC but is not in their registered vehicle list. Provide message: "I can only provide challan information for vehicles that are registered in your account. If you own vehicle ${specifiedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
-              } else {
-                // Both conditions met - proceed without asking questions
-                conversationContext += `VEHICLE SWITCH: User asked about registered vehicle "${specifiedVehicle}" which is different from current vehicle "${vehicleNumber}". Switch immediately and show details without asking questions.\n\n`;
-              }
-            }
-          }
-
-          conversationContext += `CONVERSATION CONTEXT:\n`;
-
-          // Handle vehicle number detection and switching logic
-          const vehicleQuery = await ChatVehicleHandler.processVehicleQuery(
-            message, 
-            user.id, 
-            user.cnic, 
-            vehicleNumber
-          );
-
-          // Check for Yes/No responses to previous vehicle confirmation questions
-          const isYesResponse = /^(yes|YES)$/i.test(message.trim());
-          const isNoResponse = /^(no|NO)$/i.test(message.trim());
-
-          // If user responded "Yes" to a generic vehicle request
-          if (isYesResponse && history && history.length > 0) {
-            const lastMessage = history[history.length - 1];
-            if (lastMessage && !lastMessage.isUser && lastMessage.content.includes("Do you want to know about another vehicle?")) {
-              conversationContext += `IMPORTANT: User confirmed they want to know about another vehicle. Provide redirect message: "Please go to the vehicles page to select a different vehicle. You can access it through: Settings → Vehicle Management"\n\n`;
-            } else if (lastMessage && !lastMessage.isUser && lastMessage.content.includes("Do you want to query about vehicle")) {
-              // Extract vehicle number from previous question
-              const vehicleMatch = lastMessage.content.match(/vehicle\s+([A-Z]{2,3}\s?\d{3,4})/i);
-              if (vehicleMatch) {
-                const requestedVehicle = vehicleMatch[1];
-
-                // Use comprehensive CNIC verification instead of just checking registered vehicles
-                const verification = await verifyVehicleAccess(user.id, user.cnic, requestedVehicle);
-                
-                if (!verification.authorized) {
-                  conversationContext += `IMPORTANT: User confirmed query about vehicle ${requestedVehicle} but access denied by CNIC verification. Provide privacy message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential. If you own vehicle ${requestedVehicle}, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
-                } else {
-                  // Vehicle is owned by user - fetch its challan data and include in context
-                  try {
-                    const vehicleChallans = await storage.getChallansByVehicleNumber(requestedVehicle);
-                    // Filter challans by user CNIC for security
-                    const authorizedChallans = vehicleChallans.filter(challan => challan.cnic === user.cnic);
-
-                    conversationContext += `SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:${requestedVehicle}\n`;
-
-                    if (authorizedChallans.length > 0) {
-                      conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary.\n\n`;
-                      conversationContext += `${requestedVehicle} Challan Details:\n`;
-                      authorizedChallans.forEach((challan: any, index: number) => {
-                        conversationContext += `Challan ${index + 1} (${requestedVehicle}):\n`;
-                        conversationContext += `- Challan No: ${challan.challanNo}\n`;
-                        conversationContext += `- Violation: ${challan.violationType}\n`;
-                        conversationContext += `- Fine Amount: PKR ${challan.penalty}\n`;
-                        conversationContext += `- Location: ${challan.placeOfViolation}\n`;
-                        conversationContext += `- Date: ${challan.dueDate}\n`;
-                        conversationContext += `- Status: ${challan.paid ? "PAID" : "UNPAID"}\n`;
-                        conversationContext += `- Owner: ${challan.owner}\n`;
-                        conversationContext += `- Vehicle: ${challan.make} ${challan.year}\n`;
-                        if (challan.disputeRaised) {
-                          conversationContext += `- Dispute Status: ${challan.disputeStatus}\n`;
-                        }
-                        conversationContext += `\n`;
-                      });
-                    } else {
-                      conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary but has no active challans.\n\n`;
-                    }
-                  } catch (error) {
-                    console.error(`Error fetching challans for vehicle ${requestedVehicle}:`, error);
-                    conversationContext += `SPECIAL_INSTRUCTION: ADD_VEHICLE_TO_SUMMARY:${requestedVehicle}\n`;
-                    conversationContext += `IMPORTANT: User confirmed query about owned vehicle ${requestedVehicle}. This vehicle has been added to your summary.\n\n`;
-                  }
-                }
-              }
-            }
-          }
-
-          // If user responded "No" to vehicle confirmation
-          if (isNoResponse && history && history.length > 0) {
-            const lastMessage = history[history.length - 1];
-            if (lastMessage && !lastMessage.isUser && (lastMessage.content.includes("Do you want to know about another vehicle?") || lastMessage.content.includes("Do you want to query about vehicle"))) {
-              conversationContext += `IMPORTANT: User declined vehicle query. Continue with current conversation and ask if there's anything else you can help with.\n\n`;
-            }
-          }
-
-          if (vehicleQuery.needsVehicleSelection) {
-            conversationContext += `IMPORTANT: User wants to select another vehicle. Ask for confirmation first.\n\n`;
-          } else if (vehicleQuery.needsVehicleSwitch && vehicleQuery.authorized) {
-            conversationContext += `IMPORTANT: User is asking about vehicle ${vehicleQuery.vehicleNumber} which they own but is different from current vehicle ${vehicleNumber}. Ask if they want to switch to view that vehicle'sdetails.\n\n`;
-          } else if (!vehicleQuery.authorized && vehicleQuery.vehicleNumber) {
-            conversationContext += `IMPORTANT: User asked about vehicle ${vehicleQuery.vehicleNumber}. Ask for confirmation first before providing any information.\n\n`;
-          }
-
-          // Enhanced security protection with vehicle list verification
-          const detectedVehicle = ChatVehicleHandler.containsVehicleNumber(message);
-          if (detectedVehicle && (!vehicleNumber || detectedVehicle !== vehicleNumber)) {
-            // Check if vehicle is in user's registered vehicle list
-            const userVehicles = await storage.getUserVehicles(user.id);
-            const isInVehicleList = userVehicles.some(v => v.registrationNumber.trim().toUpperCase() === detectedVehicle.trim().toUpperCase());
-
-            if (!isInVehicleList) {
-              conversationContext += `SECURITY ALERT: User mentioned vehicle ${detectedVehicle} which is not in their registered vehicle list. Provide security message immediately: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential. If ${detectedVehicle} belongs to you, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."\n\n`;
-            } else if (!vehicleNumber) {
-              conversationContext += `SECURITY ALERT: User mentioned registered vehicle ${detectedVehicle} without having a vehicle selected. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
-            } else {
-              conversationContext += `SECURITY ALERT: User mentioned registered vehicle ${detectedVehicle} which is different from current vehicle ${vehicleNumber}. Ask: "Do you want to query about vehicle ${detectedVehicle}? (Yes or No)" before providing any information.\n\n`;
-            }
-          }
+          // Add strict language enforcement instruction
+          conversationContext += `\nCRITICAL LANGUAGE INSTRUCTION:
+User wrote in: ${userLanguage.toUpperCase()}
+YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
+- If user language is ENGLISH: Respond only in English
+- If user language is URDU: Respond only in Urdu script  
+- If user language is ROMAN_URDU: Respond only in Roman Urdu
+NEVER mix languages in your response!\n\n`;
 
           // Add vehicle and challan context if provided
           if (currentVehicles.length > 0 && currentChallans.length > 0) {
@@ -767,7 +695,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               conversationContext += `User Information - Vehicle: ${currentVehicles[0]}`;
             } else {
               conversationContext += `User Information - Vehicles: ${currentVehicles.join(', ')} (${currentVehicles.length} vehicles)`;
-}
+            }
 
             conversationContext += `
 Total Challans Found: ${currentChallans.length}
@@ -801,35 +729,6 @@ Challan ${index + 1}:
             });
             conversationContext += "\n";
           }
-
-          // CRITICAL: Language Detection and Response Language Enforcement
-          const detectLanguage = (text: string): 'english' | 'urdu' | 'roman_urdu' => {
-            // Check for Urdu script characters
-            if (/[\u0600-\u06FF]/.test(text)) {
-              return 'urdu';
-            }
-            
-            // Check for Roman Urdu indicators
-            const romanUrduIndicators = ['aap', 'main', 'kya', 'hai', 'karna', 'chahta', 'hun', 'karo', 'ke', 'se', 'mein', 'aur', 'yeh', 'woh'];
-            const lowerText = text.toLowerCase();
-            if (romanUrduIndicators.some(indicator => lowerText.includes(indicator))) {
-              return 'roman_urdu';
-            }
-            
-            // Default to English for vehicle numbers and English text
-            return 'english';
-          };
-
-          const userLanguage = detectLanguage(message);
-          
-          // Add strict language enforcement instruction
-          conversationContext += `\nCRITICAL LANGUAGE INSTRUCTION:
-User wrote in: ${userLanguage.toUpperCase()}
-YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
-- If user language is ENGLISH: Respond only in English
-- If user language is URDU: Respond only in Urdu script  
-- If user language is ROMAN_URDU: Respond only in Roman Urdu
-NEVER mix languages in your response!\n\n`;
 
           conversationContext += `User Message: ${message}\nAssistant:`;
 
@@ -874,8 +773,6 @@ NEVER mix languages in your response!\n\n`;
             }
           }
 
-
-
           res.write(
             `data: ${JSON.stringify({ chunk: "", done: true, fullResponse })}\n\n`,
           );
@@ -883,12 +780,11 @@ NEVER mix languages in your response!\n\n`;
         } catch (aiError: any) {
           console.error("Gemini AI error:", aiError);
 
-          // Get system prompt even for error handling - no hardcoded responses
+          // Get system prompt even for error handling
           try {
             const systemPrompt = await storage.getSystemPrompt();
-            const errorContext = `${systemPrompt}\n\nIMPORTANT: You are experiencing a temporary technical issue with the AI service. Please respond as your character but inform the user about the technical difficulty and suggest they try again shortly. Do not use generic error messages.\n\nUser Message: ${message}\nAssistant:`;
+            const errorContext = `${systemPrompt}\n\nIMPORTANT: You are experiencing a temporary technical issue with the AI service. Please respond as your character but inform the user about the technical difficulty and suggest they try again shortly.\n\nUser Message: ${message}\nAssistant:`;
 
-            // Try to use the system prompt even for error responses
             if (genAI) {
               try {
                 const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
@@ -919,8 +815,6 @@ NEVER mix languages in your response!\n\n`;
         // Even when no API key is available, try to use system prompt for consistent messaging
         try {
           const systemPrompt = await storage.getSystemPrompt();
-          const noApiContext = `${systemPrompt}\n\nIMPORTANT: The AI service is not configured (no API key). Please respond as your character but inform the user that the administrator needs to configure the AI service. Do not use generic technical messages.\n\nUser Message: ${message}\nAssistant:`;
-
           const response = "The AI service is not currently configured. Please contact the administrator to set up the system.";
           res.write(
             `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
@@ -1252,4 +1146,22 @@ NEVER mix languages in your response!\n\n`;
 
   const httpServer = createServer(app);
   return httpServer;
-}
+} {
+                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
+                } else {
+                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS\n`;
+                }
+              }
+              if (!challan.paid && !challan.disputeRaised) {
+                conversationContext += "Available for payment or dispute\n";
+              }
+            });
+            conversationContext += "\n";
+          }
+
+          // Add special instructions for recent actions
+          if (paymentProcessedInThisRequest) {
+            conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment.\n\n";
+          }
+
+          if (disputeSubmittedInThisRequest)
