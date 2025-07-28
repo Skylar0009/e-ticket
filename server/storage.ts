@@ -18,6 +18,7 @@ export interface IStorage {
   deleteVehicle(userId: number, registrationNumber: string): Promise<boolean>;
   getVehicleCount(userId: number): Promise<number>;
   raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined>;
+  cancelChallanDispute(challanId: number, reason: string): Promise<Challan | undefined>;
   updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined>;
   updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
   getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]>;
@@ -100,6 +101,11 @@ export class MemStorage implements IStorage {
   }
 
   async raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
+  }
+
+  async cancelChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
     // Mock implementation for MemStorage
     return undefined;
   }
@@ -367,6 +373,57 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error updating dispute status:', error);
       throw new Error('Failed to update dispute status');
+    }
+  }
+
+  async cancelChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      
+      console.log(`🚨 Attempting to cancel dispute for challan ID ${challanId} with reason: "${reason}"`);
+      
+      // First check if challan exists and get current state
+      const [existingChallan] = await db.select()
+        .from(challans)
+        .where(eq(challans.id, challanId))
+        .limit(1);
+      
+      if (!existingChallan) {
+        console.error(`❌ Challan with ID ${challanId} not found`);
+        return undefined;
+      }
+      
+      console.log(`📋 Current challan state before cancellation:`, {
+        id: existingChallan.id,
+        vehicleNumber: existingChallan.vehicleNumber,
+        disputeRaised: existingChallan.disputeRaised,
+        disputeDate: existingChallan.disputeDate,
+        disputeStatus: existingChallan.disputeStatus
+      });
+      
+      // Reset dispute fields to cancel the dispute
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ 
+          disputeRaised: false,
+          disputeDate: null,
+          disputeStatus: 'CANCELLED'
+        })
+        .where(eq(challans.id, challanId))
+        .returning();
+
+      console.log(`✅ Dispute cancelled successfully for challan ID ${challanId}:`, {
+        id: updatedChallan?.id,
+        vehicleNumber: updatedChallan?.vehicleNumber,
+        disputeRaised: updatedChallan?.disputeRaised,
+        disputeDate: updatedChallan?.disputeDate,
+        disputeStatus: updatedChallan?.disputeStatus
+      });
+
+      return updatedChallan;
+    } catch (error) {
+      console.error(`❌ Error cancelling challan dispute for ID ${challanId}:`, error);
+      throw new Error('Failed to cancel dispute');
     }
   }
 

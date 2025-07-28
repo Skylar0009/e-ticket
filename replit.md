@@ -5,7 +5,25 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 28, 2025)
 
-### ✅ Enhanced Privacy & Access Control: Three-Case Authorization Logic (Latest)
+### ✅ Implemented Dispute Submission & Cancellation Logic (Latest)
+- **CRITICAL FEATURE IMPLEMENTATION**: Added comprehensive dispute cancellation functionality alongside existing submission workflow
+  - **Dispute Submission**: User says "yes" → Updates dispute_raised=true, dispute_date=current_date, dispute_status="UNDER REVIEW"
+  - **Dispute Cancellation**: User says "cancel dispute" → Resets dispute_raised=false, dispute_date=null, dispute_status="CANCELLED"
+  - **Database Methods**: Added `cancelChallanDispute()` method to storage interface and DatabaseStorage class
+  - **Backend Logic**: Enhanced chat system to detect cancellation keywords and process both submission/cancellation workflows
+- **System Prompt Enhanced**: Updated AI assistant with dual dispute handling capabilities
+  - 5-step dispute submission process (validation → submission → database update)
+  - Dispute cancellation workflow (detection → confirmation → database reset)
+  - Multi-language keyword support for cancellation: "cancel", "منسوخ", "withdraw", "واپس"
+  - Clear confirmation prompts for both submission and cancellation actions
+- **Chat Logic Enhancement**: Improved routes.ts with separate processing paths
+  - Cancellation detection with keywords: ['cancel', 'منسوخ', 'mansukh', 'withdraw', 'واپس', 'wapas']
+  - Context-aware processing for both dispute submission and cancellation scenarios
+  - Proper database field updates matching exact user requirements
+- **Maintains Existing Functionality**: All current dispute submission, payment processing, and privacy controls remain intact
+- **Field Update Logic**: Exactly matches user specifications - submission sets fields, cancellation resets fields with CANCELLED status
+
+### ✅ Enhanced Privacy & Access Control: Three-Case Authorization Logic (Previous)
 - **CRITICAL PRIVACY UPDATE**: Implemented comprehensive vehicle number extraction and three-case authorization system
   - **Step 1**: Vehicle Number Extraction - Extract ALL vehicle numbers from user queries (direct/indirect mentions)
   - **Step 2**: Three-Case Authorization Logic applied to each extracted vehicle:
