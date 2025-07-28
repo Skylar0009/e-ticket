@@ -674,6 +674,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
               if (challan.disputeRaised) {
                 if (disputeSubmittedInThisRequest) {
+                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
+                } else {
+                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS\n`;
+                }
+              }
+              if (!challan.paid && !challan.disputeRaised) {
+                conversationContext += "Available for payment or dispute\n";
+              }
+            });
+            conversationContext += "\n";
+          }
+
+          // Add special instructions for recent actions
+          if (paymentProcessedInThisRequest) {
+            conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment.\n\n";
+          }
+
+          if (disputeSubmittedInThisRequest) {
             conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps.\n\n";
           }
 
@@ -814,7 +832,7 @@ Challan ${index + 1}:
       } else {
         // Even when no API key is available, try to use system prompt for consistent messaging
         try {
-          const systemPrompt = await storage.getSystemPrompt();
+          const promptText = await storage.getSystemPrompt();
           const response = "The AI service is not currently configured. Please contact the administrator to set up the system.";
           res.write(
             `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
@@ -1146,22 +1164,4 @@ Challan ${index + 1}:
 
   const httpServer = createServer(app);
   return httpServer;
-} {
-                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
-                } else {
-                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS\n`;
-                }
-              }
-              if (!challan.paid && !challan.disputeRaised) {
-                conversationContext += "Available for payment or dispute\n";
-              }
-            });
-            conversationContext += "\n";
-          }
-
-          // Add special instructions for recent actions
-          if (paymentProcessedInThisRequest) {
-            conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment.\n\n";
-          }
-
-          if (disputeSubmittedInThisRequest)
+}
