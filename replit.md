@@ -5,22 +5,25 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 28, 2025)
 
-### ✅ Enhanced Security: Mandatory Two-Step Access Control Enforcement (Latest)
-- **CRITICAL SECURITY UPDATE**: Implemented strict two-step vehicle access verification protocol
-  - **Step 1**: CNIC ownership verification - User CNIC must match vehicle owner CNIC
-  - **Step 2**: Vehicle list membership verification - Vehicle must be in user's registered list
-  - **Access Rules**: BOTH conditions must be satisfied for any challan access
-  - **No Partial Access**: Even CNIC match alone is insufficient without vehicle list membership
-- **System Prompt Enhanced**: Updated AI assistant with mandatory access control logic
-  - Explicit enforcement guidelines preventing any challan data leakage
-  - Strict compliance requirements for all vehicle queries and challan displays
-  - Silent blocking of unauthorized access without explanatory warnings
-  - Zero tolerance policy for privacy violations
-- **Backend Implementation**: Existing `checkVehicleAccessControl()` function already enforces this logic
-  - Two-step verification in place with proper error handling
-  - Security messages in multiple languages for unauthorized access
-  - Complete integration with chat system and vehicle detection
-- **Critical Rule**: `CNIC Match + Vehicle List = FULL ACCESS | All Other Combinations = BLOCK ACCESS`
+### ✅ Enhanced Privacy & Access Control: Three-Case Authorization Logic (Latest)
+- **CRITICAL PRIVACY UPDATE**: Implemented comprehensive vehicle number extraction and three-case authorization system
+  - **Step 1**: Vehicle Number Extraction - Extract ALL vehicle numbers from user queries (direct/indirect mentions)
+  - **Step 2**: Three-Case Authorization Logic applied to each extracted vehicle:
+    - **Case 1**: CNIC Match + Vehicle List = ✅ **FULL ACCESS** (all challan queries allowed)
+    - **Case 2**: CNIC Match + No Vehicle List = ❌ **PARTIAL RESTRICTION** (block all challan details)
+    - **Case 3**: No CNIC Match + No Vehicle List = ❌ **STRICT PRIVACY VIOLATION** (complete access denial)
+  - **Enforcement Scope**: Applied before answering ANY vehicle/challan question (fine amount, date, location, offense type, paid/unpaid status, legal/dispute options)
+- **System Prompt Enhanced**: Updated AI assistant with mandatory privacy compliance
+  - Vehicle number extraction requirement for every user query
+  - Three-case authorization logic with specific blocking rules
+  - Zero tolerance for challan data leakage or existence hints
+  - Silent blocking without explanatory privacy warnings
+  - Complete coverage of all challan-related information types
+- **Backend Security**: Existing infrastructure supports new privacy requirements
+  - `checkVehicleAccessControl()` function enforces CNIC and vehicle list verification
+  - Multi-language unauthorized access messages
+  - Real-time vehicle detection and access validation
+- **Critical Privacy Rule**: Never leak challan details or hint at challan existence if privacy rules not satisfied
 
 ### ✅ Fixed Critical Language Detection Issue (Previous)
 - **LANGUAGE DETECTION BUG FIX**: System was responding in wrong language despite user requirements
