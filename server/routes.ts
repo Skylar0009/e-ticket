@@ -615,37 +615,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const systemPrompt = await storage.getSystemPrompt();
           console.log("Using system prompt from database:", systemPrompt.substring(0, 100) + "...");
 
-          // Enhanced Gemini model configuration with hyperparameters
+          // Enhanced Gemini model configuration with dynamic hyperparameters for variety
+          const getRandomConfig = () => {
+            // Dynamic temperature for response variety (0.7-1.0 range for more creativity)
+            const temperature = Math.random() * 0.3 + 0.7; // 0.7 to 1.0
+            
+            // Dynamic topP for nucleus sampling variety
+            const topP = Math.random() * 0.15 + 0.85; // 0.85 to 1.0
+            
+            // Dynamic topK for token selection variety
+            const topK = Math.floor(Math.random() * 20) + 30; // 30 to 50
+            
+            // Varied max tokens based on conversation context
+            const maxTokens = Math.floor(Math.random() * 1000) + 1500; // 1500 to 2500
+            
+            return {
+              temperature: Math.round(temperature * 100) / 100,
+              topP: Math.round(topP * 100) / 100,
+              topK,
+              maxOutputTokens: maxTokens,
+              responseMimeType: "text/plain",
+            };
+          };
+
           const modelConfigs = [
             {
               name: "gemini-2.5-flash",
-              config: {
-                temperature: 0.8,
-                topP: 0.9,
-                topK: 40,
-                maxOutputTokens: 2048,
-                responseMimeType: "text/plain",
-              }
+              config: getRandomConfig()
             },
             {
-              name: "gemini-1.5-flash",
-              config: {
-                temperature: 0.7,
-                topP: 0.85,
-                topK: 35,
-                maxOutputTokens: 1800,
-                responseMimeType: "text/plain",
-              }
+              name: "gemini-1.5-flash", 
+              config: getRandomConfig()
             },
             {
               name: "gemini-1.5-pro",
-              config: {
-                temperature: 0.6,
-                topP: 0.8,
-                topK: 30,
-                maxOutputTokens: 1500,
-                responseMimeType: "text/plain",
-              }
+              config: getRandomConfig()
             }
           ];
 
@@ -679,7 +683,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
               });
               modelUsed = name;
               modelConfig = config;
-              console.log(`✅ Using ${name} with hyperparameters:`, config);
+              console.log(`✅ Using ${name} with dynamic hyperparameters:`, {
+                temperature: config.temperature,
+                topP: config.topP, 
+                topK: config.topK,
+                maxTokens: config.maxOutputTokens
+              });
+              console.log(`🎯 Response variety level: ${config.temperature > 0.85 ? 'HIGH' : config.temperature > 0.75 ? 'MEDIUM' : 'LOW'}`);
               break;
             } catch (modelError) {
               console.log(`Model ${name} not available, trying next...`);
@@ -818,34 +828,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
 
-          // Build conversation context using ONLY the database system prompt
+          // Build conversation context using ONLY the database system prompt with variety instructions
           let conversationContext = systemPrompt + "\n\n";
+          
+          // Add dynamic response variety instructions
+          const responseVarietyPrompt = `
+🎭 CRITICAL RESPONSE HUMANIZATION REQUIREMENTS:
 
-          // Add current challan status information for AI awareness
+CONVERSATION VARIETY MANDATES:
+- Use different greeting styles: "Hi there!", "Hello!", "Hey!", "Good to see you!", etc.
+- Vary acknowledgments: "I see", "Got it", "Understood", "Makes sense", "Alright", "Sure thing"
+- Change confirmation phrases: "Is this correct?", "Does this look right?", "Sound good?", "All set?"
+- Use different closing styles: "Drive safely!", "Stay safe!", "Take care!", "Have a good day!"
+
+RESPONSE PERSONALITY INJECTION:
+- Show genuine human emotions and reactions
+- Use conversational fillers naturally: "Let me see...", "One moment...", "Hmm, let me check..."
+- Express empathy: "I understand your concern", "That must be frustrating", "No worries at all"
+- Be encouraging: "Great choice!", "Perfect!", "Excellent!", "That's sorted!", "All done!"
+
+LANGUAGE DYNAMISM:
+- Vary sentence structures and lengths
+- Use contractions naturally: "you're", "I'll", "that's", "we'll"
+- Mix formal and casual tones appropriately
+- Avoid repetitive phrasing across responses
+
+CONTEXTUAL AWARENESS:
+- Reference previous conversation points naturally
+- Show memory of user preferences and history
+- Adapt tone based on user's emotional state
+- Build on established rapport
+
+🚨 ABSOLUTE PROHIBITION: Never use template-like, robotic, or scripted language patterns.
+Every response must feel like it's coming from a real, helpful person who genuinely cares.
+`;
+          
+          conversationContext += responseVarietyPrompt;
+
+          // Add current challan status information for AI awareness with personality context
           if (vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
             vehicleChallans.forEach((challan: any) => {
               conversationContext += `- Challan ${challan.challanNo}: `;
               if (challan.paid) {
                 if (paymentProcessedInThisRequest) {
-                  conversationContext += `PAYMENT JUST PROCESSED SUCCESSFULLY (Amount: Rs. ${challan.penalty}) - acknowledge the successful payment and provide receipt\n`;
+                  conversationContext += `PAYMENT JUST PROCESSED SUCCESSFULLY (Amount: Rs. ${challan.penalty}) - acknowledge the successful payment enthusiastically and provide receipt with warm congratulations\n`;
                 } else {
-                  conversationContext += "ALREADY PAID (do not suggest payment)\n";
+                  conversationContext += "ALREADY PAID (do not suggest payment, but be encouraging about their good payment history)\n";
                 }
               }
               if (challan.disputeRaised) {
                 if (disputeSubmittedInThisRequest) {
-                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
+                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission with empathy and reassurance\n`;
                 } else {
-                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS. DISPUTE CANNOT BE CANCELLED.\n`;
+                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS but show understanding for their situation. DISPUTE CANNOT BE CANCELLED.\n`;
                 }
               }
               if (!challan.paid && !challan.disputeRaised) {
-                conversationContext += "Available for payment or dispute\n";
+                conversationContext += "Available for payment or dispute - offer helpful guidance based on their situation\n";
               }
             });
             conversationContext += "\n";
           }
+
+          // Add dynamic personality instruction based on conversation context
+          const { getRandomPersonalityTrait } = await import("./humanized-prompts");
+          const personalityTrait = getRandomPersonalityTrait();
+          conversationContext += `🎭 CONVERSATION PERSONALITY: Focus on ${personalityTrait} while maintaining professionalism.\n\n`;
 
           // Add special instructions for recent actions
           if (paymentProcessedInThisRequest) {

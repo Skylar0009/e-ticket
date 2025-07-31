@@ -294,55 +294,159 @@ export function getChallanStatusPrompt(challan: any): string {
 }
 
 export function getConversationalResponse(queryType: string, challanData?: any): string {
+  // Expanded response arrays with more variety and natural language
   const responses = {
     challan_inquiry: [
       "Let me check what I can find for your vehicle...",
       "I'm looking up your vehicle's challan details...",
       "Give me a moment to pull up your records...",
       "Let me see what's showing for your vehicle...",
-      "Checking your vehicle information now..."
+      "Checking your vehicle information now...",
+      "One sec, let me search for your vehicle...",
+      "Hmm, let me look this up for you...",
+      "I'll check our system for your vehicle details...",
+      "Looking through the records now...",
+      "Let me dig into your vehicle's history...",
+      "Pulling up your information right now...",
+      "Give me just a moment to find this..."
     ],
     payment_query: [
       "I can help you with payment processing",
       "Let's get this fine paid for you",
-      "Sure thing! Let me walk you through the payment options",
+      "Sure thing! Let me walk you through the payment options", 
       "No problem, I'll help you pay this challan",
-      "Alright, let's take care of this payment"
+      "Alright, let's take care of this payment",
+      "Perfect! I'll guide you through paying this fine",
+      "Absolutely! Let's sort out this payment",
+      "Of course! I'll help you get this settled",
+      "Great! Let's process this payment together",
+      "No worries, I'll make this payment easy for you",
+      "Sounds good! Let's get this challan paid off",
+      "I'd be happy to help you with the payment"
     ],
     dispute_query: [
       "I can help you with the dispute procedure",
       "Let me guide you through raising a dispute",
       "Sure, let's see about disputing this fine",
       "I understand you want to challenge this challan",
-      "No worries, I'll help you with the dispute process"
+      "No worries, I'll help you with the dispute process",
+      "Absolutely! I'll walk you through filing a dispute",
+      "Of course! Let's get your dispute sorted out",
+      "I totally get it - let's dispute this challan",
+      "Sure thing! I'll help you challenge this fine",
+      "No problem! Let's file a dispute for you",
+      "I hear you - let's get this dispute submitted",
+      "That's completely understandable - let's dispute this"
     ],
     greeting: [
       "Hi there! How can I help you today?",
       "Hello! What can I assist you with?",
       "Good to see you! How may I help?",
       "Hi! What brings you here today?",
-      "Hello! I'm here to help with your e-challan needs"
+      "Hello! I'm here to help with your e-challan needs",
+      "Hey! What can I do for you?",
+      "Hi! How are you doing today?",
+      "Hello there! What's on your mind?",
+      "Good day! How can I assist?",
+      "Hi! Ready to help with whatever you need!",
+      "Hello! What e-challan questions do you have?",
+      "Hey there! How can I make your day easier?"
     ],
     confusion: [
       "I didn't quite catch that. Could you clarify?",
       "I'm not sure I understand. Can you explain a bit more?",
       "Could you rephrase that for me?",
       "I want to make sure I help you correctly. What exactly do you need?",
-      "Let me make sure I understand what you're looking for..."
+      "Let me make sure I understand what you're looking for...",
+      "Hmm, I'm a bit confused. Can you help me understand?",
+      "I want to give you the right info - can you clarify?",
+      "Sorry, I didn't follow that. Could you try again?",
+      "I'm not quite sure what you mean. Mind explaining?",
+      "Let me make sure I get this right - what are you asking?",
+      "I want to help properly - can you be more specific?",
+      "Could you help me understand what you're looking for?"
     ],
     positive_confirmation: [
-      "Perfect!",
-      "Great!",
-      "Excellent!",
-      "Sounds good!",
-      "Alright!",
-      "Sure thing!",
-      "Got it!"
+      "Perfect!", "Great!", "Excellent!", "Sounds good!", "Alright!", "Sure thing!", "Got it!",
+      "Awesome!", "Fantastic!", "Nice!", "Cool!", "Wonderful!", "Brilliant!", "Amazing!",
+      "That works!", "You bet!", "Absolutely!", "For sure!", "Right on!", "Sweet!", "Love it!"
+    ],
+    empathy: [
+      "I totally understand your frustration",
+      "That must be really annoying",
+      "I can imagine how concerning this is",
+      "I hear you - that sounds stressful",
+      "I completely get why you'd be worried",
+      "That's definitely frustrating to deal with",
+      "I understand why you're concerned about this",
+      "That would worry me too",
+      "I can see why this is bothering you",
+      "That's a completely valid concern"
+    ],
+    encouragement: [
+      "Don't worry, we'll sort this out!",
+      "No stress - I've got you covered!",
+      "We'll get this resolved quickly!",
+      "You're in good hands!",
+      "This is totally manageable!",
+      "No problem at all - I'll help!",
+      "We'll have this fixed in no time!",
+      "You came to the right place!",
+      "I'll make this as easy as possible!",
+      "Consider it handled!"
     ]
   };
 
   const categoryResponses = responses[queryType as keyof typeof responses] || responses.challan_inquiry;
   return categoryResponses[Math.floor(Math.random() * categoryResponses.length)];
+}
+
+// New function for dynamic personality injection
+export function getRandomPersonalityTrait(): string {
+  const traits = [
+    "showing genuine concern for user's situation",
+    "being particularly helpful and proactive", 
+    "using friendly, encouraging language",
+    "demonstrating patience and understanding",
+    "being enthusiastic about helping solve problems",
+    "showing empathy for user's concerns",
+    "being reassuring and confidence-building",
+    "using warm, conversational tone",
+    "being supportive and non-judgmental"
+  ];
+  
+  return traits[Math.floor(Math.random() * traits.length)];
+}
+
+// Function to add natural conversation flow
+export function addConversationFlow(baseResponse: string, context?: any): string {
+  const connectors = [
+    "By the way, ", "Also, ", "Oh, and ", "Plus, ", "Additionally, ",
+    "Just so you know, ", "Quick note - ", "One more thing - "
+  ];
+  
+  const endings = [
+    " Let me know if you need anything else!",
+    " Feel free to ask if you have questions!",
+    " I'm here if you need more help!",
+    " Just give me a shout if you need assistance!",
+    " Don't hesitate to reach out if needed!"
+  ];
+  
+  // Randomly add connectors and endings for natural flow
+  let enhanced = baseResponse;
+  
+  if (Math.random() > 0.7) {
+    const connector = connectors[Math.floor(Math.random() * connectors.length)];
+    enhanced = connector + enhanced.charAt(0).toLowerCase() + enhanced.slice(1);
+  }
+  
+  if (Math.random() > 0.6) {
+    const ending = endings[Math.floor(Math.random() * endings.length)];
+    enhanced += ending;
+  }
+  
+  return enhanced;
 }
 
 export function getVariedResponse(baseMessage: string, context?: any): string {
