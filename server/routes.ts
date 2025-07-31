@@ -867,16 +867,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const variableTokens = Math.floor(Math.random() * 1800) + 800; // 800-2600 range
             const maxTokens = baseTokens + variableTokens; // 2000 to 3800 total
 
-            // RANDOMIZED candidate count for more response variety
-            const candidateCount =
-              Math.random() > 0.5 ? 1 : Math.floor(Math.random() * 3) + 1; // 1-4 candidates
-
             return {
               temperature: Math.round(temperature * 100) / 100,
               topP: Math.round(topP * 100) / 100,
               topK,
               maxOutputTokens: maxTokens,
-              candidateCount,
               responseMimeType: "text/plain",
             };
           };
@@ -933,7 +928,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   topP: config.topP,
                   topK: config.topK,
                   maxTokens: config.maxOutputTokens,
-                  candidateCount: config.candidateCount || 1,
                 },
               );
               console.log(
