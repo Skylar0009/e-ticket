@@ -79,20 +79,52 @@ function extractChallanNumbers(text: string): string[] {
   return text.match(challanPattern) || [];
 }
 
-// Language detection helper
+// Enhanced language detection with strict rules
 function detectLanguage(text: string): 'english' | 'urdu' | 'roman_urdu' {
-  // Check for Urdu script characters
-  if (/[\u0600-\u06FF]/.test(text)) {
+  const cleanText = text.trim().toLowerCase();
+  
+  // Priority 1: Check for Urdu script characters (Unicode range for Arabic/Urdu)
+  if (/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text)) {
     return 'urdu';
   }
 
-  // Check for Roman Urdu indicators
-  const romanUrduIndicators = ['aap', 'main', 'kya', 'hai', 'karna', 'chahta', 'hun', 'karo', 'ke', 'se', 'mein', 'aur', 'yeh', 'woh'];
-  const lowerText = text.toLowerCase();
-  if (romanUrduIndicators.some(indicator => lowerText.includes(indicator))) {
+  // Priority 2: Enhanced Roman Urdu detection with more comprehensive indicators
+  const romanUrduIndicators = [
+    // Common Roman Urdu words
+    'aap', 'main', 'kya', 'hai', 'hain', 'karna', 'chahta', 'chahte', 'hun', 'hoon', 'karo', 
+    'ke', 'ki', 'ka', 'se', 'mein', 'me', 'aur', 'yeh', 'woh', 'is', 'us', 'jo', 'jis',
+    // Common phrases
+    'kaise', 'kaise hai', 'theek hai', 'nahi', 'nahin', 'bilkul', 'zaroor', 'shukriya', 'shukria',
+    'batao', 'bataye', 'dekho', 'dekhen', 'samjha', 'samjhe', 'gaya', 'gayi', 'tha', 'thi',
+    // Traffic/vehicle related Roman Urdu
+    'gaari', 'gari', 'challan', 'jurmana', 'paisa', 'rupay', 'ada', 'bharna', 'dispute', 'etraaz',
+    'galat', 'sahi', 'theek', 'problem', 'masla', 'help', 'madad', 'kaam', 'baat'
+  ];
+
+  // Count Roman Urdu indicators vs English words
+  const romanUrduMatches = romanUrduIndicators.filter(indicator => 
+    cleanText.includes(indicator.toLowerCase())
+  ).length;
+
+  // Enhanced English detection
+  const englishIndicators = [
+    'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had', 'her', 'was', 'one', 'our',
+    'have', 'this', 'will', 'been', 'call', 'who', 'did', 'get', 'may', 'him', 'old', 'see', 'now',
+    'way', 'could', 'people', 'than', 'first', 'been', 'call', 'who', 'oil', 'sit', 'now', 'find',
+    'long', 'down', 'day', 'did', 'get', 'come', 'made', 'may', 'part', 'want', 'raise', 'dispute',
+    'payment', 'fine', 'vehicle', 'challan', 'help', 'please', 'thank', 'thanks', 'sorry'
+  ];
+
+  const englishMatches = englishIndicators.filter(indicator => 
+    cleanText.includes(indicator.toLowerCase())
+  ).length;
+
+  // Decision logic with bias towards English for mixed content
+  if (romanUrduMatches > 0 && romanUrduMatches >= englishMatches) {
     return 'roman_urdu';
   }
 
+  // Default to English for pure English text, numbers, vehicle numbers, etc.
   return 'english';
 }
 
@@ -440,6 +472,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // If unauthorized access detected, immediately block and return security message
       if (unauthorizedAccessDetected) {
         const userLanguage = detectLanguage(message);
+        console.log(`🔒 Unauthorized access - Language: ${userLanguage}, Original message: "${message.substring(0, 50)}"`);
         let securityMessage = unauthorizedMessage;
 
         // Translate security message based on detected language
@@ -449,6 +482,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           securityMessage = "Privacy aur security policies ki wajah se main specified vehicle ya challan number ki information display nahi kar sakta, kyunke ye confidential hai.";
         }
 
+        console.log(`🔒 Security response in ${userLanguage}: "${securityMessage.substring(0, 50)}"`);
+        
         res.write(
           `data: ${JSON.stringify({ chunk: securityMessage, done: true, fullResponse: securityMessage })}\n\n`,
         );
@@ -732,17 +767,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
             conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps.\n\n";
           }
 
-          // CRITICAL: Language Detection and Response Language Enforcement
+          // CRITICAL: Enhanced Language Detection and Response Language Enforcement
           const userLanguage = detectLanguage(message);
+          console.log(`🌐 Language Detection Result: "${message.substring(0, 50)}" → ${userLanguage.toUpperCase()}`);
 
-          // Add strict language enforcement instruction
-          conversationContext += `\nCRITICAL LANGUAGE INSTRUCTION:
-User wrote in: ${userLanguage.toUpperCase()}
-YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
-- If user language is ENGLISH: Respond only in English
-- If user language is URDU: Respond only in Urdu script  
-- If user language is ROMAN_URDU: Respond only in Roman Urdu
-NEVER mix languages in your response!\n\n`;
+          // Add ultra-strict language enforcement instruction
+          conversationContext += `\n🚨 CRITICAL LANGUAGE ENFORCEMENT - ABSOLUTE REQUIREMENT:
+
+INPUT LANGUAGE DETECTED: ${userLanguage.toUpperCase()}
+OUTPUT LANGUAGE REQUIRED: ${userLanguage.toUpperCase()} ONLY
+
+STRICT LANGUAGE MATCHING RULES:
+- User input: "${message.substring(0, 100)}"
+- Detected as: ${userLanguage.toUpperCase()}
+- YOU MUST respond EXCLUSIVELY in: ${userLanguage.toUpperCase()}
+
+LANGUAGE-SPECIFIC INSTRUCTIONS:
+${userLanguage === 'english' ? `
+✅ ENGLISH RESPONSE REQUIRED:
+- Use standard English words and phrases
+- Example: "I can help you with the dispute process for your challan..."
+- NO Urdu words, NO Roman Urdu words
+` : userLanguage === 'urdu' ? `
+✅ URDU SCRIPT RESPONSE REQUIRED:
+- Use proper Urdu script: آپ کے چالان کے لیے میں مدد کر سکتا ہوں
+- NO English words, NO Roman Urdu
+` : `
+✅ ROMAN URDU RESPONSE REQUIRED:
+- Use Roman Urdu: "Aap ke challan ke liye main madad kar sakta hun"
+- NO English words, NO Urdu script
+`}
+
+⚠️ VIOLATION EXAMPLES TO AVOID:
+- English input → Urdu/Roman Urdu response ❌
+- Roman Urdu input → English/Urdu response ❌  
+- Urdu input → English/Roman Urdu response ❌
+- Mixed language responses ❌
+
+✅ CORRECT BEHAVIOR: Match user's exact language choice!
+\n\n`;
 
           // Add vehicle and challan context if provided
           if (currentVehicles.length > 0 && currentChallans.length > 0) {
