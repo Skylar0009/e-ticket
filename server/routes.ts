@@ -833,7 +833,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             contextData += `- Fine Amount: PKR ${challan.penalty}\n`;
             contextData += `- Location: ${challan.placeOfViolation}\n`;
             contextData += `- Date: ${challan.dueDate}\n`;
-            contextData += `- Status: ${challan.paid ? "PAID" : "UNPAID"}\n`;
+            contextData += `- Status: ${challan.paid ? "Paid" : "Unpaid"}\n`;
             contextData += `- Owner: ${challan.owner}\n`;
             contextData += `- Vehicle: ${challan.make} ${challan.year}\n\n`;
           });
@@ -939,7 +939,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.log(
                 `🎯 Response creativity level: ${config.temperature > 1.0 ? "MAXIMUM" : config.temperature > 0.85 ? "HIGH" : config.temperature > 0.7 ? "MEDIUM" : "STANDARD"}`,
               );
-              console.log(
+```
+        console.log(
                 `🎨 Conversation variety: ${config.topP > 0.9 ? "ULTRA-DIVERSE" : config.topP > 0.8 ? "HIGHLY-VARIED" : "VARIED"}`,
               );
               break;
@@ -1172,12 +1173,12 @@ VEHICLE OWNERSHIP SUMMARY:
             const userVehicles = await storage.getUserVehicles(user.id);
             if (userVehicles.length > 0) {
               userContextSummary += `- Owns ${userVehicles.length} registered vehicle(s): ${userVehicles.map(v => v.registrationNumber).join(', ')}\n`;
-              
+
               // Get quick challan summary for all vehicles
               let totalChallans = 0;
               let unpaidChallans = 0;
               let disputedChallans = 0;
-              
+
               for (const vehicle of userVehicles) {
                 try {
                   const vehicleChallans = await storage.getChallansByVehicleNumber(vehicle.registrationNumber);
@@ -1189,11 +1190,11 @@ VEHICLE OWNERSHIP SUMMARY:
                   console.log(`Skipping challan fetch for ${vehicle.registrationNumber}`);
                 }
               }
-              
+
               userContextSummary += `- Total challans across all vehicles: ${totalChallans}\n`;
               userContextSummary += `- Unpaid challans: ${unpaidChallans}\n`;
               userContextSummary += `- Active disputes: ${disputedChallans}\n`;
-              
+
               if (unpaidChallans > 0) {
                 userContextSummary += `⚠️ PRIORITY: User has ${unpaidChallans} unpaid challan(s) that need attention\n`;
               }
@@ -1206,6 +1207,13 @@ VEHICLE OWNERSHIP SUMMARY:
           } catch (error) {
             userContextSummary += `- Vehicle data temporarily unavailable\n`;
           }
+
+          const userName = user.fullName || 'there';
+          const primaryVehicle = currentVehicles.length > 0 ? currentVehicles[0] : 'vehicle';
+          const totalAmount = currentChallans.reduce((sum, challan) => sum + challan.penalty, 0);
+
+          userContextSummary += unpaidChallans > 0 ?
+            `Hi ${userName}! I can see your ${primaryVehicle} has an unpaid fine of PKR ${totalAmount}. Want to take care of that?` : `All your fines are paid up! Is this about a new challan?`;
 
           conversationContext += userContextSummary;
 
