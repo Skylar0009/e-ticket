@@ -293,22 +293,22 @@ export function getChallanStatusPrompt(challan: any): string {
   return statusInfo;
 }
 
-export function getConversationalResponse(queryType: string, challanData?: any): string {
-  // Expanded response arrays with more variety and natural language
+export function getConversationalResponse(queryType: string, challanData?: any, userContext?: any): string {
+  // Context-aware response generation with immediate user data integration
   const responses = {
     challan_inquiry: [
-      "Let me check what I can find for your vehicle...",
-      "I'm looking up your vehicle's challan details...",
-      "Give me a moment to pull up your records...",
-      "Let me see what's showing for your vehicle...",
-      "Checking your vehicle information now...",
-      "One sec, let me search for your vehicle...",
-      "Hmm, let me look this up for you...",
-      "I'll check our system for your vehicle details...",
-      "Looking through the records now...",
-      "Let me dig into your vehicle's history...",
-      "Pulling up your information right now...",
-      "Give me just a moment to find this..."
+      userContext?.vehicleNumber ? `Looking at your ${userContext.vehicleNumber}...` : "Let me check your vehicle records...",
+      userContext?.totalChallans ? `You have ${userContext.totalChallans} challan(s) - let me show you the details...` : "Checking your challan history...",
+      userContext?.unpaidAmount ? `I can see you have a PKR ${userContext.unpaidAmount} fine pending...` : "Reviewing your current challan status...",
+      challanData?.vehicleNumber ? `Your ${challanData.vehicleNumber} shows...` : "Looking through your vehicle data...",
+      userContext?.hasMultipleVehicles ? `Across your ${userContext.vehicleCount} vehicles, here's what I found...` : "Here's your challan information...",
+      "I found your vehicle records...",
+      userContext?.recentActivity ? "Based on your recent activity..." : "Let me pull up your latest information...",
+      challanData?.penalty ? `There's a PKR ${challanData.penalty} fine that needs attention...` : "Checking what needs your attention...",
+      userContext?.disputeHistory ? "Considering your previous disputes..." : "Looking at your account status...",
+      "Your driving record shows...",
+      userContext?.paymentHistory ? "I notice you've been good with payments..." : "Here's your current situation...",
+      challanData?.location ? `For the violation at ${challanData.location}...` : "Regarding your traffic violations..."
     ],
     payment_query: [
       "I can help you with payment processing",
@@ -339,18 +339,19 @@ export function getConversationalResponse(queryType: string, challanData?: any):
       "That's completely understandable - let's dispute this"
     ],
     greeting: [
-      "Hi there! How can I help you today?",
-      "Hello! What can I assist you with?",
-      "Good to see you! How may I help?",
-      "Hi! What brings you here today?",
-      "Hello! I'm here to help with your e-challan needs",
-      "Hey! What can I do for you?",
-      "Hi! How are you doing today?",
-      "Hello there! What's on your mind?",
-      "Good day! How can I assist?",
-      "Hi! Ready to help with whatever you need!",
-      "Hello! What e-challan questions do you have?",
-      "Hey there! How can I make your day easier?"
+      // Context-aware greetings - use user data immediately
+      "Hi {userName}! I can see you have {vehicleCount} vehicle(s) registered...",
+      "Hello {userName}! Your {primaryVehicle} has {challanStatus}...",
+      "Good to see you again! Last time we handled your {lastAction}...",
+      "Hi {userName}! I notice you have {unpaidCount} pending challan(s)...",
+      "Hello! Your {vehicleName} situation looks like...",
+      "Hey {userName}! Quick update on your vehicles...",
+      "Hi there! I can see your account has...",
+      "Hello {userName}! Ready to sort out your {currentIssue}?",
+      "Good day! Your driving record shows...",
+      "Hi! About your {recentVehicle} - let's get that handled...",
+      "Hello {userName}! Your challans need some attention...",
+      "Hey! I see you're back about your {vehicleIssue}..."
     ],
     confusion: [
       "I didn't quite catch that. Could you clarify?",
@@ -420,33 +421,64 @@ export function getRandomPersonalityTrait(): string {
 
 // Function to add natural conversation flow
 export function addConversationFlow(baseResponse: string, context?: any): string {
-  const connectors = [
-    "By the way, ", "Also, ", "Oh, and ", "Plus, ", "Additionally, ",
-    "Just so you know, ", "Quick note - ", "One more thing - "
+  const contextAwareConnectors = [
+    context?.userName ? `By the way ${context.userName}, ` : "By the way, ",
+    context?.hasUrgentIssue ? "More importantly, " : "Also, ",
+    context?.isReturnUser ? "Since we spoke before, " : "Oh, and ",
+    context?.hasMultipleIssues ? "Plus, " : "Additionally, ",
+    context?.needsAttention ? "Just so you know, " : "Quick note - ",
+    context?.hasGoodHistory ? "Given your good payment record, " : "One more thing - "
   ];
 
-  const endings = [
-    " Let me know if you need anything else!",
-    " Feel free to ask if you have questions!",
-    " I'm here if you need more help!",
-    " Just give me a shout if you need assistance!",
-    " Don't hesitate to reach out if needed!"
+  const contextAwareEndings = [
+    context?.hasUnpaidFines ? " Want to take care of those fines now?" : " Let me know if you need anything else!",
+    context?.hasDisputes ? " I'll keep you updated on your dispute status!" : " Feel free to ask if you have questions!",
+    context?.isFirstTime ? " I'm here to guide you through everything!" : " I'm here if you need more help!",
+    context?.hasUrgentAction ? " Should we handle that right away?" : " Just give me a shout if you need assistance!",
+    context?.paymentDue ? " The due date is coming up soon!" : " Don't hesitate to reach out if needed!",
+    context?.allResolved ? " Everything looks good on your account!" : " Happy to help anytime!"
   ];
 
-  // Randomly add connectors and endings for natural flow
+  // Use context-aware connectors and endings
   let enhanced = baseResponse;
 
   if (Math.random() > 0.7) {
-    const connector = connectors[Math.floor(Math.random() * connectors.length)];
+    const connector = contextAwareConnectors[Math.floor(Math.random() * contextAwareConnectors.length)];
     enhanced = connector + enhanced.charAt(0).toLowerCase() + enhanced.slice(1);
   }
 
   if (Math.random() > 0.6) {
-    const ending = endings[Math.floor(Math.random() * endings.length)];
+    const ending = contextAwareEndings[Math.floor(Math.random() * contextAwareEndings.length)];
     enhanced += ending;
   }
 
   return enhanced;
+}
+
+// New function for immediate context-driven responses
+export function generateContextualResponse(userContext: any, messageType: string): string {
+  const { userName, vehicleCount, unpaidChallans, disputedChallans, primaryVehicle, totalAmount } = userContext;
+
+  const contextualResponses = {
+    greeting: [
+      `Hi ${userName}! I can see your ${primaryVehicle} has ${unpaidChallans > 0 ? `${unpaidChallans} unpaid fine(s)` : 'no pending issues'}. What would you like to handle?`,
+      `Hello ${userName}! You've got ${vehicleCount} vehicle(s) registered and ${unpaidChallans > 0 ? `PKR ${totalAmount} in pending fines` : 'everything looks clear'}. How can I help?`,
+      `Hey ${userName}! Quick check - your account shows ${disputedChallans > 0 ? `${disputedChallans} active dispute(s)` : 'no active disputes'}. What brings you here today?`
+    ],
+    
+    general_inquiry: [
+      `Looking at your ${vehicleCount} vehicle(s), I can see ${unpaidChallans > 0 ? `you have ${unpaidChallans} unpaid challan(s) totaling PKR ${totalAmount}` : 'everything is up to date'}. What specific information do you need?`,
+      `Your ${primaryVehicle} ${unpaidChallans > 0 ? `has a PKR ${totalAmount} fine pending` : 'shows no pending issues'}. What would you like to know?`
+    ],
+
+    payment_context: [
+      unpaidChallans > 0 ? `I can see you have PKR ${totalAmount} in unpaid fines across ${unpaidChallans} challan(s). Ready to pay these now?` : `All your fines are paid up! Is this about a new challan?`,
+      unpaidChallans > 1 ? `You've got ${unpaidChallans} unpaid challans totaling PKR ${totalAmount}. Want to pay them all together or one by one?` : `Your ${primaryVehicle} has a PKR ${totalAmount} fine. Shall we process the payment?`
+    ]
+  };
+
+  const responses = contextualResponses[messageType as keyof typeof contextualResponses] || contextualResponses.general_inquiry;
+  return responses[Math.floor(Math.random() * responses.length)];
 }
 
 export function getVariedResponse(baseMessage: string, context?: any): string {

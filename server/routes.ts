@@ -1151,39 +1151,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
 
-          // Build conversation context using ONLY the database system prompt with variety instructions
+          // Build conversation context using ONLY the database system prompt with IMMEDIATE user context integration
           let conversationContext = systemPrompt + "\n\n";
 
-          // Add dynamic response variety instructions
+          // IMMEDIATE USER CONTEXT INTEGRATION - Build rich user profile from the start
+          let userContextSummary = `
+🔥 IMMEDIATE USER CONTEXT (USE THIS FROM FIRST RESPONSE):
+
+USER PROFILE:
+- CNIC: ${user.cnic}
+- User ID: ${user.id}
+- Full Name: ${user.fullName || 'Not provided'}
+- Phone: ${user.phoneNumber || 'Not provided'}
+
+VEHICLE OWNERSHIP SUMMARY:
+`;
+
+          // Get user's vehicle summary for immediate context
+          try {
+            const userVehicles = await storage.getUserVehicles(user.id);
+            if (userVehicles.length > 0) {
+              userContextSummary += `- Owns ${userVehicles.length} registered vehicle(s): ${userVehicles.map(v => v.registrationNumber).join(', ')}\n`;
+              
+              // Get quick challan summary for all vehicles
+              let totalChallans = 0;
+              let unpaidChallans = 0;
+              let disputedChallans = 0;
+              
+              for (const vehicle of userVehicles) {
+                try {
+                  const vehicleChallans = await storage.getChallansByVehicleNumber(vehicle.registrationNumber);
+                  const userChallans = vehicleChallans.filter(c => c.cnic === user.cnic);
+                  totalChallans += userChallans.length;
+                  unpaidChallans += userChallans.filter(c => !c.paid && !c.disputeRaised).length;
+                  disputedChallans += userChallans.filter(c => c.disputeRaised).length;
+                } catch (e) {
+                  console.log(`Skipping challan fetch for ${vehicle.registrationNumber}`);
+                }
+              }
+              
+              userContextSummary += `- Total challans across all vehicles: ${totalChallans}\n`;
+              userContextSummary += `- Unpaid challans: ${unpaidChallans}\n`;
+              userContextSummary += `- Active disputes: ${disputedChallans}\n`;
+              
+              if (unpaidChallans > 0) {
+                userContextSummary += `⚠️ PRIORITY: User has ${unpaidChallans} unpaid challan(s) that need attention\n`;
+              }
+              if (disputedChallans > 0) {
+                userContextSummary += `📋 NOTE: User has ${disputedChallans} active dispute(s) in progress\n`;
+              }
+            } else {
+              userContextSummary += `- No vehicles registered yet (guide them to add vehicles if they mention any)\n`;
+            }
+          } catch (error) {
+            userContextSummary += `- Vehicle data temporarily unavailable\n`;
+          }
+
+          conversationContext += userContextSummary;
+
+          // Enhanced response variety instructions with IMMEDIATE personalization
           const responseVarietyPrompt = `
-🎭 CRITICAL RESPONSE HUMANIZATION REQUIREMENTS:
+🎯 IMMEDIATE PERSONALIZATION REQUIREMENTS:
 
-CONVERSATION VARIETY MANDATES:
-- Use different greeting styles: "Hi there!", "Hello!", "Hey!", "Good to see you!", etc.
-- Vary acknowledgments: "I see", "Got it", "Understood", "Makes sense", "Alright", "Sure thing"
-- Change confirmation phrases: "Is this correct?", "Does this look right?", "Sound good?", "All set?"
-- Use different closing styles: "Drive safely!", "Stay safe!", "Take care!", "Have a good day!"
+FROM FIRST MESSAGE:
+- Address user by name if available: "${user.fullName || 'there'}"
+- Reference their specific vehicles immediately if relevant
+- Mention their current situation (paid/unpaid challans) naturally
+- Skip generic greetings - be specific and helpful
 
-RESPONSE PERSONALITY INJECTION:
-- Show genuine human emotions and reactions
-- Use conversational fillers naturally: "Let me see...", "One moment...", "Hmm, let me check..."
-- Express empathy: "I understand your concern", "That must be frustrating", "No worries at all"
-- Be encouraging: "Great choice!", "Perfect!", "Excellent!", "That's sorted!", "All done!"
+CONVERSATIONAL ADAPTATION:
+- If user asks about "my challan" → immediately reference their specific vehicles
+- If user says "dispute" → check their actual dispute history first
+- If user asks "payment" → reference their actual unpaid amounts
+- NO generic responses like "I can help with..." - be specific to THEIR situation
 
-LANGUAGE DYNAMISM:
-- Vary sentence structures and lengths
-- Use contractions naturally: "you're", "I'll", "that's", "we'll"
-- Mix formal and casual tones appropriately
-- Avoid repetitive phrasing across responses
+CONTEXT-DRIVEN RESPONSES:
+- Start with what you KNOW about them: "I can see you have a ${currentVehicles.length > 0 ? currentVehicles[0] : 'vehicle'} registered..."
+- Reference actual data: "Your ${currentVehicles[0]} has a PKR ${currentChallans[0]?.penalty} fine..."
+- Be proactive: "I notice you have an unpaid fine - would you like to handle that?"
 
-CONTEXTUAL AWARENESS:
-- Reference previous conversation points naturally
-- Show memory of user preferences and history
-- Adapt tone based on user's emotional state
-- Build on established rapport
+🚨 BANNED PHRASES (Never use these templated responses):
+- "How can I help you today?"
+- "What can I assist you with?"
+- "I'm here to help with your e-challan needs"
+- "Let me know if you need anything"
+- "Based on the information provided"
+- Any generic, non-specific opening
 
-🚨 ABSOLUTE PROHIBITION: Never use template-like, robotic, or scripted language patterns.
-Every response must feel like it's coming from a real, helpful person who genuinely cares.
+✅ GOOD EXAMPLES:
+- "Hi ${user.fullName}! I can see your ${vehicleNumber} has an unpaid fine of PKR ${amount}. Want to take care of that?"
+- "Looking at your account, you've got 2 vehicles registered and one pending payment."
+- "I notice you raised a dispute for your ${vehicleNumber} last week - it's still under review."
+
+IMMEDIATE ACTION-ORIENTED:
+- Always offer specific next steps based on their actual situation
+- Reference real numbers, dates, and vehicle details from the start
+- Make it feel like you're already familiar with their account
 `;
 
           conversationContext += responseVarietyPrompt;
@@ -1309,38 +1372,79 @@ ${
 ✅ CORRECT BEHAVIOR: Match user's exact language choice!
 \n\n`;
 
-          // Add vehicle and challan context if provided
+          // Add vehicle and challan context if provided, with enhanced user context
           if (currentVehicles.length > 0 && currentChallans.length > 0) {
+            conversationContext += `
+🎯 CURRENT SESSION CONTEXT:
+`;
             if (currentVehicles.length === 1) {
-              conversationContext += `User Information - Vehicle: ${currentVehicles[0]}`;
+              conversationContext += `Active Vehicle: ${currentVehicles[0]} (selected by user)\n`;
             } else {
-              conversationContext += `User Information - Vehicles: ${currentVehicles.join(", ")} (${currentVehicles.length} vehicles)`;
+              conversationContext += `Active Vehicles: ${currentVehicles.join(", ")} (${currentVehicles.length} vehicles selected)\n`;
             }
 
-            conversationContext += `
-Total Challans Found: ${currentChallans.length}
+            conversationContext += `Total Challans in Context: ${currentChallans.length}\n\n`;
 
-Challan Details:
-`;
+            // Organize challans with immediate actionable context
+            const unpaidChallans = currentChallans.filter((c: any) => !c.paid && !c.disputeRaised);
+            const paidChallans = currentChallans.filter((c: any) => c.paid);
+            const disputedChallans = currentChallans.filter((c: any) => c.disputeRaised);
 
+            if (unpaidChallans.length > 0) {
+              conversationContext += `⚠️ ACTIONABLE - ${unpaidChallans.length} UNPAID CHALLAN(S):\n`;
+              unpaidChallans.forEach((challan: any, index: number) => {
+                conversationContext += `${index + 1}. ${challan.vehicleNumber} - ${challan.challanNo} - PKR ${challan.penalty} (${challan.violationType})\n`;
+              });
+              conversationContext += `💡 Suggest immediate payment or dispute options\n\n`;
+            }
+
+            if (disputedChallans.length > 0) {
+              conversationContext += `📋 DISPUTED CHALLAN(S) - ${disputedChallans.length}:\n`;
+              disputedChallans.forEach((challan: any, index: number) => {
+                conversationContext += `${index + 1}. ${challan.vehicleNumber} - ${challan.challanNo} - Status: ${challan.disputeStatus}\n`;
+              });
+              conversationContext += `💡 Provide dispute status updates\n\n`;
+            }
+
+            if (paidChallans.length > 0) {
+              conversationContext += `✅ RESOLVED - ${paidChallans.length} PAID CHALLAN(S):\n`;
+              paidChallans.forEach((challan: any, index: number) => {
+                conversationContext += `${index + 1}. ${challan.vehicleNumber} - ${challan.challanNo} - PAID\n`;
+              });
+              conversationContext += `💡 Acknowledge good payment history\n\n`;
+            }
+
+            // Detailed breakdown for AI reference
+            conversationContext += `DETAILED CHALLAN DATA FOR REFERENCE:\n`;
             currentChallans.forEach((challan: any, index: number) => {
               conversationContext += `
-Challan ${index + 1}:
-- Vehicle: ${challan.vehicleNumber || currentVehicles[0]}
-- Challan Number: ${challan.challanNo}
-- Violation: ${challan.violationType}
-- Fine Amount: PKR ${challan.penalty}
+Challan ${index + 1} [${challan.vehicleNumber}]:
+- ID: ${challan.challanNo}
+- Type: ${challan.violationType}
+- Amount: PKR ${challan.penalty}
 - Location: ${challan.placeOfViolation}
 - Date: ${challan.dueDate}
 - Status: ${challan.paid ? "PAID" : "UNPAID"}
+- Disputed: ${challan.disputeRaised ? challan.disputeStatus : "No"}
 - Owner: ${challan.owner}
-- Vehicle Details: ${challan.make} ${challan.year}
-
+- Vehicle: ${challan.make} ${challan.year}
 `;
             });
           } else {
-            conversationContext +=
-              "No specific vehicle/challan information provided.\n\n";
+            // Even without specific vehicle context, provide user overview
+            conversationContext += `
+🎯 GENERAL USER CONTEXT - NO SPECIFIC VEHICLE SELECTED:
+- User has access to their registered vehicles
+- Respond based on user's general inquiry
+- If they mention vehicles/challans, guide them to select specific vehicle first
+- Reference their account status naturally
+- Avoid generic responses - be conversational and helpful
+
+💡 PROACTIVE APPROACH: 
+- If user asks general questions, offer to show their specific vehicle data
+- Suggest they select a vehicle if asking about challans
+- Be naturally helpful without being pushy
+`;
           }
 
           if (history && history.length > 0) {
