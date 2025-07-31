@@ -340,18 +340,18 @@ export function getConversationalResponse(queryType: string, challanData?: any, 
     ],
     greeting: [
       // Context-aware greetings - use user data immediately
-      "Hi {userName}! I can see you have {vehicleCount} vehicle(s) registered...",
-      "Hello {userName}! Your {primaryVehicle} has {challanStatus}...",
-      "Good to see you again! Last time we handled your {lastAction}...",
-      "Hi {userName}! I notice you have {unpaidCount} pending challan(s)...",
-      "Hello! Your {vehicleName} situation looks like...",
-      "Hey {userName}! Quick update on your vehicles...",
-      "Hi there! I can see your account has...",
-      "Hello {userName}! Ready to sort out your {currentIssue}?",
-      "Good day! Your driving record shows...",
-      "Hi! About your {recentVehicle} - let's get that handled...",
-      "Hello {userName}! Your challans need some attention...",
-      "Hey! I see you're back about your {vehicleIssue}..."
+      "Hi there! I can see you have registered vehicle(s)...",
+      "Hello! Your vehicles show current activity...",
+      "Good to see you again! Let me check your latest status...",
+      "Hi! I notice you have pending challan(s)...",
+      "Hello! Your vehicle situation looks like...",
+      "Hey! Quick update on your vehicles...",
+      "Hi there! I can see your account has activity...",
+      "Hello! Ready to sort out your vehicle issues?",
+      "Good day! Your driving record shows activity...",
+      "Hi! About your recent vehicle - let's get that handled...",
+      "Hello! Your challans need some attention...",
+      "Hey! I see you're back about your vehicle issues..."
     ],
     confusion: [
       "I didn't quite catch that. Could you clarify?",
@@ -457,7 +457,14 @@ export function addConversationFlow(baseResponse: string, context?: any): string
 
 // New function for immediate context-driven responses
 export function generateContextualResponse(userContext: any, messageType: string): string {
-  const { userName, vehicleCount, unpaidChallans, disputedChallans, primaryVehicle, totalAmount } = userContext;
+  const { 
+    userName = 'there', 
+    vehicleCount = 0, 
+    unpaidChallans = 0, 
+    disputedChallans = 0, 
+    primaryVehicle = 'vehicle', 
+    totalAmount = 0 
+  } = userContext || {};
 
   const contextualResponses = {
     greeting: [
