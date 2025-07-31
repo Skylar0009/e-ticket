@@ -615,25 +615,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const systemPrompt = await storage.getSystemPrompt();
           console.log("Using system prompt from database:", systemPrompt.substring(0, 100) + "...");
 
-          // Enhanced Gemini model configuration with dynamic hyperparameters for variety
+          // ULTRA-ENHANCED Gemini model configuration with maximum hyperparameter variety for humanized responses
           const getRandomConfig = () => {
-            // Dynamic temperature for response variety (0.7-1.0 range for more creativity)
-            const temperature = Math.random() * 0.3 + 0.7; // 0.7 to 1.0
+            // EXPANDED temperature range for maximum creativity and variety (0.6-1.2 range)
+            const temperature = Math.random() * 0.6 + 0.6; // 0.6 to 1.2 for more diversity
             
-            // Dynamic topP for nucleus sampling variety
-            const topP = Math.random() * 0.15 + 0.85; // 0.85 to 1.0
+            // WIDER topP range for nucleus sampling diversity
+            const topP = Math.random() * 0.25 + 0.75; // 0.75 to 1.0 for broader token selection
             
-            // Dynamic topK for token selection variety
-            const topK = Math.floor(Math.random() * 20) + 30; // 30 to 50
+            // LARGER topK range for token selection variety
+            const topK = Math.floor(Math.random() * 40) + 20; // 20 to 60 for more choice diversity
             
-            // Varied max tokens based on conversation context
-            const maxTokens = Math.floor(Math.random() * 1000) + 1500; // 1500 to 2500
+            // DYNAMIC max tokens with conversation-aware scaling
+            const baseTokens = 1200;
+            const variableTokens = Math.floor(Math.random() * 1800) + 800; // 800-2600 range
+            const maxTokens = baseTokens + variableTokens; // 2000 to 3800 total
+            
+            // RANDOMIZED candidate count for more response variety
+            const candidateCount = Math.random() > 0.5 ? 1 : Math.floor(Math.random() * 3) + 1; // 1-4 candidates
             
             return {
               temperature: Math.round(temperature * 100) / 100,
               topP: Math.round(topP * 100) / 100,
               topK,
               maxOutputTokens: maxTokens,
+              candidateCount,
               responseMimeType: "text/plain",
             };
           };
@@ -683,13 +689,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
               });
               modelUsed = name;
               modelConfig = config;
-              console.log(`✅ Using ${name} with dynamic hyperparameters:`, {
+              console.log(`✅ Using ${name} with ULTRA-DYNAMIC hyperparameters:`, {
                 temperature: config.temperature,
                 topP: config.topP, 
                 topK: config.topK,
-                maxTokens: config.maxOutputTokens
+                maxTokens: config.maxOutputTokens,
+                candidateCount: config.candidateCount || 1
               });
-              console.log(`🎯 Response variety level: ${config.temperature > 0.85 ? 'HIGH' : config.temperature > 0.75 ? 'MEDIUM' : 'LOW'}`);
+              console.log(`🎯 Response creativity level: ${config.temperature > 1.0 ? 'MAXIMUM' : config.temperature > 0.85 ? 'HIGH' : config.temperature > 0.7 ? 'MEDIUM' : 'STANDARD'}`);
+              console.log(`🎨 Conversation variety: ${config.topP > 0.9 ? 'ULTRA-DIVERSE' : config.topP > 0.8 ? 'HIGHLY-VARIED' : 'VARIED'}`);
               break;
             } catch (modelError) {
               console.log(`Model ${name} not available, trying next...`);
@@ -891,19 +899,44 @@ Every response must feel like it's coming from a real, helpful person who genuin
             conversationContext += "\n";
           }
 
-          // Add dynamic personality instruction based on conversation context
-          const { getRandomPersonalityTrait } = await import("./humanized-prompts");
+          // Add ULTRA-DYNAMIC personality instruction based on conversation context
+          const { getRandomPersonalityTrait, getConversationalMood, getResponseStyle } = await import("./humanized-prompts");
           const personalityTrait = getRandomPersonalityTrait();
-          conversationContext += `🎭 CONVERSATION PERSONALITY: Focus on ${personalityTrait} while maintaining professionalism.\n\n`;
+          const conversationalMood = getConversationalMood();
+          const responseStyle = getResponseStyle();
+          
+          conversationContext += `🎭 DYNAMIC CONVERSATION PERSONALITY CONFIG:
+Primary Trait: ${personalityTrait}
+Conversational Mood: ${conversationalMood}
+Response Style: ${responseStyle}
+Communication Approach: Blend these elements naturally while maintaining helpfulness and professionalism.
 
-          // Add special instructions for recent actions
+🎯 CONVERSATION GOALS FOR THIS RESPONSE:
+- Make the user feel heard and understood
+- Provide helpful information in a natural, human way
+- Show personality and genuine care
+- Avoid any hint of robotic or templated language
+- Create a positive, engaging interaction experience
+\n\n`;
+
+          // Add special instructions for recent actions with humanized approach
           if (paymentProcessedInThisRequest) {
-            conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment.\n\n";
+            conversationContext += "IMPORTANT: A payment was just successfully processed! Show genuine excitement and satisfaction about helping them complete this. Generate a unique receipt number and celebrate the successful resolution in a natural, human way.\n\n";
           }
 
           if (disputeSubmittedInThisRequest) {
-            conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps.\n\n";
+            conversationContext += "IMPORTANT: A dispute was just successfully submitted! Show empathy for their situation and genuine care about helping them through this process. Acknowledge the successful submission with understanding and provide reassuring next steps.\n\n";
           }
+
+          // Add variety tracking for response patterns
+          const responseVarietyInstructions = `
+🎨 RESPONSE VARIETY TRACKING:
+- This is response #${Math.floor(Math.random() * 1000) + 1} in today's conversations
+- Avoid common phrases from typical AI responses
+- Use fresh language patterns and expressions
+- Make this response uniquely conversational and human
+- Show personality variations that feel natural and authentic
+\n\n`;
 
           // CRITICAL: Enhanced Language Detection and Response Language Enforcement
           const userLanguage = detectLanguage(message);

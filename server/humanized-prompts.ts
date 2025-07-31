@@ -414,7 +414,7 @@ export function getRandomPersonalityTrait(): string {
     "using warm, conversational tone",
     "being supportive and non-judgmental"
   ];
-  
+
   return traits[Math.floor(Math.random() * traits.length)];
 }
 
@@ -424,7 +424,7 @@ export function addConversationFlow(baseResponse: string, context?: any): string
     "By the way, ", "Also, ", "Oh, and ", "Plus, ", "Additionally, ",
     "Just so you know, ", "Quick note - ", "One more thing - "
   ];
-  
+
   const endings = [
     " Let me know if you need anything else!",
     " Feel free to ask if you have questions!",
@@ -432,20 +432,20 @@ export function addConversationFlow(baseResponse: string, context?: any): string
     " Just give me a shout if you need assistance!",
     " Don't hesitate to reach out if needed!"
   ];
-  
+
   // Randomly add connectors and endings for natural flow
   let enhanced = baseResponse;
-  
+
   if (Math.random() > 0.7) {
     const connector = connectors[Math.floor(Math.random() * connectors.length)];
     enhanced = connector + enhanced.charAt(0).toLowerCase() + enhanced.slice(1);
   }
-  
+
   if (Math.random() > 0.6) {
     const ending = endings[Math.floor(Math.random() * endings.length)];
     enhanced += ending;
   }
-  
+
   return enhanced;
 }
 
