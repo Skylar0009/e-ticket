@@ -467,13 +467,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.log(`✅ Access granted for challan ${challanNo}`);
             }
           } else {
-            // If no current vehicle, check if user owns any vehicle with this challan
-            const challanData = await getChallanByVehicleNumber(""); // We'll need to modify this
-            // For now, block access to challan numbers without vehicle context
-            unauthorizedAccessDetected = true;
-            unauthorizedMessage = "Due to privacy and security policies I cannot display challan information for the specified challan number, because it's confidential.";
-            console.log(`🚫 Access denied for challan ${challanNo}: no vehicle context`);
-            break;
+            // If no current vehicle, check if user owns any vehicle with this challan number
+            console.log(`🔍 No vehicle context, checking if user owns challan ${challanNo}`);
+            
+            // Get the challan by number and check CNIC ownership
+            const challanOwnership = await storage.getChallanByNumber(challanNo);
+            
+            if (!challanOwnership) {
+              unauthorizedAccessDetected = true;
+              unauthorizedMessage = "Due to privacy and security policies I cannot display challan information for the specified challan number, because it's confidential.";
+              console.log(`🚫 Access denied for challan ${challanNo}: challan not found`);
+              break;
+            }
+
+            // Check if user's CNIC matches the challan owner's CNIC
+            if (challanOwnership.cnic !== user.cnic) {
+              unauthorizedAccessDetected = true;
+              unauthorizedMessage = "Due to privacy and security policies I cannot display challan information for the specified challan number, because it's confidential.";
+              console.log(`🚫 Access denied for challan ${challanNo}: CNIC mismatch - User: ${user.cnic}, Owner: ${challanOwnership.cnic}`);
+              break;
+            }
+
+            // Check if the vehicle is in user's registered list
+            const userVehicles = await storage.getUserVehicles(user.id);
+            const isVehicleRegistered = userVehicles.some(v => 
+              v.registrationNumber.trim().toUpperCase() === challanOwnership.vehicleNumber.trim().toUpperCase()
+            );
+
+            if (!isVehicleRegistered) {
+              unauthorizedAccessDetected = true;
+              unauthorizedMessage = "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle.";
+              console.log(`🚫 Access denied for challan ${challanNo}: vehicle ${challanOwnership.vehicleNumber} not in user's registered list`);
+              break;
+            }
+
+            console.log(`✅ Access granted for challan ${challanNo} - Vehicle: ${challanOwnership.vehicleNumber}`);
           }
         }
       }

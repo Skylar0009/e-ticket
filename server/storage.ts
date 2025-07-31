@@ -22,6 +22,7 @@ export interface IStorage {
   updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
   getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]>;
   getChallanById(challanId: number): Promise<Challan | undefined>;
+  getChallanByNumber(challanNumber: string): Promise<Challan | undefined>;
   getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null>;
   checkVehicleExists(vehicleNumber: string): Promise<boolean>;
 }
@@ -119,6 +120,10 @@ export class MemStorage implements IStorage {
   }
 
   async getChallanById(challanId: number): Promise<Challan | undefined> {
+    return undefined;
+  }
+
+  async getChallanByNumber(challanNumber: string): Promise<Challan | undefined> {
     return undefined;
   }
 
@@ -438,6 +443,29 @@ export class DatabaseStorage implements IStorage {
       return challan;
     } catch (error) {
       console.error('Error getting challan by ID:', error);
+      throw new Error('Failed to get challan');
+    }
+  }
+
+  async getChallanByNumber(challanNumber: string): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+      console.log(`🔍 Looking up challan by number: ${challanNumber}`);
+      
+      const [challan] = await db.select()
+        .from(challans)
+        .where(eq(challans.challanNo, challanNumber.trim()))
+        .limit(1);
+      
+      if (challan) {
+        console.log(`✅ Found challan ${challanNumber}: Vehicle ${challan.vehicleNumber}, Owner CNIC: ${challan.cnic}`);
+      } else {
+        console.log(`❌ Challan ${challanNumber} not found in database`);
+      }
+      
+      return challan;
+    } catch (error) {
+      console.error('Error getting challan by number:', error);
       throw new Error('Failed to get challan');
     }
   }
