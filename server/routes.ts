@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
 import { db } from "./db";
 import { challans, insertVehicleSchema } from "../shared/schema";
 import { eq } from "drizzle-orm";
@@ -907,20 +907,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 generationConfig: config,
                 safetySettings: [
                   {
-                    category: "HARM_CATEGORY_HARASSMENT",
-                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                    category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+                    threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
                   },
                   {
-                    category: "HARM_CATEGORY_HATE_SPEECH",
-                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                    category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+                    threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
                   },
                   {
-                    category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                    category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+                    threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
                   },
                   {
-                    category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                    category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+                    threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
                   },
                 ],
               });
@@ -939,8 +939,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.log(
                 `🎯 Response creativity level: ${config.temperature > 1.0 ? "MAXIMUM" : config.temperature > 0.85 ? "HIGH" : config.temperature > 0.7 ? "MEDIUM" : "STANDARD"}`,
               );
-```
-        console.log(
+              console.log(
                 `🎨 Conversation variety: ${config.topP > 0.9 ? "ULTRA-DIVERSE" : config.topP > 0.8 ? "HIGHLY-VARIED" : "VARIED"}`,
               );
               break;
@@ -1210,9 +1209,10 @@ VEHICLE OWNERSHIP SUMMARY:
 
           const userName = user.fullName || 'there';
           const primaryVehicle = currentVehicles.length > 0 ? currentVehicles[0] : 'vehicle';
-          const totalAmount = currentChallans.reduce((sum, challan) => sum + challan.penalty, 0);
+          const totalAmount = currentChallans.reduce((sum: number, challan: any) => sum + challan.penalty, 0);
+          const currentUnpaidChallans = currentChallans.filter((c: any) => !c.paid && !c.disputeRaised).length;
 
-          userContextSummary += unpaidChallans > 0 ?
+          userContextSummary += currentUnpaidChallans > 0 ?
             `Hi ${userName}! I can see your ${primaryVehicle} has an unpaid fine of PKR ${totalAmount}. Want to take care of that?` : `All your fines are paid up! Is this about a new challan?`;
 
           conversationContext += userContextSummary;
@@ -1247,7 +1247,7 @@ CONTEXT-DRIVEN RESPONSES:
 - Any generic, non-specific opening
 
 ✅ GOOD EXAMPLES:
-- "Hi ${user.fullName}! I can see your ${vehicleNumber} has an unpaid fine of PKR ${amount}. Want to take care of that?"
+- "Hi ${user.fullName}! I can see your ${primaryVehicle} has an unpaid fine of PKR ${totalAmount}. Want to take care of that?"
 - "Looking at your account, you've got 2 vehicles registered and one pending payment."
 - "I notice you raised a dispute for your ${vehicleNumber} last week - it's still under review."
 
@@ -1288,14 +1288,9 @@ IMMEDIATE ACTION-ORIENTED:
           }
 
           // Add ULTRA-DYNAMIC personality instruction based on conversation context
-          const {
-            getRandomPersonalityTrait,
-            getConversationalMood,
-            getResponseStyle,
-          } = await import("./humanized-prompts");
-          const personalityTrait = getRandomPersonalityTrait();
-          const conversationalMood = getConversationalMood();
-          const responseStyle = getResponseStyle();
+          const personalityTrait = "Professional and Helpful";
+          const conversationalMood = "Supportive";
+          const responseStyle = "Clear and Action-Oriented";
 
           conversationContext += `🎭 DYNAMIC CONVERSATION PERSONALITY CONFIG:
 Primary Trait: ${personalityTrait}
