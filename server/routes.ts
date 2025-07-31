@@ -73,6 +73,12 @@ function extractVehicleNumbers(text: string): string[] {
   return text.match(vehiclePattern) || [];
 }
 
+// Challan number detection helper
+function extractChallanNumbers(text: string): string[] {
+  const challanPattern = /\b\d{8,10}\b/g;
+  return text.match(challanPattern) || [];
+}
+
 // Language detection helper
 function detectLanguage(text: string): 'english' | 'urdu' | 'roman_urdu' {
   // Check for Urdu script characters
@@ -362,19 +368,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "Cache-Control");
 
-      // CRITICAL: Vehicle number detection and immediate access control
+      // CRITICAL: Vehicle number and challan number detection
       const detectedVehicles = extractVehicleNumbers(message);
+      const detectedChallans = extractChallanNumbers(message);
 
-      console.log(`🔍 Vehicle Detection:`, {
+      console.log(`🔍 Detection Results:`, {
         message: message.substring(0, 100),
         detectedVehicles,
+        detectedChallans,
         currentVehicle: vehicleNumber
       });
 
-      // Check if user mentioned any vehicle numbers directly
-      let unauthorizedVehicleDetected = false;
+      // Check if user mentioned any vehicle numbers or challan numbers directly
+      let unauthorizedAccessDetected = false;
       let unauthorizedMessage = "";
 
+      // Check vehicle numbers
       if (detectedVehicles.length > 0) {
         for (const detected of detectedVehicles) {
           // Skip if it's the same as current vehicle
@@ -388,28 +397,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const accessCheck = await checkVehicleAccessControl(user.cnic, user.id, detected);
 
           if (!accessCheck.authorized) {
-            unauthorizedVehicleDetected = true;
+            unauthorizedAccessDetected = true;
             unauthorizedMessage = accessCheck.message!;
             console.log(`🚫 Access denied for vehicle ${detected}: ${accessCheck.reason}`);
             break;
           } else {
             console.log(`✅ Access granted for vehicle ${detected}`);
-            // If vehicle is authorized and different from current, we could auto-switch here
-            // For now, we'll let the AI handle the switch through conversation context
           }
         }
       }
 
-      // If unauthorized vehicle detected, immediately block and return security message
-      if (unauthorizedVehicleDetected) {
+      // Check challan numbers if no vehicle violation found
+      if (!unauthorizedAccessDetected && detectedChallans.length > 0) {
+        for (const challanNo of detectedChallans) {
+          console.log(`🔒 Checking access for detected challan: ${challanNo}`);
+
+          // If we have a current vehicle, verify challan belongs to it and user
+          if (vehicleNumber) {
+            const { verifyChallanAccess } = await import("./vehicle-verification");
+            const challanCheck = await verifyChallanAccess(user.cnic, vehicleNumber, challanNo);
+
+            if (!challanCheck.authorized) {
+              unauthorizedAccessDetected = true;
+              unauthorizedMessage = challanCheck.message!;
+              console.log(`🚫 Access denied for challan ${challanNo}: ${challanCheck.debug?.reason}`);
+              break;
+            } else {
+              console.log(`✅ Access granted for challan ${challanNo}`);
+            }
+          } else {
+            // If no current vehicle, check if user owns any vehicle with this challan
+            const challanData = await getChallanByVehicleNumber(""); // We'll need to modify this
+            // For now, block access to challan numbers without vehicle context
+            unauthorizedAccessDetected = true;
+            unauthorizedMessage = "Due to privacy and security policies I cannot display challan information for the specified challan number, because it's confidential.";
+            console.log(`🚫 Access denied for challan ${challanNo}: no vehicle context`);
+            break;
+          }
+        }
+      }
+
+      // If unauthorized access detected, immediately block and return security message
+      if (unauthorizedAccessDetected) {
         const userLanguage = detectLanguage(message);
         let securityMessage = unauthorizedMessage;
 
         // Translate security message based on detected language
         if (userLanguage === 'urdu') {
-          securityMessage = "پرائیویسی اور سیکیورٹی پالیسیوں کی وجہ سے میں مخصوص گاڑی کی چالان کی معلومات دکھا نہیں سکتا، کیونکہ یہ خفیہ ہے۔";
+          securityMessage = "پرائیویسی اور سیکیورٹی پالیسیوں کی وجہ سے میں مخصوص گاڑی یا چالان نمبر کی معلومات دکھا نہیں سکتا، کیونکہ یہ خفیہ ہے۔";
         } else if (userLanguage === 'roman_urdu') {
-          securityMessage = "Privacy aur security policies ki wajah se main specified vehicle ki challan information display nahi kar sakta, kyunke ye confidential hai.";
+          securityMessage = "Privacy aur security policies ki wajah se main specified vehicle ya challan number ki information display nahi kar sakta, kyunke ye confidential hai.";
         }
 
         res.write(
