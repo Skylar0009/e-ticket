@@ -142,7 +142,16 @@ async function validateDisputeReason(reason: string, challan: any): Promise<bool
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-pro" });
+    const model = genAI.getGenerativeModel({ 
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        temperature: 0.3,
+        topP: 0.7,
+        topK: 20,
+        maxOutputTokens: 100,
+        responseMimeType: "text/plain",
+      }
+    });
     const validationPrompt = `
 You are validating a dispute reason for a traffic challan. Determine if the reason is valid and relevant.
 
@@ -578,22 +587,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const systemPrompt = await storage.getSystemPrompt();
           console.log("Using system prompt from database:", systemPrompt.substring(0, 100) + "...");
 
-          // Try different models as fallbacks
-          const models = [
-            "gemini-2.5-flash",
-            "gemini-1.5-flash",
-            "gemini-1.5-pro",
+          // Enhanced Gemini model configuration with hyperparameters
+          const modelConfigs = [
+            {
+              name: "gemini-2.5-flash",
+              config: {
+                temperature: 0.8,
+                topP: 0.9,
+                topK: 40,
+                maxOutputTokens: 2048,
+                responseMimeType: "text/plain",
+              }
+            },
+            {
+              name: "gemini-1.5-flash",
+              config: {
+                temperature: 0.7,
+                topP: 0.85,
+                topK: 35,
+                maxOutputTokens: 1800,
+                responseMimeType: "text/plain",
+              }
+            },
+            {
+              name: "gemini-1.5-pro",
+              config: {
+                temperature: 0.6,
+                topP: 0.8,
+                topK: 30,
+                maxOutputTokens: 1500,
+                responseMimeType: "text/plain",
+              }
+            }
           ];
+
           let model;
           let modelUsed = "";
+          let modelConfig;
 
-          for (const modelName of models) {
+          for (const { name, config } of modelConfigs) {
             try {
-              model = genAI.getGenerativeModel({ model: modelName });
-              modelUsed = modelName;
+              model = genAI.getGenerativeModel({ 
+                model: name,
+                generationConfig: config,
+                safetySettings: [
+                  {
+                    category: "HARM_CATEGORY_HARASSMENT",
+                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                  {
+                    category: "HARM_CATEGORY_HATE_SPEECH",
+                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                  {
+                    category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                  {
+                    category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+                    threshold: "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                ]
+              });
+              modelUsed = name;
+              modelConfig = config;
+              console.log(`✅ Using ${name} with hyperparameters:`, config);
               break;
             } catch (modelError) {
-              console.log(`Model ${modelName} not available, trying next...`);
+              console.log(`Model ${name} not available, trying next...`);
               continue;
             }
           }

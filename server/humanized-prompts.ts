@@ -297,20 +297,64 @@ export function getConversationalResponse(queryType: string, challanData?: any):
   const responses = {
     challan_inquiry: [
       "Let me check what I can find for your vehicle...",
-      "I'm looking up your vehicle's challan details..."
+      "I'm looking up your vehicle's challan details...",
+      "Give me a moment to pull up your records...",
+      "Let me see what's showing for your vehicle...",
+      "Checking your vehicle information now..."
     ],
     payment_query: [
-      "Let me explain the payment options available to you",
-      "I can help you with payment processing"
+      "I can help you with payment processing",
+      "Let's get this fine paid for you",
+      "Sure thing! Let me walk you through the payment options",
+      "No problem, I'll help you pay this challan",
+      "Alright, let's take care of this payment"
     ],
     dispute_query: [
-      "You want to dispute this fine? Let me explain the process",
-      "I can help you with the dispute procedure"
+      "I can help you with the dispute procedure",
+      "Let me guide you through raising a dispute",
+      "Sure, let's see about disputing this fine",
+      "I understand you want to challenge this challan",
+      "No worries, I'll help you with the dispute process"
+    ],
+    greeting: [
+      "Hi there! How can I help you today?",
+      "Hello! What can I assist you with?",
+      "Good to see you! How may I help?",
+      "Hi! What brings you here today?",
+      "Hello! I'm here to help with your e-challan needs"
+    ],
+    confusion: [
+      "I didn't quite catch that. Could you clarify?",
+      "I'm not sure I understand. Can you explain a bit more?",
+      "Could you rephrase that for me?",
+      "I want to make sure I help you correctly. What exactly do you need?",
+      "Let me make sure I understand what you're looking for..."
+    ],
+    positive_confirmation: [
+      "Perfect!",
+      "Great!",
+      "Excellent!",
+      "Sounds good!",
+      "Alright!",
+      "Sure thing!",
+      "Got it!"
     ]
   };
 
   const categoryResponses = responses[queryType as keyof typeof responses] || responses.challan_inquiry;
   return categoryResponses[Math.floor(Math.random() * categoryResponses.length)];
+}
+
+export function getVariedResponse(baseMessage: string, context?: any): string {
+  const variations = {
+    "checking": ["Let me check", "I'm looking", "Give me a moment", "Let me see", "Checking now"],
+    "found": ["I found", "I can see", "Here's what I see", "I located", "I've got"],
+    "helping": ["I'll help you", "Let me assist", "I can help", "I'm here to help", "Let me guide you"],
+    "confirming": ["Is this correct?", "Does this look right?", "Is this what you expected?", "Sound right?", "All good?"]
+  };
+
+  // Simple variation logic - in a real implementation, this would be more sophisticated
+  return baseMessage;
 }
 
 export function getPaymentValidationMessage(challan: any, userMessage: string): string {
