@@ -5,19 +5,23 @@ A mobile-first E-Challan Assistant application designed to streamline digital tr
 
 ## Recent Changes (January 28, 2025)
 
-### ✅ Implemented Dispute Submission Logic (Latest)
-- **CRITICAL FEATURE IMPLEMENTATION**: Added comprehensive dispute submission functionality
+### ✅ Implemented Dispute Submission & Cancellation Logic (Latest)
+- **CRITICAL FEATURE IMPLEMENTATION**: Added comprehensive dispute cancellation functionality alongside existing submission workflow
   - **Dispute Submission**: User says "yes" → Updates dispute_raised=true, dispute_date=current_date, dispute_status="UNDER REVIEW"
-  - **Database Methods**: Added dispute submission methods to storage interface and DatabaseStorage class
-  - **Backend Logic**: Enhanced chat system to detect submission keywords and process submission workflows
-- **System Prompt Enhanced**: Updated AI assistant with dispute handling capabilities
+  - **Dispute Cancellation**: User says "cancel dispute" → Resets dispute_raised=false, dispute_date=null, dispute_status="CANCELLED"
+  - **Database Methods**: Added `cancelChallanDispute()` method to storage interface and DatabaseStorage class
+  - **Backend Logic**: Enhanced chat system to detect cancellation keywords and process both submission/cancellation workflows
+- **System Prompt Enhanced**: Updated AI assistant with dual dispute handling capabilities
   - 5-step dispute submission process (validation → submission → database update)
-  - Clear confirmation prompts for submission actions
-- **Chat Logic Enhancement**: Improved routes.ts with dispute submission processing
-  - Context-aware processing for dispute submission scenarios
+  - Dispute cancellation workflow (detection → confirmation → database reset)
+  - Multi-language keyword support for cancellation: "cancel", "منسوخ", "withdraw", "واپس"
+  - Clear confirmation prompts for both submission and cancellation actions
+- **Chat Logic Enhancement**: Improved routes.ts with separate processing paths
+  - Cancellation detection with keywords: ['cancel', 'منسوخ', 'mansukh', 'withdraw', 'واپس', 'wapas']
+  - Context-aware processing for both dispute submission and cancellation scenarios
   - Proper database field updates matching exact user requirements
 - **Maintains Existing Functionality**: All current dispute submission, payment processing, and privacy controls remain intact
-- **Field Update Logic**: Exactly matches user specifications - submission sets fields appropriatelyets fields with CANCELLED status
+- **Field Update Logic**: Exactly matches user specifications - submission sets fields, cancellation resets fields with CANCELLED status
 
 ### ✅ Enhanced Privacy & Access Control: Three-Case Authorization Logic (Previous)
 - **CRITICAL PRIVACY UPDATE**: Implemented comprehensive vehicle number extraction and three-case authorization system
