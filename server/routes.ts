@@ -961,22 +961,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   msg.content.toLowerCase().includes("proceed with payment")),
             );
 
-            // Log blocking conditions but let LLM handle responses
+            // Log blocking conditions for monitoring - LLM will handle natural responses
             for (const challan of currentChallans) {
-              // === BLOCK PAYMENT IF DISPUTE IS ACTIVE ===
+              // === LOG PAYMENT ATTEMPT ON DISPUTED CHALLAN ===
               if (
                 (hasPaymentKeyword || hasPaymentContext) &&
                 challan.disputeRaised
               ) {
                 console.log(
-                  `🚫 PAYMENT blocked - dispute is active for challan ${challan.id}`,
+                  `📝 Payment attempt detected for disputed challan ${challan.id} - LLM will handle naturally`,
                 );
               }
 
-              // === BLOCK DISPUTE IF PAYMENT IS MADE ===
+              // === LOG DISPUTE ATTEMPT ON PAID CHALLAN ===
               if ((hasDisputeKeyword || hasDisputeContext) && challan.paid) {
                 console.log(
-                  `🚫 DISPUTE blocked - challan ${challan.id} is already paid`,
+                  `📝 Dispute attempt detected for paid challan ${challan.id} - LLM will handle naturally`,
                 );
               }
             }
@@ -1091,17 +1091,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `- Templated "Here's what I need" responses\n`;
           conversationContext += `- Predict or explain future steps unless asked\n\n`;
 
-          // Add current challan status information for AI awareness
+          // Add natural dispute handling instructions
+          conversationContext += `🚨 CRITICAL: NATURAL DISPUTE HANDLING:\n`;
+          conversationContext += `DISPUTE SCENARIOS (Be empathetic and conversational):\n`;
+          conversationContext += `1. User wants to dispute a PAID challan → Respond naturally: "I understand your concern, but since this challan has already been paid, the matter is considered resolved. Is there something specific about the payment that's bothering you?"\n`;
+          conversationContext += `2. User wants to pay a DISPUTED challan → Respond naturally: "I see you'd like to pay this, but there's currently a dispute under review for this challan. We'll need to wait for that to be resolved first. How about I update you on the dispute status instead?"\n`;
+          conversationContext += `3. User wants to dispute unpaid challan → Respond naturally: "I can definitely help you with that dispute. Could you tell me what happened? Was it an emergency situation or do you think there was an error?"\n`;
+          conversationContext += `4. Repeated dispute requests → Vary your response each time: "I'm still here to help with that dispute" or "Let's work on getting that sorted for you" or "What specifically would you like to dispute about this challan?"\n`;
+          conversationContext += `\n`;
+          conversationContext += `FORBIDDEN TEMPLATED PHRASES:\n`;
+          conversationContext += `- "Hey there! No worries, I can definitely help you with that..."\n`;
+          conversationContext += `- "Oh, okay! I can definitely help you with that..."\n`;
+          conversationContext += `- "To get started, could you please tell me..."\n`;
+          conversationContext += `- Any response that starts with "Oh," followed by exclamation marks\n`;
+          conversationContext += `\n`;
+          conversationContext += `USE NATURAL CONVERSATION STARTERS:\n`;
+          conversationContext += `- "I understand you want to dispute this"\n`;
+          conversationContext += `- "Let me help you with that dispute"\n`;
+          conversationContext += `- "What's the situation with this challan?"\n`;
+          conversationContext += `- "Tell me what happened"\n`;
+          conversationContext += `- Match the user's energy and tone\n\n`;
+
+          // Enhanced challan status information for natural AI responses
           if (vehicleChallans && vehicleChallans.length > 0) {
             conversationContext += "CURRENT CHALLAN STATUS INFORMATION:\n";
+            
+            // Check for dispute/payment keywords to provide context-aware responses
+            const messageText = message.trim().toLowerCase();
+            const disputeKeywords = ["dispute", "aetraz", "اعتراض", "etraaz", "galat", "غلط", "emergency", "injustice"];
+            const hasDisputeKeyword = disputeKeywords.some((keyword) => messageText.includes(keyword));
+            const paymentKeywords = ["pay", "payment", "ادا", "ada", "paisa", "paise", "jazzcash", "easypaisa", "card"];
+            const hasPaymentKeyword = paymentKeywords.some((keyword) => messageText.includes(keyword));
+            
             vehicleChallans.forEach((challan: any) => {
               conversationContext += `- Challan ${challan.challanNo}: `;
               if (challan.paid) {
                 if (paymentProcessedInThisRequest) {
                   conversationContext += `PAYMENT JUST PROCESSED SUCCESSFULLY (Amount: Rs. ${challan.penalty}) - acknowledge the successful payment and provide receipt\n`;
                 } else {
-                  conversationContext +=
-                    "ALREADY PAID (do not suggest payment)\n";
+                  conversationContext += `ALREADY PAID (do not suggest payment)\n`;
+                  // Add natural dispute blocking context for paid challans
+                  if (hasDisputeKeyword) {
+                    conversationContext += `DISPUTE REQUEST FOR PAID CHALLAN: Respond naturally and empathetically that disputes cannot be raised for already paid challans. Explain that once a challan is paid, the matter is considered resolved. Be understanding and helpful about their concern.\n`;
+                  }
                 }
               }
               if (challan.disputeRaised) {
@@ -1109,6 +1141,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
                 } else {
                   conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS\n`;
+                  // Add natural payment blocking context for disputed challans
+                  if (hasPaymentKeyword) {
+                    conversationContext += `PAYMENT REQUEST FOR DISPUTED CHALLAN: Respond naturally that payment cannot be processed while a dispute is under review. Explain that they need to wait for the dispute resolution first. Be reassuring about the process.\n`;
+                  }
                 }
               }
               if (!challan.paid && !challan.disputeRaised) {

@@ -561,7 +561,14 @@ export class DatabaseStorage implements IStorage {
         return defaultHyperparameters;
       }
 
-      return JSON.parse(result.prompt);
+      // Ensure we're parsing valid JSON hyperparameters, not system prompt text
+      try {
+        return JSON.parse(result.prompt);
+      } catch (parseError) {
+        console.error("Hyperparameters parse error - not valid JSON:", result.prompt.substring(0, 100));
+        // Return defaults if parsing fails
+        throw parseError;
+      }
     } catch (error) {
       console.error("Error fetching hyperparameters:", error);
       return {
