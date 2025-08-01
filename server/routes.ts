@@ -90,29 +90,42 @@ async function checkChallanAccessControl(
   vehicleNumber?: string,
 ) {
   try {
-    console.log(`🔒 Security Check: Verifying access to challan ${challanNo} for user CNIC: ${userCnic}`);
-    
+    console.log(
+      `🔒 Security Check: Verifying access to challan ${challanNo} for user CNIC: ${userCnic}`,
+    );
+
     // First, get the challan from database
-    const [challan] = await db.select().from(challans).where(eq(challans.challanNo, challanNo));
-    
+    const [challan] = await db
+      .select()
+      .from(challans)
+      .where(eq(challans.challanNo, challanNo));
+
     if (!challan) {
       console.log(`❌ Challan ${challanNo} not found in database`);
       return {
         authorized: false,
         reason: "challan_not_found",
-        message: "I couldn't find any details for challan number " + challanNo + ". Could you double-check the number or perhaps tell me which vehicle it's for? I'm here to help you sort this out!",
+        message:
+          "I couldn't find any details for challan number " +
+          challanNo +
+          ". Could you double-check the number or perhaps tell me which vehicle it's for? I'm here to help you sort this out!",
       };
     }
 
-    console.log(`🔍 Found challan ${challanNo} for vehicle ${challan.vehicleNumber}, owner CNIC: ${challan.cnic}`);
+    console.log(
+      `🔍 Found challan ${challanNo} for vehicle ${challan.vehicleNumber}, owner CNIC: ${challan.cnic}`,
+    );
 
     // Step 1: Check if the challan belongs to the user's CNIC
     if (challan.cnic !== userCnic) {
-      console.log(`🚫 CNIC mismatch: User ${userCnic} vs Challan owner ${challan.cnic}`);
+      console.log(
+        `🚫 CNIC mismatch: User ${userCnic} vs Challan owner ${challan.cnic}`,
+      );
       return {
         authorized: false,
-        reason: "cnic_mismatch", 
-        message: "Unauthorized access: This challan does not belong to your account. For privacy and security reasons, I can only provide information about challans registered under your CNIC.",
+        reason: "cnic_mismatch",
+        message:
+          "Sorry, we can’t show this challan. For privacy and security reasons, we only share information that belongs to you. Thanks for understanding.",
       };
     }
 
@@ -125,17 +138,26 @@ async function checkChallanAccessControl(
     );
 
     if (!isVehicleRegistered) {
-      console.log(`🚫 Vehicle ${challan.vehicleNumber} not in user's registered vehicles list`);
+      console.log(
+        `🚫 Vehicle ${challan.vehicleNumber} not in user's registered vehicles list`,
+      );
       return {
         authorized: false,
         reason: "vehicle_not_registered",
-        message: "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle.",
+        message:
+          "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle.",
       };
     }
 
     // Step 3: If specific vehicle number was provided, verify it matches the challan
-    if (vehicleNumber && vehicleNumber.trim().toUpperCase() !== challan.vehicleNumber.trim().toUpperCase()) {
-      console.log(`🚫 Vehicle number mismatch: Requested ${vehicleNumber} vs Challan vehicle ${challan.vehicleNumber}`);
+    if (
+      vehicleNumber &&
+      vehicleNumber.trim().toUpperCase() !==
+        challan.vehicleNumber.trim().toUpperCase()
+    ) {
+      console.log(
+        `🚫 Vehicle number mismatch: Requested ${vehicleNumber} vs Challan vehicle ${challan.vehicleNumber}`,
+      );
       return {
         authorized: false,
         reason: "vehicle_mismatch",
@@ -155,7 +177,8 @@ async function checkChallanAccessControl(
     return {
       authorized: false,
       reason: "error",
-      message: "Due to privacy and security policies I cannot access challan information at this time.",
+      message:
+        "Due to privacy and security policies I cannot access challan information at this time.",
     };
   }
 }
@@ -170,21 +193,21 @@ function extractVehicleNumbers(text: string): string[] {
 function extractChallanNumbers(text: string): string[] {
   // Match various challan number patterns commonly used
   const challanPatterns = [
-    /\b\d{8}\b/g,      // 8-digit challans like 82618961
-    /\b\d{10}\b/g,     // 10-digit challans like 2067509812
-    /\b\d{7}\b/g,      // 7-digit challans
-    /\b\d{9}\b/g,      // 9-digit challans
+    /\b\d{8}\b/g, // 8-digit challans like 82618961
+    /\b\d{10}\b/g, // 10-digit challans like 2067509812
+    /\b\d{7}\b/g, // 7-digit challans
+    /\b\d{9}\b/g, // 9-digit challans
   ];
-  
+
   const foundNumbers: string[] = [];
-  
+
   for (const pattern of challanPatterns) {
     const matches = text.match(pattern);
     if (matches) {
       foundNumbers.push(...matches);
     }
   }
-  
+
   // Remove duplicates and return
   return Array.from(new Set(foundNumbers));
 }
@@ -650,7 +673,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // CRITICAL: Vehicle number detection and immediate access control
       const detectedVehicles = extractVehicleNumbers(message);
-      
+
       // CRITICAL: Challan number detection and immediate access control - NEW SECURITY ENHANCEMENT
       const detectedChallans = extractChallanNumbers(message);
 
