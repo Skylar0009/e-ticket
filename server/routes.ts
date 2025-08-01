@@ -89,7 +89,7 @@ function extractVehicleNumbers(text: string): string[] {
 }
 
 // Language detection helper
-function detectLanguage(text: string): "english" | "urdu" | "roman_urdu" {
+function detectLanguage(text: string, history?: any[]): "english" | "urdu" | "roman_urdu" {
   // Check for Urdu script characters
   if (/[\u0600-\u06FF]/.test(text)) {
     return "urdu";
@@ -114,16 +114,30 @@ function detectLanguage(text: string): "english" | "urdu" | "roman_urdu" {
     "jurmana",
     "shukria"
   ];
-  
+
   const lowerText = text.toLowerCase();
-  // Use word boundaries to match complete words only
+
+  // Check for Roman Urdu in current message
   const hasRomanUrduWords = romanUrduIndicators.some((indicator) => {
     const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
     return wordBoundaryRegex.test(lowerText);
   });
-  
+
   if (hasRomanUrduWords) {
     return "roman_urdu";
+  }
+
+  // If no Roman Urdu found in current message, check previous messages in history
+  if (history && history.length > 0) {
+    const previousMessages = history.map((msg: any) => msg.content.toLowerCase()).join(" ");
+    const hasRomanUrduInHistory = romanUrduIndicators.some((indicator) => {
+      const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
+      return wordBoundaryRegex.test(previousMessages);
+    });
+
+    if (hasRomanUrduInHistory) {
+      return "roman_urdu";
+    }
   }
 
   return "english";
@@ -502,7 +516,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // If unauthorized vehicle detected, immediately block and return security message
       if (unauthorizedVehicleDetected) {
-        const userLanguage = detectLanguage(message);
+        const userLanguage = detectLanguage(message, history);
         let securityMessage = unauthorizedMessage;
 
         // Translate security message based on detected language
@@ -1013,15 +1027,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // CRITICAL: Language Detection and Response Language Enforcement
-          const userLanguage = detectLanguage(message);
+          const userLanguage = detectLanguage(message, history);
 
           // Add strict language enforcement instruction
           conversationContext += `\nCRITICAL LANGUAGE INSTRUCTION:
 User wrote in: ${userLanguage.toUpperCase()}
 YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
+
+LANGUAGE RULES:
 - If user language is ENGLISH: Respond only in English
-- If user language is URDU: Respond only in Urdu script  
-- If user language is ROMAN_URDU: Respond only in Roman Urdu
+- If user language is URDU: Respond only in Urdu script (اردو میں جواب دیں)
+- If user language is ROMAN_URDU: Respond only in Roman Urdu (like "Aap ki gaari", "challan hai", "samajh aaya")
+
+ROMAN URDU EXAMPLES:
+✅ CORRECT: "E-challan ek electronic traffic ticket hota hai"
+❌ WRONG: "E-challan is an electronic traffic ticket"
+❌ WRONG: "ای چالان ایک الیکٹرانک ٹکٹ ہے"
+
 NEVER mix languages in your response!\n\n`;
 
           // Add conversation flow control for natural interactions
