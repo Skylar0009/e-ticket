@@ -1051,6 +1051,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Build conversation context using ONLY the database system prompt with enhanced alignment
           let conversationContext = `SYSTEM PROMPT (MANDATORY COMPLIANCE):\n${systemPrompt}\n\n`;
 
+          // Add conversation history awareness for anti-repetition
+          if (history && history.length > 0) {
+            conversationContext += `CONVERSATION HISTORY AWARENESS:\n`;
+            const recentBotMessages = history.filter((msg: any) => !msg.isUser).slice(-3);
+            if (recentBotMessages.length > 0) {
+              conversationContext += `Your recent responses:\n`;
+              recentBotMessages.forEach((msg: any, index: number) => {
+                conversationContext += `${index + 1}. "${msg.content.substring(0, 100)}..."\n`;
+              });
+              conversationContext += `CRITICAL: Do NOT repeat these response patterns. Use completely different wording and approach.\n\n`;
+            }
+          }
+
           // Get hyperparameters from storage first
           const hyperparameters = await storage.getHyperparameters();
 
@@ -1091,26 +1104,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `- Templated "Here's what I need" responses\n`;
           conversationContext += `- Predict or explain future steps unless asked\n\n`;
 
-          // Add natural dispute handling instructions
-          conversationContext += `🚨 CRITICAL: NATURAL DISPUTE HANDLING:\n`;
-          conversationContext += `DISPUTE SCENARIOS (Be empathetic and conversational):\n`;
-          conversationContext += `1. User wants to dispute a PAID challan → Respond naturally: "I understand your concern, but since this challan has already been paid, the matter is considered resolved. Is there something specific about the payment that's bothering you?"\n`;
-          conversationContext += `2. User wants to pay a DISPUTED challan → Respond naturally: "I see you'd like to pay this, but there's currently a dispute under review for this challan. We'll need to wait for that to be resolved first. How about I update you on the dispute status instead?"\n`;
-          conversationContext += `3. User wants to dispute unpaid challan → Respond naturally: "I can definitely help you with that dispute. Could you tell me what happened? Was it an emergency situation or do you think there was an error?"\n`;
-          conversationContext += `4. Repeated dispute requests → Vary your response each time: "I'm still here to help with that dispute" or "Let's work on getting that sorted for you" or "What specifically would you like to dispute about this challan?"\n`;
-          conversationContext += `\n`;
-          conversationContext += `FORBIDDEN TEMPLATED PHRASES:\n`;
-          conversationContext += `- "Hey there! No worries, I can definitely help you with that..."\n`;
-          conversationContext += `- "Oh, okay! I can definitely help you with that..."\n`;
-          conversationContext += `- "To get started, could you please tell me..."\n`;
-          conversationContext += `- Any response that starts with "Oh," followed by exclamation marks\n`;
-          conversationContext += `\n`;
-          conversationContext += `USE NATURAL CONVERSATION STARTERS:\n`;
-          conversationContext += `- "I understand you want to dispute this"\n`;
-          conversationContext += `- "Let me help you with that dispute"\n`;
-          conversationContext += `- "What's the situation with this challan?"\n`;
-          conversationContext += `- "Tell me what happened"\n`;
-          conversationContext += `- Match the user's energy and tone\n\n`;
+          // Add advanced conversational awareness and anti-repetition instructions
+          conversationContext += `🚨 CRITICAL: ADVANCED CONVERSATIONAL INTELLIGENCE:\n`;
+          conversationContext += `CONTEXT AWARENESS RULES:\n`;
+          conversationContext += `1. TRACK CONVERSATION HISTORY - Check what you've already said to this user\n`;
+          conversationContext += `2. NEVER repeat the same response pattern twice in a row\n`;
+          conversationContext += `3. ADAPT based on user's communication style (formal vs casual, brief vs detailed)\n`;
+          conversationContext += `4. REMEMBER what the user has already told you in previous messages\n`;
+          conversationContext += `5. BUILD on previous exchanges instead of starting fresh each time\n\n`;
+
+          conversationContext += `ANTI-REPETITION PROTOCOL:\n`;
+          conversationContext += `If user asks same question multiple times:\n`;
+          conversationContext += `- First time: "I can help you with that dispute. Which challan are you looking to dispute?"\n`;
+          conversationContext += `- Second time: "Still working on that dispute for you. Do you have a specific challan number in mind?"\n`;
+          conversationContext += `- Third time: "I notice you keep asking about disputes. Are you having trouble finding a challan number? Let me see what's in your account..."\n`;
+          conversationContext += `- Fourth time: "Let me be more direct - I can see you have [X] challans. Here they are: [list]. Which one needs disputing?"\n\n`;
+
+          conversationContext += `PERSONALIZED RESPONSE GENERATION:\n`;
+          conversationContext += `- Reference specific details from user's challan history when relevant\n`;
+          conversationContext += `- Use their vehicle numbers: "For your CBE 8473" instead of generic "your vehicle"\n`;
+          conversationContext += `- Mention specific amounts: "that Rs. 1,500 fine" instead of "the fine"\n`;
+          conversationContext += `- Reference dates and locations when helpful: "that violation from Liberty Chowk"\n`;
+          conversationContext += `- Show you understand their situation: "Since you have 3 vehicles..." or "I see most of your challans are paid..."\n\n`;
+
+          conversationContext += `CONVERSATION FLOW IMPROVEMENT:\n`;
+          conversationContext += `- If user is vague, ask ONE specific clarifying question\n`;
+          conversationContext += `- If user provides partial info, acknowledge what they gave and ask for missing piece\n`;
+          conversationContext += `- Use transitional phrases: "Got it", "That helps", "Makes sense", "I see"\n`;
+          conversationContext += `- End responses with natural next steps, not generic "anything else?"\n\n`;
+
+          conversationContext += `ABSOLUTELY FORBIDDEN RESPONSES:\n`;
+          conversationContext += `- "Okay, I can definitely help you with that! Which challan are you looking to dispute? Could you tell me the vehicle number or the challan number for it?"\n`;
+          conversationContext += `- "Let's work on getting that sorted for you. To help me find the right one, could you tell me which challan you'd like to dispute?"\n`;
+          conversationContext += `- "I'm still here to help with that dispute. To make sure I'm looking at the right one, could you let me know the challan number or the vehicle number you'd like to dispute?"\n`;
+          conversationContext += `- Any response that asks for "vehicle number or challan number" in the same formulaic way\n`;
+          conversationContext += `- Starting with "Okay," "Let's," "I'm still here," followed by identical structure\n\n`;
+
+          conversationContext += `SMART DISPUTE HANDLING:\n`;
+          conversationContext += `Instead of asking for numbers every time, be contextually intelligent:\n`;
+          conversationContext += `- Look at their current challans and reference them: "I can see you have an unpaid challan for LFC 0844 - is that the one?"\n`;
+          conversationContext += `- If they have multiple unpaid: "You have 2 unpaid challans - one for Rs. 1,000 and one for Rs. 2,500. Which one's bothering you?"\n`;
+          conversationContext += `- If all paid: "I notice all your challans are already paid. What's your concern about them?"\n`;
+          conversationContext += `- If they have disputes already: "You already have a dispute pending for LFC 0844. Want to check on that instead?"\n\n`;
 
           // Enhanced challan status information for natural AI responses
           if (vehicleChallans && vehicleChallans.length > 0) {
@@ -1123,34 +1158,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const paymentKeywords = ["pay", "payment", "ادا", "ada", "paisa", "paise", "jazzcash", "easypaisa", "card"];
             const hasPaymentKeyword = paymentKeywords.some((keyword) => messageText.includes(keyword));
             
+            // Add contextual challan summary for smart responses
+            let paidCount = 0;
+            let unpaidCount = 0;
+            let disputedCount = 0;
+            let unpaidDetails = [];
+            let paidDetails = [];
+            let disputedDetails = [];
+
             vehicleChallans.forEach((challan: any) => {
-              conversationContext += `- Challan ${challan.challanNo}: `;
+              conversationContext += `- Challan ${challan.challanNo} (${challan.vehicleNumber}): Rs. ${challan.penalty} - ${challan.violationType} at ${challan.placeOfViolation}: `;
+              
               if (challan.paid) {
+                paidCount++;
+                paidDetails.push(`${challan.vehicleNumber} (Rs. ${challan.penalty})`);
                 if (paymentProcessedInThisRequest) {
-                  conversationContext += `PAYMENT JUST PROCESSED SUCCESSFULLY (Amount: Rs. ${challan.penalty}) - acknowledge the successful payment and provide receipt\n`;
+                  conversationContext += `PAYMENT JUST PROCESSED SUCCESSFULLY - acknowledge the successful payment and provide receipt\n`;
                 } else {
-                  conversationContext += `ALREADY PAID (do not suggest payment)\n`;
-                  // Add natural dispute blocking context for paid challans
+                  conversationContext += `ALREADY PAID\n`;
                   if (hasDisputeKeyword) {
-                    conversationContext += `DISPUTE REQUEST FOR PAID CHALLAN: Respond naturally and empathetically that disputes cannot be raised for already paid challans. Explain that once a challan is paid, the matter is considered resolved. Be understanding and helpful about their concern.\n`;
+                    conversationContext += `PAID CHALLAN DISPUTE REQUEST: Be understanding but explain paid challans are resolved. Reference specific details like amount and vehicle.\n`;
                   }
                 }
-              }
-              if (challan.disputeRaised) {
+              } else if (challan.disputeRaised) {
+                disputedCount++;
+                disputedDetails.push(`${challan.vehicleNumber} (Rs. ${challan.penalty} - ${challan.disputeStatus})`);
                 if (disputeSubmittedInThisRequest) {
-                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY (Status: ${challan.disputeStatus}) - acknowledge the successful submission\n`;
+                  conversationContext += `DISPUTE JUST SUBMITTED SUCCESSFULLY - acknowledge the successful submission\n`;
                 } else {
-                  conversationContext += `DISPUTE ALREADY RAISED (Status: ${challan.disputeStatus}) - BLOCK ALL PAYMENT ATTEMPTS\n`;
-                  // Add natural payment blocking context for disputed challans
+                  conversationContext += `DISPUTE ALREADY RAISED (${challan.disputeStatus})\n`;
                   if (hasPaymentKeyword) {
-                    conversationContext += `PAYMENT REQUEST FOR DISPUTED CHALLAN: Respond naturally that payment cannot be processed while a dispute is under review. Explain that they need to wait for the dispute resolution first. Be reassuring about the process.\n`;
+                    conversationContext += `DISPUTED CHALLAN PAYMENT REQUEST: Explain payment blocked during review. Reference specific dispute status.\n`;
                   }
                 }
-              }
-              if (!challan.paid && !challan.disputeRaised) {
-                conversationContext += "Available for payment or dispute\n";
+              } else {
+                unpaidCount++;
+                unpaidDetails.push(`${challan.vehicleNumber} (Rs. ${challan.penalty} - ${challan.violationType})`);
+                conversationContext += "AVAILABLE for payment or dispute\n";
               }
             });
+
+            // Add smart context summary for personalized responses
+            conversationContext += `\nSMART RESPONSE CONTEXT:\n`;
+            conversationContext += `Total Challans: ${vehicleChallans.length} | Paid: ${paidCount} | Unpaid: ${unpaidCount} | Disputed: ${disputedCount}\n`;
+            
+            if (unpaidCount > 0) {
+              conversationContext += `Unpaid Challans: ${unpaidDetails.join(', ')}\n`;
+            }
+            if (disputedCount > 0) {
+              conversationContext += `Disputed Challans: ${disputedDetails.join(', ')}\n`;
+            }
+            if (paidCount > 0) {
+              conversationContext += `Paid Challans: ${paidDetails.join(', ')}\n`;
+            }
+
+            // Add specific dispute guidance based on actual situation
+            if (hasDisputeKeyword) {
+              if (unpaidCount === 0 && disputedCount === 0) {
+                conversationContext += `DISPUTE GUIDANCE: All challans are paid. Be empathetic but explain they're resolved. Ask about specific concerns.\n`;
+              } else if (unpaidCount === 1) {
+                conversationContext += `DISPUTE GUIDANCE: Only one unpaid challan available. Reference it directly instead of asking which one.\n`;
+              } else if (unpaidCount > 1) {
+                conversationContext += `DISPUTE GUIDANCE: Multiple unpaid challans. List them with details and let user choose.\n`;
+              }
+              if (disputedCount > 0) {
+                conversationContext += `EXISTING DISPUTES: User has ${disputedCount} pending dispute(s). Mention this context.\n`;
+              }
+            }
             conversationContext += "\n";
           }
 
