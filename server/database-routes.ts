@@ -13,17 +13,18 @@ export function registerDatabaseRoutes(app: Express) {
       const offset = (page - 1) * limit;
       const search = req.query.search as string;
 
-      let query = db.select().from(challans);
+      let queryBuilder = db.select().from(challans);
       
       if (search) {
-        query = db.select().from(challans).where(
+        queryBuilder = db.select().from(challans).where(
           sql`${challans.vehicleNumber} ILIKE ${`%${search}%`} OR 
               ${challans.owner} ILIKE ${`%${search}%`} OR 
               ${challans.violationType} ILIKE ${`%${search}%`}`
         );
       }
 
-      const results = await query
+      // Execute the query
+      const results = await queryBuilder
         .orderBy(desc(challans.createdAt))
         .limit(limit)
         .offset(offset);
@@ -190,6 +191,91 @@ export function registerDatabaseRoutes(app: Express) {
     } catch (error) {
       console.error('Error fetching challan:', error);
       res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // NEW SECURITY ENHANCEMENT: Get specific challan by challan number with authorization
+  app.get("/api/challans/number/:challanNo", async (req, res) => {
+    try {
+      const challanNo = req.params.challanNo;
+      const userCnic = req.query.cnic as string;
+      const userId = req.query.userId ? parseInt(req.query.userId as string) : null;
+      
+      console.log(`🔒 Challan lookup request: ${challanNo} by CNIC: ${userCnic}, User ID: ${userId}`);
+
+      if (!userCnic || !userId) {
+        return res.status(400).json({ 
+          error: 'User authentication required',
+          message: 'CNIC and User ID are required for challan access'
+        });
+      }
+
+      // Get the challan from database
+      const [challan] = await db
+        .select()
+        .from(challans)
+        .where(eq(challans.challanNo, challanNo));
+
+      if (!challan) {
+        console.log(`❌ Challan ${challanNo} not found in database`);
+        return res.status(404).json({
+          error: 'Challan not found',
+          message: `I couldn't find any details for challan number ${challanNo}. Could you double-check the number or perhaps tell me which vehicle it's for?`
+        });
+      }
+
+      // Security Check 1: Verify CNIC ownership
+      if (challan.cnic !== userCnic) {
+        console.log(`🚫 CNIC mismatch: User ${userCnic} vs Challan owner ${challan.cnic}`);
+        return res.status(403).json({
+          error: 'Unauthorized access',
+          message: 'This challan does not belong to your account. For privacy and security reasons, I can only provide information about challans registered under your CNIC.',
+          authorized: false
+        });
+      }
+
+      // Security Check 2: Verify vehicle is in user's registered list
+      try {
+        const { storage } = await import("./storage");
+        const userVehicles = await storage.getUserVehicles(userId);
+        const isVehicleRegistered = userVehicles.some(
+          (v) =>
+            v.registrationNumber.trim().toUpperCase() ===
+            challan.vehicleNumber.trim().toUpperCase(),
+        );
+
+        if (!isVehicleRegistered) {
+          console.log(`🚫 Vehicle ${challan.vehicleNumber} not in user's registered vehicles list`);
+          return res.status(403).json({
+            error: 'Vehicle not registered',
+            message: 'I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle.',
+            authorized: false
+          });
+        }
+
+        console.log(`✅ Access granted for challan ${challanNo}`);
+        
+        // Return challan with authorization confirmation
+        res.json({
+          ...challan,
+          authorized: true,
+          message: 'Challan details retrieved successfully'
+        });
+
+      } catch (storageError) {
+        console.error('Error checking vehicle registration:', storageError);
+        return res.status(500).json({
+          error: 'Internal server error',
+          message: 'Unable to verify vehicle registration at this time'
+        });
+      }
+
+    } catch (error) {
+      console.error('Error fetching challan by number:', error);
+      res.status(500).json({ 
+        error: 'Internal server error',
+        message: 'Unable to process challan lookup request'
+      });
     }
   });
 

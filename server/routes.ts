@@ -82,10 +82,111 @@ async function checkVehicleAccessControl(
   }
 }
 
+// Challan access control helper function - NEW SECURITY ENHANCEMENT
+async function checkChallanAccessControl(
+  userCnic: string,
+  userId: number,
+  challanNo: string,
+  vehicleNumber?: string,
+) {
+  try {
+    console.log(`🔒 Security Check: Verifying access to challan ${challanNo} for user CNIC: ${userCnic}`);
+    
+    // First, get the challan from database
+    const [challan] = await db.select().from(challans).where(eq(challans.challanNo, challanNo));
+    
+    if (!challan) {
+      console.log(`❌ Challan ${challanNo} not found in database`);
+      return {
+        authorized: false,
+        reason: "challan_not_found",
+        message: "I couldn't find any details for challan number " + challanNo + ". Could you double-check the number or perhaps tell me which vehicle it's for? I'm here to help you sort this out!",
+      };
+    }
+
+    console.log(`🔍 Found challan ${challanNo} for vehicle ${challan.vehicleNumber}, owner CNIC: ${challan.cnic}`);
+
+    // Step 1: Check if the challan belongs to the user's CNIC
+    if (challan.cnic !== userCnic) {
+      console.log(`🚫 CNIC mismatch: User ${userCnic} vs Challan owner ${challan.cnic}`);
+      return {
+        authorized: false,
+        reason: "cnic_mismatch", 
+        message: "Unauthorized access: This challan does not belong to your account. For privacy and security reasons, I can only provide information about challans registered under your CNIC.",
+      };
+    }
+
+    // Step 2: Check if the vehicle is in user's registered vehicle list
+    const userVehicles = await storage.getUserVehicles(userId);
+    const isVehicleRegistered = userVehicles.some(
+      (v) =>
+        v.registrationNumber.trim().toUpperCase() ===
+        challan.vehicleNumber.trim().toUpperCase(),
+    );
+
+    if (!isVehicleRegistered) {
+      console.log(`🚫 Vehicle ${challan.vehicleNumber} not in user's registered vehicles list`);
+      return {
+        authorized: false,
+        reason: "vehicle_not_registered",
+        message: "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle.",
+      };
+    }
+
+    // Step 3: If specific vehicle number was provided, verify it matches the challan
+    if (vehicleNumber && vehicleNumber.trim().toUpperCase() !== challan.vehicleNumber.trim().toUpperCase()) {
+      console.log(`🚫 Vehicle number mismatch: Requested ${vehicleNumber} vs Challan vehicle ${challan.vehicleNumber}`);
+      return {
+        authorized: false,
+        reason: "vehicle_mismatch",
+        message: `Challan ${challanNo} belongs to vehicle ${challan.vehicleNumber}, not ${vehicleNumber}. Please verify the correct vehicle number.`,
+      };
+    }
+
+    console.log(`✅ Access granted for challan ${challanNo}`);
+    return {
+      authorized: true,
+      reason: "access_granted",
+      message: null,
+      challan: challan,
+    };
+  } catch (error) {
+    console.error("Error in challan access control:", error);
+    return {
+      authorized: false,
+      reason: "error",
+      message: "Due to privacy and security policies I cannot access challan information at this time.",
+    };
+  }
+}
+
 // Vehicle number detection helper
 function extractVehicleNumbers(text: string): string[] {
   const vehiclePattern = /\b[A-Z]{2,3}\s?\d{3,4}\b/g;
   return text.match(vehiclePattern) || [];
+}
+
+// Challan number detection helper - NEW SECURITY ENHANCEMENT
+function extractChallanNumbers(text: string): string[] {
+  // Match various challan number patterns commonly used
+  const challanPatterns = [
+    /\b\d{8}\b/g,      // 8-digit challans like 82618961
+    /\b\d{10}\b/g,     // 10-digit challans like 2067509812
+    /\b\d{7}\b/g,      // 7-digit challans
+    /\b\d{9}\b/g,      // 9-digit challans
+  ];
+  
+  const foundNumbers: string[] = [];
+  
+  for (const pattern of challanPatterns) {
+    const matches = text.match(pattern);
+    if (matches) {
+      foundNumbers.push(...matches);
+    }
+  }
+  
+  // Remove duplicates and return
+  return Array.from(new Set(foundNumbers));
 }
 
 // Enhanced language detection helper with better English vs Roman Urdu distinction
@@ -549,15 +650,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // CRITICAL: Vehicle number detection and immediate access control
       const detectedVehicles = extractVehicleNumbers(message);
+      
+      // CRITICAL: Challan number detection and immediate access control - NEW SECURITY ENHANCEMENT
+      const detectedChallans = extractChallanNumbers(message);
 
-      console.log(`🔍 Vehicle Detection:`, {
+      console.log(`🔍 Security Detection:`, {
         message: message.substring(0, 100),
         detectedVehicles,
+        detectedChallans,
         currentVehicle: vehicleNumber,
       });
 
       // Check if user mentioned any vehicle numbers directly
       let unauthorizedVehicleDetected = false;
+      let unauthorizedChallanDetected = false;
       let unauthorizedMessage = "";
 
       if (detectedVehicles.length > 0) {
@@ -594,8 +700,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // If unauthorized vehicle detected, immediately block and return security message
-      if (unauthorizedVehicleDetected) {
+      // CRITICAL: Check if user mentioned any challan numbers directly - NEW SECURITY ENHANCEMENT
+      if (detectedChallans.length > 0) {
+        for (const challanNo of detectedChallans) {
+          console.log(`🔒 Checking access for detected challan: ${challanNo}`);
+
+          // Run challan access verification
+          const challanAccessCheck = await checkChallanAccessControl(
+            user.cnic,
+            user.id,
+            challanNo,
+            vehicleNumber, // If current vehicle is set, verify it matches
+          );
+
+          if (!challanAccessCheck.authorized) {
+            unauthorizedChallanDetected = true;
+            unauthorizedMessage = challanAccessCheck.message!;
+            console.log(
+              `🚫 Access denied for challan ${challanNo}: ${challanAccessCheck.reason}`,
+            );
+            break;
+          } else {
+            console.log(`✅ Access granted for challan ${challanNo}`);
+          }
+        }
+      }
+
+      // If unauthorized vehicle or challan detected, immediately block and return security message
+      if (unauthorizedVehicleDetected || unauthorizedChallanDetected) {
         const userLanguage = detectLanguage(message, history);
         let securityMessage = unauthorizedMessage;
 
