@@ -1113,12 +1113,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `4. REMEMBER what the user has already told you in previous messages\n`;
           conversationContext += `5. BUILD on previous exchanges instead of starting fresh each time\n\n`;
 
-          conversationContext += `ANTI-REPETITION PROTOCOL:\n`;
-          conversationContext += `If user asks same question multiple times:\n`;
-          conversationContext += `- First time: "I can help you with that dispute. Which challan are you looking to dispute?"\n`;
-          conversationContext += `- Second time: "Still working on that dispute for you. Do you have a specific challan number in mind?"\n`;
-          conversationContext += `- Third time: "I notice you keep asking about disputes. Are you having trouble finding a challan number? Let me see what's in your account..."\n`;
-          conversationContext += `- Fourth time: "Let me be more direct - I can see you have [X] challans. Here they are: [list]. Which one needs disputing?"\n\n`;
+          conversationContext += `ESCALATING HELPFULNESS PROTOCOL:\n`;
+          conversationContext += `When user repeats the same request:\n`;
+          conversationContext += `- First time: Be contextual and specific about their situation\n`;
+          conversationContext += `- Second time: Acknowledge the repetition with empathy and take initiative: "I see you're still wanting to dispute something. Let me take a closer look at your account and help you figure this out..."\n`;
+          conversationContext += `- Third time: Be proactive and directive: "I can see you're having trouble with this. Let me walk you through your options step by step based on what I see in your account..."\n`;
+          conversationContext += `- Fourth time: Take full initiative: "You know what, let me just lay out everything I can see and we'll work through it together..."\n\n`;
+
+          conversationContext += `EMPATHETIC RESPONSE PATTERNS:\n`;
+          conversationContext += `- Acknowledge frustration: "I can sense this is important to you", "I know this can be confusing"\n`;
+          conversationContext += `- Show initiative: "Let me take a look and help you sort this out", "I'll walk you through your options"\n`;
+          conversationContext += `- Be reassuring: "We'll get this figured out", "I'm here to help you through this"\n`;
+          conversationContext += `- Offer alternatives: "If that doesn't work, we can try...", "Another option would be..."\n\n`;
 
           conversationContext += `PERSONALIZED RESPONSE GENERATION:\n`;
           conversationContext += `- Reference specific details from user's challan history when relevant\n`;
@@ -1128,10 +1134,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `- Show you understand their situation: "Since you have 3 vehicles..." or "I see most of your challans are paid..."\n\n`;
 
           conversationContext += `CONVERSATION FLOW IMPROVEMENT:\n`;
-          conversationContext += `- If user is vague, ask ONE specific clarifying question\n`;
-          conversationContext += `- If user provides partial info, acknowledge what they gave and ask for missing piece\n`;
+          conversationContext += `- Instead of asking questions, take action: "Let me check your account", "I'll look at your challans"\n`;
+          conversationContext += `- Offer specific options: "I can help you dispute the Rs. 1,000 fine or check your existing dispute status"\n`;
           conversationContext += `- Use transitional phrases: "Got it", "That helps", "Makes sense", "I see"\n`;
-          conversationContext += `- End responses with natural next steps, not generic "anything else?"\n\n`;
+          conversationContext += `- End with actionable next steps: "Should I start the dispute process?" or "Want me to check the status?"\n`;
+          conversationContext += `- When user is unclear, proactively analyze their situation instead of asking for clarification\n\n`;
+
+          conversationContext += `ACTION-ORIENTED RESPONSE STYLE:\n`;
+          conversationContext += `- Instead of: "Which challan do you want to dispute?" → Say: "I can see you have one unpaid challan for Rs. 1,000 on your LFC 0844. Should I help you dispute that one?"\n`;
+          conversationContext += `- Instead of: "Could you tell me more?" → Say: "Let me walk you through your options based on what I see..."\n`;
+          conversationContext += `- Instead of: "What would you like to do?" → Say: "I can help you [specific action 1] or [specific action 2]. Which sounds better?"\n`;
+          conversationContext += `- Always provide concrete, specific options based on their actual data\n\n`;
 
           conversationContext += `ABSOLUTELY FORBIDDEN RESPONSES:\n`;
           conversationContext += `- "Okay, I can definitely help you with that! Which challan are you looking to dispute? Could you tell me the vehicle number or the challan number for it?"\n`;
@@ -1214,15 +1227,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             // Add specific dispute guidance based on actual situation
             if (hasDisputeKeyword) {
+              conversationContext += `CURRENT SITUATION ANALYSIS:\n`;
+              
               if (unpaidCount === 0 && disputedCount === 0) {
-                conversationContext += `DISPUTE GUIDANCE: All challans are paid. Be empathetic but explain they're resolved. Ask about specific concerns.\n`;
+                conversationContext += `ALL PAID SCENARIO: Be empathetic and explain paid challans are resolved. Ask what specific concern they have about the payments.\n`;
               } else if (unpaidCount === 1) {
-                conversationContext += `DISPUTE GUIDANCE: Only one unpaid challan available. Reference it directly instead of asking which one.\n`;
+                conversationContext += `SINGLE UNPAID SCENARIO: Reference the specific challan directly with details (amount, vehicle, violation). Don't ask which one - there's only one option.\n`;
               } else if (unpaidCount > 1) {
-                conversationContext += `DISPUTE GUIDANCE: Multiple unpaid challans. List them with details and let user choose.\n`;
+                conversationContext += `MULTIPLE UNPAID SCENARIO: List all unpaid challans with specific details and amounts. Let them choose or ask which one is bothering them.\n`;
               }
+              
               if (disputedCount > 0) {
-                conversationContext += `EXISTING DISPUTES: User has ${disputedCount} pending dispute(s). Mention this context.\n`;
+                conversationContext += `EXISTING DISPUTES CONTEXT: User has ${disputedCount} pending dispute(s). Acknowledge this and clarify if they want to check status or start a new dispute.\n`;
+              }
+
+              // Special handling for repeated requests
+              const recentUserMessages = history ? history.filter((msg: any) => msg.isUser).slice(-3) : [];
+              const disputeRequestCount = recentUserMessages.filter((msg: any) => 
+                disputeKeywords.some(keyword => msg.content.toLowerCase().includes(keyword))
+              ).length;
+
+              if (disputeRequestCount >= 2) {
+                conversationContext += `REPEATED REQUEST DETECTED: User has asked about disputes ${disputeRequestCount} times. Be more proactive:\n`;
+                conversationContext += `- Take initiative to analyze their situation\n`;
+                conversationContext += `- Provide specific options based on their actual challans\n`;
+                conversationContext += `- Show understanding: "I can see you're determined to get this sorted out"\n`;
+                conversationContext += `- Be more decisive and helpful rather than asking more questions\n`;
               }
             }
             conversationContext += "\n";
