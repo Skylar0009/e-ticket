@@ -88,59 +88,89 @@ function extractVehicleNumbers(text: string): string[] {
   return text.match(vehiclePattern) || [];
 }
 
-// Language detection helper
-function detectLanguage(text: string, history?: any[]): "english" | "urdu" | "roman_urdu" {
-  // Check for Urdu script characters
+// Enhanced language detection helper with better English vs Roman Urdu distinction
+function detectLanguage(
+  text: string,
+  history?: any[],
+): "english" | "urdu" | "roman_urdu" {
+  // Check for Urdu script characters first
   if (/[\u0600-\u06FF]/.test(text)) {
     return "urdu";
   }
 
-  // Check for Roman Urdu indicators using whole word boundaries
+  // Strong English indicators - if present, prioritize English
+  const strongEnglishIndicators = [
+    "what", "how", "when", "where", "why", "is", "are", "the", "a", "an", "and", "or", "but",
+    "challan", "e-challan", "fine", "payment", "traffic", "vehicle", "car", "bike", "motorcycle"
+  ];
+
+  // Roman Urdu indicators
   const romanUrduIndicators = [
-    "aap",
-    "main", 
-    "kya",
-    "hai",
-    "karna",
-    "chahta",
-    "hun",
-    "karo",
-    "mein",
-    "aur",
-    "yeh",
-    "woh",
-    "challan",
-    "gaari",
-    "jurmana",
-    "shukria"
+    "aap", "main", "mein", "kya", "hai", "hota", "hoti", "karna", "chahta", "chahiye",
+    "hun", "hoon", "karo", "aur", "yeh", "woh", "gaari", "gari", "jurmana", 
+    "shukria", "shukriya", "samajh", "batao", "bataye", "dekho", "dekhiye",
+    "ka", "ki", "ke", "par", "mera", "tera", "uska", "hamara"
   ];
 
   const lowerText = text.toLowerCase();
 
-  // Check for Roman Urdu in current message
-  const hasRomanUrduWords = romanUrduIndicators.some((indicator) => {
+  // Count English vs Roman Urdu indicators
+  const englishMatches = strongEnglishIndicators.filter(indicator => {
     const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
     return wordBoundaryRegex.test(lowerText);
-  });
+  }).length;
 
-  if (hasRomanUrduWords) {
-    return "roman_urdu";
+  const romanUrduMatches = romanUrduIndicators.filter(indicator => {
+    const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
+    return wordBoundaryRegex.test(lowerText);
+  }).length;
+
+  // If we have strong English indicators and no Roman Urdu, it's English
+  if (englishMatches > 0 && romanUrduMatches === 0) {
+    return "english";
   }
 
-  // If no Roman Urdu found in current message, check previous messages in history
-  if (history && history.length > 0) {
-    const previousMessages = history.map((msg: any) => msg.content.toLowerCase()).join(" ");
-    const hasRomanUrduInHistory = romanUrduIndicators.some((indicator) => {
-      const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
-      return wordBoundaryRegex.test(previousMessages);
-    });
-
-    if (hasRomanUrduInHistory) {
+  // If we have Roman Urdu indicators, check the ratio
+  if (romanUrduMatches > 0) {
+    // If Roman Urdu indicators significantly outweigh English ones
+    if (romanUrduMatches > englishMatches) {
       return "roman_urdu";
     }
   }
 
-  return "english";
+  // Check conversation history if current message is ambiguous
+  if (history && history.length > 0) {
+    const recentMessages = history.slice(-3); // Check last 3 messages
+    let historyEnglishCount = 0;
+    let historyRomanUrduCount = 0;
+
+    recentMessages.forEach((msg: any) => {
+      if (msg.isUser) {
+        const msgLower = msg.content.toLowerCase();
+        historyEnglishCount += strongEnglishIndicators.filter(indicator => {
+          const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
+          return wordBoundaryRegex.test(msgLower);
+        }).length;
+
+        historyRomanUrduCount += romanUrduIndicators.filter(indicator => {
+          const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
+          return wordBoundaryRegex.test(msgLower);
+        }).length;
+      }
+    });
+
+    if (historyRomanUrduCount > historyEnglishCount) {
+      return "roman_urdu";
+    }
+  }
+
+  // For simple questions like "what is e-challan?" without strong indicators, default to English
+  // unless there are clear Roman Urdu patterns
+  if (romanUrduMatches === 0) {
+    return "english";
+  }
+
+  return romanUrduMatches > englishMatches ? "roman_urdu" : "english";
 }
 
 // AI-powered dispute reason validation function
@@ -1029,22 +1059,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // CRITICAL: Language Detection and Response Language Enforcement
           const userLanguage = detectLanguage(message, history);
 
-          // Add strict language enforcement instruction
-          conversationContext += `\nCRITICAL LANGUAGE INSTRUCTION:
+          // Add strict language enforcement instruction with examples
+          conversationContext += `\n🚨 CRITICAL LANGUAGE INSTRUCTION - MANDATORY COMPLIANCE:
 User wrote in: ${userLanguage.toUpperCase()}
-YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
+YOU MUST respond EXCLUSIVELY in: ${userLanguage.toUpperCase()} - NO EXCEPTIONS!
 
-LANGUAGE RULES:
-- If user language is ENGLISH: Respond only in English
-- If user language is URDU: Respond only in Urdu script (اردو میں جواب دیں)
-- If user language is ROMAN_URDU: Respond only in Roman Urdu (like "Aap ki gaari", "challan hai", "samajh aaya")
+ABSOLUTE LANGUAGE RULES:
+- If user language is ENGLISH: Respond ONLY in English - Use phrases like "E-challan is an electronic traffic ticket"
+- If user language is URDU: Respond ONLY in Urdu script - Use phrases like "ای چالان ایک الیکٹرانک ٹریفک ٹکٹ ہے"
+- If user language is ROMAN_URDU: Respond ONLY in Roman Urdu - Use phrases like "E-challan ek electronic traffic ticket hota hai"
 
-ROMAN URDU EXAMPLES:
-✅ CORRECT: "E-challan ek electronic traffic ticket hota hai"
-❌ WRONG: "E-challan is an electronic traffic ticket"
-❌ WRONG: "ای چالان ایک الیکٹرانک ٹکٹ ہے"
+ENGLISH RESPONSE EXAMPLES:
+✅ CORRECT: "E-challan is an electronic traffic ticket that is issued when you break traffic rules."
+✅ CORRECT: "Your vehicle has a fine that needs to be paid."
+❌ FORBIDDEN: "E-challan ek electronic traffic ticket hota hai"
+❌ FORBIDDEN: "Aap ki gaari mein fine hai"
 
-NEVER mix languages in your response!\n\n`;
+ROMAN URDU RESPONSE EXAMPLES:
+✅ CORRECT: "E-challan ek electronic traffic ticket hota hai jo traffic rules todne par diya jaata hai"
+✅ CORRECT: "Aap ki gaari mein fine hai jo pay karna zaroori hai"
+❌ FORBIDDEN: "E-challan is an electronic traffic ticket"
+❌ FORBIDDEN: "Your vehicle has a fine"
+
+CRITICAL: The user asked in ${userLanguage.toUpperCase()}, so your entire response must be in ${userLanguage.toUpperCase()} only!
+NEVER mix languages in your response under any circumstances!\n\n`;
 
           // Add conversation flow control for natural interactions
           conversationContext += `NATURAL CONVERSATION FLOW:\n`;
