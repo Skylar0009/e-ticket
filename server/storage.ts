@@ -23,7 +23,6 @@ export interface IStorage {
   updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
   getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]>;
   getChallanById(challanId: number): Promise<Challan | undefined>;
-  getChallanByChallanNumber(challanNumber: string): Promise<Challan | undefined>;
   getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null>;
   checkVehicleExists(vehicleNumber: string): Promise<boolean>;
 }
@@ -126,10 +125,6 @@ export class MemStorage implements IStorage {
   }
 
   async getChallanById(challanId: number): Promise<Challan | undefined> {
-    return undefined;
-  }
-
-  async getChallanByChallanNumber(challanNumber: string): Promise<Challan | undefined> {
     return undefined;
   }
 
@@ -346,7 +341,7 @@ export class DatabaseStorage implements IStorage {
         .set({ 
           disputeRaised: true,
           disputeDate: new Date(),
-          disputeStatus: 'Pending'
+          disputeStatus: 'UNDER REVIEW'
         })
         .where(eq(challans.id, challanId))
         .returning();
@@ -381,14 +376,11 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async cancelChallanDispute(
-    challanId: number,
-    cancellationReason: string,
-  ): Promise<Challan | undefined> {
+  async cancelChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
     try {
       const { db } = await import("./db");
 
-      console.log(`🚨 Attempting to cancel dispute for challan ID ${challanId} with reason: "${cancellationReason}"`);
+      console.log(`🚨 Attempting to cancel dispute for challan ID ${challanId} with reason: "${reason}"`);
 
       // First check if challan exists and get current state
       const [existingChallan] = await db.select()
@@ -408,15 +400,6 @@ export class DatabaseStorage implements IStorage {
         disputeDate: existingChallan.disputeDate,
         disputeStatus: existingChallan.disputeStatus
       });
-      
-      if (existingChallan.disputeStatus === "Under Review" || existingChallan.disputeStatus === "UNDER REVIEW") {
-        throw new Error("Cannot cancel dispute - it is already under review");
-      }
-
-      // Only allow cancellation if status is Pending
-      if (existingChallan.disputeStatus !== "Pending") {
-        throw new Error(`Cannot cancel dispute with status: ${existingChallan.disputeStatus}`);
-      }
 
       // Reset dispute fields to cancel the dispute
       const [updatedChallan] = await db
@@ -512,20 +495,6 @@ export class DatabaseStorage implements IStorage {
       return challan;
     } catch (error) {
       console.error('Error getting challan by ID:', error);
-      throw new Error('Failed to get challan');
-    }
-  }
-
-  async getChallanByChallanNumber(challanNumber: string): Promise<Challan | undefined> {
-    try {
-      const { db } = await import("./db");
-      const [challan] = await db.select()
-        .from(challans)
-        .where(eq(challans.challanNo, challanNumber))
-        .limit(1);
-      return challan;
-    } catch (error) {
-      console.error('Error getting challan by challan number:', error);
       throw new Error('Failed to get challan');
     }
   }
