@@ -100,27 +100,77 @@ function detectLanguage(
 
   // Strong English indicators - if present, prioritize English
   const strongEnglishIndicators = [
-    "what", "how", "when", "where", "why", "is", "are", "the", "a", "an", "and", "or", "but",
-    "challan", "e-challan", "fine", "payment", "traffic", "vehicle", "car", "bike", "motorcycle"
+    "what",
+    "how",
+    "when",
+    "where",
+    "why",
+    "is",
+    "are",
+    "the",
+    "a",
+    "an",
+    "and",
+    "or",
+    "but",
+    "challan",
+    "e-challan",
+    "fine",
+    "payment",
+    "traffic",
+    "vehicle",
+    "car",
+    "bike",
+    "motorcycle",
   ];
 
   // Roman Urdu indicators
   const romanUrduIndicators = [
-    "aap", "main", "mein", "kya", "hai", "hota", "hoti", "karna", "chahta", "chahiye",
-    "hun", "hoon", "karo", "aur", "yeh", "woh", "gaari", "gari", "jurmana", 
-    "shukria", "shukriya", "samajh", "batao", "bataye", "dekho", "dekhiye",
-    "ka", "ki", "ke", "par", "mera", "tera", "uska", "hamara"
+    "aap",
+    "main",
+    "mein",
+    "kya",
+    "hai",
+    "hota",
+    "hoti",
+    "karna",
+    "chahta",
+    "chahiye",
+    "hun",
+    "hoon",
+    "karo",
+    "aur",
+    "yeh",
+    "woh",
+    "gaari",
+    "gari",
+    "jurmana",
+    "shukria",
+    "shukriya",
+    "samajh",
+    "batao",
+    "bataye",
+    "dekho",
+    "dekhiye",
+    "ka",
+    "ki",
+    "ke",
+    "par",
+    "mera",
+    "tera",
+    "uska",
+    "hamara",
   ];
 
   const lowerText = text.toLowerCase();
 
   // Count English vs Roman Urdu indicators
-  const englishMatches = strongEnglishIndicators.filter(indicator => {
+  const englishMatches = strongEnglishIndicators.filter((indicator) => {
     const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
     return wordBoundaryRegex.test(lowerText);
   }).length;
 
-  const romanUrduMatches = romanUrduIndicators.filter(indicator => {
+  const romanUrduMatches = romanUrduIndicators.filter((indicator) => {
     const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
     return wordBoundaryRegex.test(lowerText);
   }).length;
@@ -147,12 +197,12 @@ function detectLanguage(
     recentMessages.forEach((msg: any) => {
       if (msg.isUser) {
         const msgLower = msg.content.toLowerCase();
-        historyEnglishCount += strongEnglishIndicators.filter(indicator => {
+        historyEnglishCount += strongEnglishIndicators.filter((indicator) => {
           const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
           return wordBoundaryRegex.test(msgLower);
         }).length;
 
-        historyRomanUrduCount += romanUrduIndicators.filter(indicator => {
+        historyRomanUrduCount += romanUrduIndicators.filter((indicator) => {
           const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
           return wordBoundaryRegex.test(msgLower);
         }).length;
