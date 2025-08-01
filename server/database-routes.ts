@@ -177,8 +177,6 @@ export function registerDatabaseRoutes(app: Express) {
   app.get("/api/challan/:vehicleNumber", async (req, res) => {
     try {
       const vehicleNumber = req.params.vehicleNumber.toUpperCase();
-      const userCnic = req.query.cnic as string;
-      
       const [challan] = await db
         .select()
         .from(challans)
@@ -188,47 +186,9 @@ export function registerDatabaseRoutes(app: Express) {
         return res.status(404).json({ error: 'Challan not found' });
       }
 
-      // Verify CNIC ownership if userCnic is provided
-      if (userCnic && challan.cnic !== userCnic) {
-        return res.status(403).json({ 
-          error: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it's confidential." 
-        });
-      }
-
       res.json(challan);
     } catch (error) {
       console.error('Error fetching challan:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  });
-
-  // Get specific challan by challan number
-  app.get("/api/challan/number/:challanNumber", async (req, res) => {
-    try {
-      const challanNumber = req.params.challanNumber;
-      const userCnic = req.query.cnic as string;
-      
-      const [challan] = await db
-        .select()
-        .from(challans)
-        .where(eq(challans.challanNo, challanNumber));
-
-      if (!challan) {
-        return res.status(404).json({ 
-          error: "Due to privacy and security policies I cannot display challan information for the specified challan number, because it's confidential." 
-        });
-      }
-
-      // Verify CNIC ownership
-      if (!userCnic || challan.cnic !== userCnic) {
-        return res.status(403).json({ 
-          error: "Due to privacy and security policies I cannot display challan information for the specified challan number, because it's confidential." 
-        });
-      }
-
-      res.json(challan);
-    } catch (error) {
-      console.error('Error fetching challan by number:', error);
       res.status(500).json({ error: 'Internal server error' });
     }
   });

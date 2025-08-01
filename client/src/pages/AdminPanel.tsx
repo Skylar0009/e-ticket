@@ -104,13 +104,13 @@ export default function AdminPanel() {
                   </Button>
                 </div>
               </div>
-              
+
               {message && (
                 <Alert variant="destructive">
                   <AlertDescription>{message}</AlertDescription>
                 </Alert>
               )}
-              
+
               <Button type="submit" className="w-full bg-green-600 hover:bg-green-700">
                 Login
               </Button>
@@ -188,7 +188,7 @@ export default function AdminPanel() {
                 <Save className="w-4 h-4 mr-2" />
                 {isLoading ? "Saving..." : "Save Changes"}
               </Button>
-              
+
               <Button 
                 variant="outline"
                 onClick={loadSystemPrompt}
@@ -196,7 +196,7 @@ export default function AdminPanel() {
               >
                 Reset to Current
               </Button>
-              
+
               <Button 
                 variant="outline"
                 onClick={() => {

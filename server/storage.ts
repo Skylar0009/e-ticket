@@ -18,11 +18,11 @@ export interface IStorage {
   deleteVehicle(userId: number, registrationNumber: string): Promise<boolean>;
   getVehicleCount(userId: number): Promise<number>;
   raiseChallanDispute(challanId: number, reason: string): Promise<Challan | undefined>;
+  cancelChallanDispute(challanId: number, reason: string): Promise<Challan | undefined>;
   updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined>;
   updateChallanPayment(challanId: number, paid: boolean): Promise<Challan | undefined>;
   getChallansByVehicleNumber(vehicleNumber: string): Promise<Challan[]>;
   getChallanById(challanId: number): Promise<Challan | undefined>;
-  getChallanByNumber(challanNumber: string): Promise<Challan | undefined>;
   getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null>;
   checkVehicleExists(vehicleNumber: string): Promise<boolean>;
 }
@@ -105,6 +105,11 @@ export class MemStorage implements IStorage {
     return undefined;
   }
 
+  async cancelChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
+    // Mock implementation for MemStorage
+    return undefined;
+  }
+
   async updateDisputeStatus(challanId: number, status: string): Promise<Challan | undefined> {
     // Mock implementation for MemStorage
     return undefined;
@@ -120,10 +125,6 @@ export class MemStorage implements IStorage {
   }
 
   async getChallanById(challanId: number): Promise<Challan | undefined> {
-    return undefined;
-  }
-
-  async getChallanByNumber(challanNumber: string): Promise<Challan | undefined> {
     return undefined;
   }
 
@@ -340,7 +341,7 @@ export class DatabaseStorage implements IStorage {
         .set({ 
           disputeRaised: true,
           disputeDate: new Date(),
-          disputeStatus: 'Pending'
+          disputeStatus: 'UNDER REVIEW'
         })
         .where(eq(challans.id, challanId))
         .returning();
@@ -372,6 +373,57 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error updating dispute status:', error);
       throw new Error('Failed to update dispute status');
+    }
+  }
+
+  async cancelChallanDispute(challanId: number, reason: string): Promise<Challan | undefined> {
+    try {
+      const { db } = await import("./db");
+
+      console.log(`🚨 Attempting to cancel dispute for challan ID ${challanId} with reason: "${reason}"`);
+
+      // First check if challan exists and get current state
+      const [existingChallan] = await db.select()
+        .from(challans)
+        .where(eq(challans.id, challanId))
+        .limit(1);
+
+      if (!existingChallan) {
+        console.error(`❌ Challan with ID ${challanId} not found`);
+        return undefined;
+      }
+
+      console.log(`📋 Current challan state before cancellation:`, {
+        id: existingChallan.id,
+        vehicleNumber: existingChallan.vehicleNumber,
+        disputeRaised: existingChallan.disputeRaised,
+        disputeDate: existingChallan.disputeDate,
+        disputeStatus: existingChallan.disputeStatus
+      });
+
+      // Reset dispute fields to cancel the dispute
+      const [updatedChallan] = await db
+        .update(challans)
+        .set({ 
+          disputeRaised: false,
+          disputeDate: null,
+          disputeStatus: 'CANCELLED'
+        })
+        .where(eq(challans.id, challanId))
+        .returning();
+
+      console.log(`✅ Dispute cancelled successfully for challan ID ${challanId}:`, {
+        id: updatedChallan?.id,
+        vehicleNumber: updatedChallan?.vehicleNumber,
+        disputeRaised: updatedChallan?.disputeRaised,
+        disputeDate: updatedChallan?.disputeDate,
+        disputeStatus: updatedChallan?.disputeStatus
+      });
+
+      return updatedChallan;
+    } catch (error) {
+      console.error(`❌ Error cancelling challan dispute for ID ${challanId}:`, error);
+      throw new Error('Failed to cancel dispute');
     }
   }
 
@@ -447,29 +499,6 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getChallanByNumber(challanNumber: string): Promise<Challan | undefined> {
-    try {
-      const { db } = await import("./db");
-      console.log(`🔍 Looking up challan by number: ${challanNumber}`);
-      
-      const [challan] = await db.select()
-        .from(challans)
-        .where(eq(challans.challanNo, challanNumber.trim()))
-        .limit(1);
-      
-      if (challan) {
-        console.log(`✅ Found challan ${challanNumber}: Vehicle ${challan.vehicleNumber}, Owner CNIC: ${challan.cnic}`);
-      } else {
-        console.log(`❌ Challan ${challanNumber} not found in database`);
-      }
-      
-      return challan;
-    } catch (error) {
-      console.error('Error getting challan by number:', error);
-      throw new Error('Failed to get challan');
-    }
-  }
-
   async getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null> {
     try {
       const { db } = await import("./db");
@@ -495,6 +524,92 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('Error checking vehicle existence:', error);
       return false;
+    }
+  }
+
+  async getHyperparameters(): Promise<any> {
+    try {
+      const { db } = await import("./db");
+      const [result] = await db.select().from(systemPrompts).where(eq(systemPrompts.id, 2)).limit(1);
+
+      if (!result) {
+        const defaultHyperparameters = {
+          temperature: 0.7,
+          topP: 0.8,
+          topK: 40,
+          maxOutputTokens: 1024,
+          candidateCount: 1,
+          stopSequences: [],
+          safetySettings: {
+            harassment: 'BLOCK_MEDIUM_AND_ABOVE',
+            hateSpeech: 'BLOCK_MEDIUM_AND_ABOVE',
+            sexuallyExplicit: 'BLOCK_MEDIUM_AND_ABOVE',
+            dangerousContent: 'BLOCK_MEDIUM_AND_ABOVE'
+          },
+          responseFormat: 'text',
+          streamingEnabled: true
+        };
+
+        // Insert default hyperparameters
+        await db.insert(systemPrompts).values({
+          id: 2,
+          prompt: JSON.stringify(defaultHyperparameters),
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }).onConflictDoNothing();
+
+        return defaultHyperparameters;
+      }
+
+      return JSON.parse(result.prompt);
+    } catch (error) {
+      console.error("Error fetching hyperparameters:", error);
+      return {
+        temperature: 0.7,
+        topP: 0.8,
+        topK: 40,
+        maxOutputTokens: 1024,
+        candidateCount: 1,
+        stopSequences: [],
+        safetySettings: {
+          harassment: 'BLOCK_MEDIUM_AND_ABOVE',
+          hateSpeech: 'BLOCK_MEDIUM_AND_ABOVE',
+          sexuallyExplicit: 'BLOCK_MEDIUM_AND_ABOVE',
+          dangerousContent: 'BLOCK_MEDIUM_AND_ABOVE'
+        },
+        responseFormat: 'text',
+        streamingEnabled: true
+      };
+    }
+  }
+
+  async saveHyperparameters(hyperparameters: any): Promise<void> {
+    try {
+      const { db } = await import("./db");
+
+      // Check if there's an existing prompt
+      const [existingPrompt] = await db.select().from(systemPrompts).where(eq(systemPrompts.id, 2)).limit(1);
+
+      if (existingPrompt) {
+        // Update the existing prompt
+        await db.update(systemPrompts)
+          .set({
+            prompt: JSON.stringify(hyperparameters),
+            updatedAt: new Date()
+          })
+          .where(eq(systemPrompts.id, 2));
+      } else {
+        // Insert new prompt record
+        await db.insert(systemPrompts).values({
+          id: 2,
+          prompt: JSON.stringify(hyperparameters),
+          createdAt: new Date(),
+          updatedAt: new Date()
+        });
+      }
+    } catch (error) {
+      console.error("Error saving hyperparameters:", error);
+      throw error;
     }
   }
 }
