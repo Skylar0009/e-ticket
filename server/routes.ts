@@ -756,21 +756,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
               messageText.includes(keyword),
             );
 
-            // === DISPUTE CANCELLATION DETECTION ===
-            const cancellationKeywords = [
-              "cancel",
-              "منسوخ",
-              "mansukh",
-              "cancel dispute",
-              "dispute cancel",
-              "withdraw",
-              "واپس",
-              "wapas",
-            ];
-            const hasDisputeCancellationKeyword = cancellationKeywords.some(
-              (keyword) => messageText.includes(keyword),
-            );
-
             const recentMessages = history ? history.slice(-3) : [];
             const hasDisputeContext = recentMessages.some(
               (msg: any) =>
@@ -781,17 +766,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   msg.content.toLowerCase().includes("specific reason") ||
                   (msg.content.toLowerCase().includes("emergency") &&
                     msg.content.toLowerCase().includes("reason"))),
-            );
-
-            const hasCancellationContext = recentMessages.some(
-              (msg: any) =>
-                !msg.isUser &&
-                (msg.content.toLowerCase().includes("cancel this dispute") ||
-                  msg.content.toLowerCase().includes("withdraw dispute") ||
-                  msg.content.toLowerCase().includes("dispute cancellation") ||
-                  msg.content
-                    .toLowerCase()
-                    .includes("sure you want to cancel")),
             );
 
             // === PAYMENT WORKFLOW DETECTION ===
@@ -823,62 +797,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             // Process each challan independently
             for (const challan of currentChallans) {
-              // === DISPUTE CANCELLATION PROCESSING ===
-              if (
-                (hasDisputeCancellationKeyword || hasCancellationContext) &&
-                challan.disputeRaised
-              ) {
-                const cancellationConfirmations =
-                  /^(yes|confirm|cancel|اس|han|haan)$/i.test(message.trim());
-
-                if (
-                  cancellationConfirmations &&
-                  (hasCancellationContext || hasDisputeCancellationKeyword)
-                ) {
-                  try {
-                    console.log(
-                      `🚨 Processing DISPUTE CANCELLATION for challan ID ${challan.id}`,
-                    );
-
-                    let cancellationReason =
-                      "User requested dispute cancellation via chat";
-                    const reasonMessage = recentMessages.find(
-                      (msg: any) =>
-                        msg.isUser &&
-                        ![
-                          "yes",
-                          "confirm",
-                          "cancel",
-                          "اس",
-                          "han",
-                          "haan",
-                        ].includes(msg.content.toLowerCase().trim()),
-                    );
-                    if (reasonMessage) {
-                      cancellationReason = reasonMessage.content;
-                    }
-
-                    const updatedChallan = await storage.cancelChallanDispute(
-                      challan.id,
-                      cancellationReason,
-                    );
-                    if (updatedChallan) {
-                      challan.disputeRaised = false;
-                      challan.disputeStatus = "CANCELLED";
-                      challan.disputeDate = null;
-                      disputeSubmittedInThisRequest = true; // Reuse flag to trigger UI refresh
-
-                      console.log(
-                        `✅ DISPUTE CANCELLED successfully for challan ${challan.id}`,
-                      );
-                    }
-                  } catch (error) {
-                    console.error("Error cancelling dispute:", error);
-                  }
-                  continue;
-                }
-              }
-
               // === DISPUTE SUBMISSION PROCESSING ===
               if (
                 (hasDisputeKeyword || hasDisputeContext) &&
