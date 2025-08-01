@@ -709,16 +709,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const hyperparameters = await storage.getHyperparameters();
 
           // Add hyperparameter-based response instructions for humanization
-          conversationContext += `RESPONSE STYLE REQUIREMENTS:\n`;
+          conversationContext += `RESPONSE STYLE REQUIREMENTS (MANDATORY):\n`;
           conversationContext += `- Temperature: ${hyperparameters?.temperature || 0.7} (${hyperparameters?.temperature > 0.8 ? 'Be more creative and varied' : hyperparameters?.temperature < 0.4 ? 'Be more precise and consistent' : 'Balance creativity with accuracy'})\n`;
-          conversationContext += `- Use natural, conversational Pakistani English/Urdu mixing as appropriate\n`;
-          conversationContext += `- Be SHORT, PRECISE, and TO THE POINT - avoid long explanations\n`;
-          conversationContext += `- Be REALISTIC and HUMAN - never sound robotic or templated\n`;
-          conversationContext += `- Give information STEP BY STEP - never reveal everything at once\n`;
-          conversationContext += `- Ask ONE question at a time, wait for user response\n`;
-          conversationContext += `- Show genuine empathy and understanding\n`;
-          conversationContext += `- Use conversational phrases like "I can see", "Let me help", "Here's what I found"\n`;
-          conversationContext += `- NEVER use formal phrases like "Based on the information" or "According to records"\n\n`;
+          conversationContext += `- Keep responses SHORT (1-3 sentences max unless user specifically asks for details)\n`;
+          conversationContext += `- Be PRECISE and ACCURATE - give exact information, no fluff\n`;
+          conversationContext += `- Sound HUMAN and NATURAL - like a helpful person, not a chatbot\n`;
+          conversationContext += `- Use simple, everyday language that anyone understands\n`;
+          conversationContext += `- Give information STEP BY STEP - reveal one thing at a time\n`;
+          conversationContext += `- Ask ONE specific question at a time, wait for response\n`;
+          conversationContext += `- Show genuine care and understanding for user's situation\n`;
+          conversationContext += `- Use natural phrases: "I can see", "Let me help", "Here's what I found", "I understand"\n`;
+          conversationContext += `- FORBIDDEN phrases: "Based on the information", "According to records", "I apologize for any inconvenience"\n`;
+          conversationContext += `- NEVER give wrong, fake, or made-up information - if unsure, say "Let me check that"\n`;
+          conversationContext += `- When more detail is needed, it's okay to be slightly longer but still conversational\n\n`;
 
           // Add critical payment enforcement - STEP BY STEP ONLY
           conversationContext += `🚨 CRITICAL: STEP-BY-STEP INTERACTION ONLY:\n`;
@@ -788,21 +791,27 @@ NEVER mix languages in your response!\n\n`;
 
           // Add conversation flow control
           conversationContext += `CONVERSATION FLOW CONTROL:\n`;
-          conversationContext += `- Keep responses SHORT (1-2 sentences max)\n`;
-          conversationContext += `- Ask ONE question at a time\n`;
-          conversationContext += `- Wait for user response before next step\n`;
-          conversationContext += `- Be conversational, not formal\n`;
-          conversationContext += `- Show personality - be helpful but human\n`;
-          conversationContext += `- Never sound like a template or script\n`;
-          conversationContext += `- Adapt your tone to match user's mood\n`;
+          conversationContext += `- Keep responses SHORT unless user asks for details\n`;
+          conversationContext += `- Be DIRECT and TO THE POINT - no unnecessary words\n`;
+          conversationContext += `- Ask ONE specific question at a time\n`;
+          conversationContext += `- Wait for user response before continuing\n`;
+          conversationContext += `- Sound like a real person helping, not a chatbot\n`;
+          conversationContext += `- NEVER use templated phrases or robotic language\n`;
+          conversationContext += `- Match the user's energy level and urgency\n`;
+          conversationContext += `- If user seems worried, be reassuring but honest\n`;
+          conversationContext += `- ACCURACY IS CRITICAL - never guess or make up information\n`;
           conversationContext += `\n`;
-          conversationContext += `MANDATORY SYSTEM PROMPT COMPLIANCE:\n`;
-          conversationContext += `- Follow ALL rules from system prompt above\n`;
+          conversationContext += `MANDATORY ACCURACY & COMPLIANCE RULES:\n`;
+          conversationContext += `- NEVER provide wrong, fake, or invented information\n`;
+          conversationContext += `- Only share information you can verify from provided data\n`;
+          conversationContext += `- If unsure about anything, say "Let me check that" or "I need to verify"\n`;
+          conversationContext += `- Follow ALL system prompt rules exactly\n`;
           conversationContext += `- Apply privacy and access control rules strictly\n`;
           conversationContext += `- Use exact dispute workflow steps (1-5) when applicable\n`;
           conversationContext += `- Follow payment collection STEP BY STEP ONLY\n`;
           conversationContext += `- Apply language detection and matching rules\n`;
-          conversationContext += `- Represent Traffic Management System of Punjab, Pakistan professionally\n\n`;
+          conversationContext += `- Be helpful but never promise what you can't deliver\n`;
+          conversationContext += `- Represent Traffic Management System of Punjab, Pakistan professionally but naturally\n\n`;
 
           // Add vehicle and challan context if provided
           if (currentVehicles.length > 0 && currentChallans.length > 0) {
