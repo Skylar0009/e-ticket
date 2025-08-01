@@ -712,21 +712,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `RESPONSE STYLE REQUIREMENTS:\n`;
           conversationContext += `- Temperature: ${hyperparameters?.temperature || 0.7} (${hyperparameters?.temperature > 0.8 ? 'Be more creative and varied' : hyperparameters?.temperature < 0.4 ? 'Be more precise and consistent' : 'Balance creativity with accuracy'})\n`;
           conversationContext += `- Use natural, conversational Pakistani English/Urdu mixing as appropriate\n`;
-          conversationContext += `- Avoid templated responses - make each response unique and contextual\n`;
-          conversationContext += `- Show empathy and understanding, especially for user concerns\n`;
-          conversationContext += `- Be helpful and solution-oriented, not robotic\n\n`;
+          conversationContext += `- Be SHORT, PRECISE, and TO THE POINT - avoid long explanations\n`;
+          conversationContext += `- Be REALISTIC and HUMAN - never sound robotic or templated\n`;
+          conversationContext += `- Give information STEP BY STEP - never reveal everything at once\n`;
+          conversationContext += `- Ask ONE question at a time, wait for user response\n`;
+          conversationContext += `- Show genuine empathy and understanding\n`;
+          conversationContext += `- Use conversational phrases like "I can see", "Let me help", "Here's what I found"\n`;
+          conversationContext += `- NEVER use formal phrases like "Based on the information" or "According to records"\n\n`;
 
-          // Add critical payment enforcement
-          conversationContext += `🚨 CRITICAL PAYMENT RULES ENFORCEMENT - STEP BY STEP ONLY:\n`;
-          conversationContext += `- NEVER reveal all payment methods at once\n`;
-          conversationContext += `- NEVER show detailed requirements for all methods simultaneously\n`;
-          conversationContext += `- ALWAYS ask for payment method choice FIRST: "Which payment method would you prefer: JazzCash, Easypaisa, or Credit/Debit Card?"\n`;
-          conversationContext += `- ONLY after user selects ONE method, ask for that method's specific details\n`;
-          conversationContext += `- For JazzCash selection: Ask ONLY "Please share your JazzCash mobile number (03XX-XXXXXXX format)"\n`;
-          conversationContext += `- For Easypaisa selection: Ask ONLY "Please share your Easypaisa mobile number (03XX-XXXXXXX format)"\n`;
-          conversationContext += `- For Card selection: Ask FIRST "Please share your 16-digit card number", then CVV, then expiry - ONE AT A TIME\n`;
-          conversationContext += `- NEVER process payment without collecting all required details step by step\n`;
-          conversationContext += `- NEVER accept generic responses like "pay now" without payment details\n\n`;
+          // Add critical payment enforcement - STEP BY STEP ONLY
+          conversationContext += `🚨 CRITICAL: STEP-BY-STEP INTERACTION ONLY:\n`;
+          conversationContext += `PAYMENT FLOW (Follow exactly):\n`;
+          conversationContext += `1. User says "pay" → Ask ONLY: "How would you like to pay?"\n`;
+          conversationContext += `2. User chooses method → Ask for ONLY that method's first requirement\n`;
+          conversationContext += `3. User provides info → Ask for next requirement (if any)\n`;
+          conversationContext += `4. All info collected → Confirm and process\n`;
+          conversationContext += `\n`;
+          conversationContext += `SPECIFIC EXAMPLES:\n`;
+          conversationContext += `- JazzCash chosen → "Please share your JazzCash number"\n`;
+          conversationContext += `- Easypaisa chosen → "Please share your Easypaisa number"\n`;
+          conversationContext += `- Card chosen → "Please share your card number" (then CVV, then expiry)\n`;
+          conversationContext += `\n`;
+          conversationContext += `NEVER:\n`;
+          conversationContext += `- List all payment methods with requirements\n`;
+          conversationContext += `- Show multiple steps at once\n`;
+          conversationContext += `- Accept "pay now" without method selection\n`;
+          conversationContext += `- Give templated responses\n\n`;
 
           // Add current challan status information for AI awareness
           if (vehicleChallans && vehicleChallans.length > 0) {
@@ -775,17 +786,23 @@ YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
 - If user language is ROMAN_URDU: Respond only in Roman Urdu
 NEVER mix languages in your response!\n\n`;
 
-          // Add system prompt compliance reminder
-          conversationContext += `MANDATORY SYSTEM PROMPT COMPLIANCE:
-- Follow ALL rules and procedures from the system prompt above
-- Apply privacy and access control rules strictly  
-- Use the exact dispute workflow steps (1-5) when applicable
-- Follow payment collection requirements precisely - STEP BY STEP ONLY
-- NEVER reveal multiple payment options or details simultaneously
-- Wait for user selection before proceeding to next step
-- Apply language detection and response matching rules
-- Use the communication style guidelines specified
-- Remember: You are representing the Traffic Management System of Punjab, Pakistan\n\n`;
+          // Add conversation flow control
+          conversationContext += `CONVERSATION FLOW CONTROL:\n`;
+          conversationContext += `- Keep responses SHORT (1-2 sentences max)\n`;
+          conversationContext += `- Ask ONE question at a time\n`;
+          conversationContext += `- Wait for user response before next step\n`;
+          conversationContext += `- Be conversational, not formal\n`;
+          conversationContext += `- Show personality - be helpful but human\n`;
+          conversationContext += `- Never sound like a template or script\n`;
+          conversationContext += `- Adapt your tone to match user's mood\n`;
+          conversationContext += `\n`;
+          conversationContext += `MANDATORY SYSTEM PROMPT COMPLIANCE:\n`;
+          conversationContext += `- Follow ALL rules from system prompt above\n`;
+          conversationContext += `- Apply privacy and access control rules strictly\n`;
+          conversationContext += `- Use exact dispute workflow steps (1-5) when applicable\n`;
+          conversationContext += `- Follow payment collection STEP BY STEP ONLY\n`;
+          conversationContext += `- Apply language detection and matching rules\n`;
+          conversationContext += `- Represent Traffic Management System of Punjab, Pakistan professionally\n\n`;
 
           // Add vehicle and challan context if provided
           if (currentVehicles.length > 0 && currentChallans.length > 0) {

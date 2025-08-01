@@ -208,9 +208,9 @@ export default function HyperparameterPanel() {
                 className="w-full"
               />
               <p className="text-sm text-muted-foreground">
-                Higher values (0.7-1.0) make responses more natural and
-                conversational. Lower values (0.2-0.5) make responses more
-                consistent and formal.
+                Higher values (0.8-1.0) make responses more natural, varied and human-like.
+                Medium values (0.6-0.8) balance consistency with personality.
+                Lower values (0.2-0.5) make responses more predictable but less engaging.
               </p>
             </div>
 
@@ -269,9 +269,9 @@ export default function HyperparameterPanel() {
                 max={4000}
               />
               <p className="text-sm text-muted-foreground">
-                Maximum response length. Higher values (1200-2000) allow more
-                detailed, helpful explanations. Recommended: 1500 for balanced
-                responses.
+                Maximum response length. Lower values (500-800) force concise, 
+                to-the-point responses. Higher values (1200-2000) allow detailed 
+                explanations. Recommended: 800 for short, precise responses.
               </p>
             </div>
           </CardContent>
