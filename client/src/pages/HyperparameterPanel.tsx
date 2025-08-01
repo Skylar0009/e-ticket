@@ -33,10 +33,10 @@ interface GeminiHyperparameters {
 }
 
 const defaultHyperparameters: GeminiHyperparameters = {
-  temperature: 0.8, // Higher for more natural, conversational responses
-  topP: 0.9, // Increased for more creative and varied word choices
-  topK: 50, // Slightly higher for more response variety
-  maxOutputTokens: 1500, // More tokens for detailed, helpful responses
+  temperature: 0.7,
+  topP: 0.8,
+  topK: 40,
+  maxOutputTokens: 1500,
   candidateCount: 1,
   stopSequences: [],
   safetySettings: {
@@ -208,8 +208,9 @@ export default function HyperparameterPanel() {
                 className="w-full"
               />
               <p className="text-sm text-muted-foreground">
-                Higher values (0.7-1.0) make responses more natural and conversational. 
-                Lower values (0.2-0.5) make responses more consistent and formal.
+                Higher values (0.7-1.0) make responses more natural and
+                conversational. Lower values (0.2-0.5) make responses more
+                consistent and formal.
               </p>
             </div>
 
@@ -268,8 +269,9 @@ export default function HyperparameterPanel() {
                 max={4000}
               />
               <p className="text-sm text-muted-foreground">
-                Maximum response length. Higher values (1200-2000) allow more detailed, 
-                helpful explanations. Recommended: 1500 for balanced responses.
+                Maximum response length. Higher values (1200-2000) allow more
+                detailed, helpful explanations. Recommended: 1500 for balanced
+                responses.
               </p>
             </div>
           </CardContent>

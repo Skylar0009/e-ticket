@@ -705,6 +705,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Build conversation context using ONLY the database system prompt with enhanced alignment
           let conversationContext = `SYSTEM PROMPT (MANDATORY COMPLIANCE):\n${systemPrompt}\n\n`;
 
+          // Get hyperparameters from storage first
+          const hyperparameters = await storage.getHyperparameters();
+
           // Add hyperparameter-based response instructions for humanization
           conversationContext += `RESPONSE STYLE REQUIREMENTS:\n`;
           conversationContext += `- Temperature: ${hyperparameters?.temperature || 0.7} (${hyperparameters?.temperature > 0.8 ? 'Be more creative and varied' : hyperparameters?.temperature < 0.4 ? 'Be more precise and consistent' : 'Balance creativity with accuracy'})\n`;
@@ -712,6 +715,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `- Avoid templated responses - make each response unique and contextual\n`;
           conversationContext += `- Show empathy and understanding, especially for user concerns\n`;
           conversationContext += `- Be helpful and solution-oriented, not robotic\n\n`;
+
+          // Add critical payment enforcement
+          conversationContext += `🚨 CRITICAL PAYMENT RULES ENFORCEMENT:\n`;
+          conversationContext += `- NEVER suggest PSID or government portal payments\n`;
+          conversationContext += `- ALWAYS collect specific payment information before processing\n`;
+          conversationContext += `- For JazzCash/Easypaisa: Request 11-digit mobile number (03XX-XXXXXXX)\n`;
+          conversationContext += `- For Cards: Request 16-digit number, 3-digit CVV, MM/YY expiry\n`;
+          conversationContext += `- NEVER process payment without collecting all required details\n`;
+          conversationContext += `- NEVER accept generic responses like "pay now" without payment details\n\n`;
 
           // Add current challan status information for AI awareness
           if (vehicleChallans && vehicleChallans.length > 0) {
@@ -812,9 +824,6 @@ Challan ${index + 1}:
           }
 
           conversationContext += `User Message: ${message}\nAssistant:`;
-
-           // Get hyperparameters from storage
-           const hyperparameters = await storage.getHyperparameters();
 
           // Apply hyperparameters to model configuration for more humanized responses
           const modelConfig = {
