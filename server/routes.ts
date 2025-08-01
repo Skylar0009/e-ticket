@@ -907,7 +907,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (currentChallans && currentChallans.length > 0) {
             const messageText = message.trim().toLowerCase();
 
-            // === DISPUTE WORKFLOW DETECTION ===
+            // === SIMPLIFIED DISPUTE WORKFLOW DETECTION ===
             const disputeKeywords = [
               "dispute",
               "aetraz",
@@ -922,21 +922,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
               messageText.includes(keyword),
             );
 
-            // === DISPUTE CANCELLATION DETECTION ===
-            const cancellationKeywords = [
-              "cancel",
-              "منسوخ",
-              "mansukh",
-              "cancel dispute",
-              "dispute cancel",
-              "withdraw",
-              "واپس",
-              "wapas",
-            ];
-            const hasDisputeCancellationKeyword = cancellationKeywords.some(
-              (keyword) => messageText.includes(keyword),
-            );
-
             const recentMessages = history ? history.slice(-3) : [];
             const hasDisputeContext = recentMessages.some(
               (msg: any) =>
@@ -947,17 +932,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   msg.content.toLowerCase().includes("specific reason") ||
                   (msg.content.toLowerCase().includes("emergency") &&
                     msg.content.toLowerCase().includes("reason"))),
-            );
-
-            const hasCancellationContext = recentMessages.some(
-              (msg: any) =>
-                !msg.isUser &&
-                (msg.content.toLowerCase().includes("cancel this dispute") ||
-                  msg.content.toLowerCase().includes("withdraw dispute") ||
-                  msg.content.toLowerCase().includes("dispute cancellation") ||
-                  msg.content
-                    .toLowerCase()
-                    .includes("sure you want to cancel")),
             );
 
             // === PAYMENT WORKFLOW DETECTION ===
@@ -987,74 +961,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   msg.content.toLowerCase().includes("proceed with payment")),
             );
 
-            // Process each challan independently
+            // Log blocking conditions but let LLM handle responses
             for (const challan of currentChallans) {
-              // === DISPUTE CANCELLATION PROCESSING ===
+              // === BLOCK PAYMENT IF DISPUTE IS ACTIVE ===
               if (
-                (hasDisputeCancellationKeyword || hasCancellationContext) &&
+                (hasPaymentKeyword || hasPaymentContext) &&
                 challan.disputeRaised
               ) {
-                const cancellationConfirmations =
-                  /^(yes|confirm|cancel|اس|han|haan)$/i.test(message.trim());
-
-                if (
-                  cancellationConfirmations &&
-                  (hasCancellationContext || hasDisputeCancellationKeyword)
-                ) {
-                  try {
-                    console.log(
-                      `🚨 Processing DISPUTE CANCELLATION for challan ID ${challan.id}`,
-                    );
-
-                    let cancellationReason =
-                      "User requested dispute cancellation via chat";
-                    const reasonMessage = recentMessages.find(
-                      (msg: any) =>
-                        msg.isUser &&
-                        ![
-                          "yes",
-                          "confirm",
-                          "cancel",
-                          "اس",
-                          "han",
-                          "haan",
-                        ].includes(msg.content.toLowerCase().trim()),
-                    );
-                    if (reasonMessage) {
-                      cancellationReason = reasonMessage.content;
-                    }
-
-                    const updatedChallan = await storage.cancelChallanDispute(
-                      challan.id,
-                      cancellationReason,
-                    );
-                    if (updatedChallan) {
-                      challan.disputeRaised = false;
-                      challan.disputeStatus = "CANCELLED";
-                      challan.disputeDate = null;
-                      disputeSubmittedInThisRequest = true; // Reuse flag to trigger UI refresh
-
-                      console.log(
-                        `✅ DISPUTE CANCELLED successfully for challan ${challan.id}`,
-                      );
-                    }
-                  } catch (error) {
-                    console.error("Error cancelling dispute:", error);
-                  }
-                  continue;
-                }
+                console.log(
+                  `🚫 PAYMENT blocked - dispute is active for challan ${challan.id}`,
+                );
               }
 
-              // === DISPUTE SUBMISSION PROCESSING ===
-              if (
-                (hasDisputeKeyword || hasDisputeContext) &&
-                !challan.disputeRaised &&
-                !challan.paid
-              ) {
-                const disputeConfirmations =
-                  /^(yes|submit|confirm|اس|han|haan)$/i.test(message.trim());
+              // === BLOCK DISPUTE IF PAYMENT IS MADE ===
+              if ((hasDisputeKeyword || hasDisputeContext) && challan.paid) {
+                console.log(
+                  `🚫 DISPUTE blocked - challan ${challan.id} is already paid`,
+                );
+              }
+            }
 
-                if (disputeConfirmations && hasDisputeContext) {
+            // === DISPUTE CONFIRMATION PROCESSING ===
+            let disputeSubmittedInThisRequest = false;
+
+            // Only process dispute submission if user explicitly confirms in context
+            if (hasDisputeContext) {
+              const confirmationKeywords = [
+                "yes",
+                "submit",
+                "confirm",
+                "han",
+                "haan",
+                "اس",
+              ];
+              const isConfirmation = confirmationKeywords.some((keyword) =>
+                messageText.includes(keyword),
+              );
+
+              if (isConfirmation) {
+                for (const challan of currentChallans) {
+                  if (challan.paid || challan.disputeRaised) continue;
+
                   try {
                     console.log(
                       `🚨 Processing DISPUTE confirmation for challan ID ${challan.id}`,
@@ -1090,92 +1037,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
                       console.log(
                         `✅ DISPUTE submitted successfully for challan ${challan.id}`,
                       );
+
+                      break;
                     }
                   } catch (error) {
-                    console.error("Error submitting dispute:", error);
+                    console.error("Error processing dispute:", error);
                   }
-                  continue;
                 }
-              }
-
-              // === PAYMENT PROCESSING ===
-              if (
-                (hasPaymentKeyword || hasPaymentContext) &&
-                !challan.paid &&
-                !challan.disputeRaised
-              ) {
-                const paymentConfirmations =
-                  /^(yes|proceed|confirm|pay|submit)$/i.test(message.trim());
-
-                const phoneNumberPattern = /^03\d{9}$/;
-                const cardNumberPattern = /^\d{16}$/;
-                const cvvPattern = /^\d{3}$/;
-                const expiryPattern = /^(0[1-9]|1[0-2])\/\d{2}$/;
-
-                if (phoneNumberPattern.test(message.trim())) {
-                  console.log(
-                    `📱 Valid phone number detected for payment: ${message.trim()}`,
-                  );
-                  continue;
-                }
-
-                if (cardNumberPattern.test(message.trim())) {
-                  console.log(
-                    `💳 Valid card number detected for payment: ${message.trim()}`,
-                  );
-                  continue;
-                }
-
-                if (
-                  cvvPattern.test(message.trim()) ||
-                  expiryPattern.test(message.trim())
-                ) {
-                  console.log(`🔒 Payment details detected: ${message.trim()}`);
-                  continue;
-                }
-
-                if (paymentConfirmations && hasPaymentContext) {
-                  try {
-                    console.log(
-                      `💰 Processing PAYMENT confirmation for challan ID ${challan.id}`,
-                    );
-
-                    const updatedChallan = await storage.updateChallanPayment(
-                      challan.id,
-                      true,
-                    );
-                    if (updatedChallan) {
-                      challan.paid = true;
-                      paymentProcessedInThisRequest = true;
-
-                      console.log(
-                        `✅ PAYMENT processed successfully for challan ${challan.id}`,
-                      );
-                    }
-                  } catch (error) {
-                    console.error("Error processing payment:", error);
-                  }
-                  continue;
-                }
-              }
-
-              // === BLOCK PAYMENT IF DISPUTE IS ACTIVE ===
-              if (
-                (hasPaymentKeyword || hasPaymentContext) &&
-                challan.disputeRaised
-              ) {
-                console.log(
-                  `🚫 PAYMENT blocked - dispute is active for challan ${challan.id}`,
-                );
-                continue;
-              }
-
-              // === BLOCK DISPUTE IF PAYMENT IS MADE ===
-              if ((hasDisputeKeyword || hasDisputeContext) && challan.paid) {
-                console.log(
-                  `🚫 DISPUTE blocked - challan ${challan.id} is already paid`,
-                );
-                continue;
               }
             }
           }
@@ -1889,7 +1757,7 @@ Challan ${index + 1}:
     }),
   );
 
-  // Register database management routes
+  // Registerdatabase management routes
   registerDatabaseRoutes(app);
 
   const httpServer = createServer(app);
