@@ -717,12 +717,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           conversationContext += `- Be helpful and solution-oriented, not robotic\n\n`;
 
           // Add critical payment enforcement
-          conversationContext += `🚨 CRITICAL PAYMENT RULES ENFORCEMENT:\n`;
-          conversationContext += `- NEVER suggest PSID or government portal payments\n`;
-          conversationContext += `- ALWAYS collect specific payment information before processing\n`;
-          conversationContext += `- For JazzCash/Easypaisa: Request 11-digit mobile number (03XX-XXXXXXX)\n`;
-          conversationContext += `- For Cards: Request 16-digit number, 3-digit CVV, MM/YY expiry\n`;
-          conversationContext += `- NEVER process payment without collecting all required details\n`;
+          conversationContext += `🚨 CRITICAL PAYMENT RULES ENFORCEMENT - STEP BY STEP ONLY:\n`;
+          conversationContext += `- NEVER reveal all payment methods at once\n`;
+          conversationContext += `- NEVER show detailed requirements for all methods simultaneously\n`;
+          conversationContext += `- ALWAYS ask for payment method choice FIRST: "Which payment method would you prefer: JazzCash, Easypaisa, or Credit/Debit Card?"\n`;
+          conversationContext += `- ONLY after user selects ONE method, ask for that method's specific details\n`;
+          conversationContext += `- For JazzCash selection: Ask ONLY "Please share your JazzCash mobile number (03XX-XXXXXXX format)"\n`;
+          conversationContext += `- For Easypaisa selection: Ask ONLY "Please share your Easypaisa mobile number (03XX-XXXXXXX format)"\n`;
+          conversationContext += `- For Card selection: Ask FIRST "Please share your 16-digit card number", then CVV, then expiry - ONE AT A TIME\n`;
+          conversationContext += `- NEVER process payment without collecting all required details step by step\n`;
           conversationContext += `- NEVER accept generic responses like "pay now" without payment details\n\n`;
 
           // Add current challan status information for AI awareness
@@ -777,7 +780,9 @@ NEVER mix languages in your response!\n\n`;
 - Follow ALL rules and procedures from the system prompt above
 - Apply privacy and access control rules strictly  
 - Use the exact dispute workflow steps (1-5) when applicable
-- Follow payment collection requirements precisely
+- Follow payment collection requirements precisely - STEP BY STEP ONLY
+- NEVER reveal multiple payment options or details simultaneously
+- Wait for user selection before proceeding to next step
 - Apply language detection and response matching rules
 - Use the communication style guidelines specified
 - Remember: You are representing the Traffic Management System of Punjab, Pakistan\n\n`;
