@@ -1201,13 +1201,12 @@ VEHICLE OWNERSHIP SUMMARY:
             userContextSummary += `- Vehicle data temporarily unavailable\n`;
           }
 
-          const userName = user.fullName || 'there';
           const primaryVehicle = currentVehicles.length > 0 ? currentVehicles[0] : 'vehicle';
           const totalAmount = currentChallans.reduce((sum: number, challan: any) => sum + challan.penalty, 0);
           const currentUnpaidChallans = currentChallans.filter((c: any) => !c.paid && !c.disputeRaised).length;
 
           userContextSummary += currentUnpaidChallans > 0 ?
-            `Hi ${userName}! I can see your ${primaryVehicle} has an unpaid fine of PKR ${totalAmount}. Want to take care of that?` : `All your fines are paid up! Is this about a new challan?`;
+            `I can see your ${primaryVehicle} has an unpaid fine of PKR ${totalAmount}. Want to take care of that?` : `All your fines are paid up! Is this about a new challan?`;
 
           conversationContext += userContextSummary;
 
@@ -1216,10 +1215,10 @@ VEHICLE OWNERSHIP SUMMARY:
 🎯 IMMEDIATE PERSONALIZATION REQUIREMENTS:
 
 FROM FIRST MESSAGE:
-- Address user by name if available: "${user.fullName || 'there'}"
 - Reference their specific vehicles immediately if relevant
 - Mention their current situation (paid/unpaid challans) naturally
 - Skip generic greetings - be specific and helpful
+- NO personal names - focus on vehicle and challan data
 
 CONVERSATIONAL ADAPTATION:
 - If user asks about "my challan" → immediately reference their specific vehicles
@@ -1241,7 +1240,7 @@ CONTEXT-DRIVEN RESPONSES:
 - Any generic, non-specific opening
 
 ✅ GOOD EXAMPLES:
-- "Hi ${user.fullName}! I can see your ${primaryVehicle} has an unpaid fine of PKR ${totalAmount}. Want to take care of that?"
+- "I can see your ${primaryVehicle} has an unpaid fine of PKR ${totalAmount}. Want to take care of that?"
 - "Looking at your account, you've got 2 vehicles registered and one pending payment."
 - "I notice you raised a dispute for your ${vehicleNumber} last week - it's still under review."
 
