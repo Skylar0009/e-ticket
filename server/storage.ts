@@ -25,7 +25,6 @@ export interface IStorage {
   getChallanById(challanId: number): Promise<Challan | undefined>;
   getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null>;
   checkVehicleExists(vehicleNumber: string): Promise<boolean>;
-  getChallanByChallanNumber(challanNo: string): Promise<Challan | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -135,10 +134,6 @@ export class MemStorage implements IStorage {
 
   async checkVehicleExists(vehicleNumber: string): Promise<boolean> {
     return false;
-  }
-
-  async getChallanByChallanNumber(challanNo: string): Promise<Challan | undefined> {
-    return undefined;
   }
 }
 
@@ -615,20 +610,6 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Error saving hyperparameters:", error);
       throw error;
-    }
-  }
-
-  async getChallanByChallanNumber(challanNo: string): Promise<Challan | undefined> {
-    try {
-      const { db } = await import("./db");
-      const [challan] = await db.select()
-        .from(challans)
-        .where(eq(challans.challanNo, challanNo))
-        .limit(1);
-      return challan;
-    } catch (error) {
-      console.error('Error getting challan by challan number:', error);
-      throw new Error('Failed to get challan');
     }
   }
 }

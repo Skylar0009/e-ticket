@@ -88,12 +88,6 @@ function extractVehicleNumbers(text: string): string[] {
   return text.match(vehiclePattern) || [];
 }
 
-// Challan number detection helper
-function extractChallanNumbers(text: string): string[] {
-  const challanPattern = /\b\d{8}\b/g;
-  return text.match(challanPattern) || [];
-}
-
 // Enhanced language detection helper with better English vs Roman Urdu distinction
 function detectLanguage(
   text: string,
@@ -503,14 +497,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "Cache-Control");
 
-      // CRITICAL: Vehicle number and challan number detection and immediate access control
+      // CRITICAL: Vehicle number detection and immediate access control
       const detectedVehicles = extractVehicleNumbers(message);
-      const detectedChallans = extractChallanNumbers(message);
 
-      console.log(`🔍 Detection:`, {
+      console.log(`🔍 Vehicle Detection:`, {
         message: message.substring(0, 100),
         detectedVehicles,
-        detectedChallans,
         currentVehicle: vehicleNumber,
       });
 
@@ -548,37 +540,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log(`✅ Access granted for vehicle ${detected}`);
             // If vehicle is authorized and different from current, we could auto-switch here
             // For now, we'll let the AI handle the switch through conversation context
-          }
-        }
-      }
-
-      // Check if user mentioned any challan numbers directly
-      if (!unauthorizedVehicleDetected && detectedChallans.length > 0) {
-        for (const challanNo of detectedChallans) {
-          console.log(`🔒 Checking access for detected challan: ${challanNo}`);
-
-          // Get all user vehicles to check challans
-          const userVehicles = await storage.getUserVehicles(user.id);
-          let challanFound = false;
-
-          for (const userVehicle of userVehicles) {
-            const vehicleChallans = await storage.getChallansByVehicleNumber(userVehicle.registrationNumber);
-            // Filter by user CNIC and check challan number
-            const userChallans = vehicleChallans.filter(c => c.cnic === user.cnic);
-            const challanExists = userChallans.some(c => c.challanNo === challanNo);
-            
-            if (challanExists) {
-              challanFound = true;
-              console.log(`✅ Challan ${challanNo} found for user's vehicle ${userVehicle.registrationNumber}`);
-              break;
-            }
-          }
-
-          if (!challanFound) {
-            unauthorizedVehicleDetected = true;
-            unauthorizedMessage = "Due to privacy and security policies I cannot display challan information for the specified challan number, because it's confidential.";
-            console.log(`🚫 Access denied for challan ${challanNo}: not found in user's vehicles`);
-            break;
           }
         }
       }
