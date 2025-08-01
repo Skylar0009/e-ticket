@@ -534,15 +534,15 @@ export class DatabaseStorage implements IStorage {
 
       if (!result) {
         const defaultHyperparameters = {
-          temperature: 0.7,
-          topP: 0.8,
-          topK: 40,
-          maxOutputTokens: 1024,
+          temperature: 0.8, // Higher for more natural, varied responses
+          topP: 0.9, // Increased for more creative word choices
+          topK: 50, // Slightly higher for more variety
+          maxOutputTokens: 1500, // More tokens for detailed, helpful responses
           candidateCount: 1,
           stopSequences: [],
           safetySettings: {
             harassment: 'BLOCK_MEDIUM_AND_ABOVE',
-            hateSpeech: 'BLOCK_MEDIUM_AND_ABOVE',
+            hateSpeech: 'BLOCK_MEDIUM_AND_ABOVE', 
             sexuallyExplicit: 'BLOCK_MEDIUM_AND_ABOVE',
             dangerousContent: 'BLOCK_MEDIUM_AND_ABOVE'
           },
@@ -565,16 +565,16 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Error fetching hyperparameters:", error);
       return {
-        temperature: 0.7,
-        topP: 0.8,
-        topK: 40,
-        maxOutputTokens: 1024,
+        temperature: 0.8, // Higher for more natural, varied responses
+        topP: 0.9, // Increased for more creative word choices  
+        topK: 50, // Slightly higher for more variety
+        maxOutputTokens: 1500, // More tokens for detailed, helpful responses
         candidateCount: 1,
         stopSequences: [],
         safetySettings: {
           harassment: 'BLOCK_MEDIUM_AND_ABOVE',
           hateSpeech: 'BLOCK_MEDIUM_AND_ABOVE',
-          sexuallyExplicit: 'BLOCK_MEDIUM_AND_ABOVE',
+          sexuallyExplicit: 'BLOCK_MEDIUM_AND_ABOVE', 
           dangerousContent: 'BLOCK_MEDIUM_AND_ABOVE'
         },
         responseFormat: 'text',

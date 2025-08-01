@@ -702,8 +702,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
 
-          // Build conversation context using ONLY the database system prompt
-          let conversationContext = systemPrompt + "\n\n";
+          // Build conversation context using ONLY the database system prompt with enhanced alignment
+          let conversationContext = `SYSTEM PROMPT (MANDATORY COMPLIANCE):\n${systemPrompt}\n\n`;
+
+          // Add hyperparameter-based response instructions for humanization
+          conversationContext += `RESPONSE STYLE REQUIREMENTS:\n`;
+          conversationContext += `- Temperature: ${hyperparameters?.temperature || 0.7} (${hyperparameters?.temperature > 0.8 ? 'Be more creative and varied' : hyperparameters?.temperature < 0.4 ? 'Be more precise and consistent' : 'Balance creativity with accuracy'})\n`;
+          conversationContext += `- Use natural, conversational Pakistani English/Urdu mixing as appropriate\n`;
+          conversationContext += `- Avoid templated responses - make each response unique and contextual\n`;
+          conversationContext += `- Show empathy and understanding, especially for user concerns\n`;
+          conversationContext += `- Be helpful and solution-oriented, not robotic\n\n`;
 
           // Add current challan status information for AI awareness
           if (vehicleChallans && vehicleChallans.length > 0) {
@@ -733,11 +741,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           // Add special instructions for recent actions
           if (paymentProcessedInThisRequest) {
-            conversationContext += "IMPORTANT: A payment was just successfully processed in this conversation. Generate a receipt number and acknowledge the successful payment.\n\n";
+            conversationContext += "CRITICAL: A payment was just successfully processed in this conversation. Generate a unique receipt number and acknowledge the successful payment with warmth and gratitude.\n\n";
           }
 
           if (disputeSubmittedInThisRequest) {
-            conversationContext += "IMPORTANT: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission and provide next steps.\n\n";
+            conversationContext += "CRITICAL: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission with empathy and provide clear next steps.\n\n";
           }
 
           // CRITICAL: Language Detection and Response Language Enforcement
@@ -751,6 +759,16 @@ YOU MUST respond in: ${userLanguage.toUpperCase()} ONLY
 - If user language is URDU: Respond only in Urdu script  
 - If user language is ROMAN_URDU: Respond only in Roman Urdu
 NEVER mix languages in your response!\n\n`;
+
+          // Add system prompt compliance reminder
+          conversationContext += `MANDATORY SYSTEM PROMPT COMPLIANCE:
+- Follow ALL rules and procedures from the system prompt above
+- Apply privacy and access control rules strictly  
+- Use the exact dispute workflow steps (1-5) when applicable
+- Follow payment collection requirements precisely
+- Apply language detection and response matching rules
+- Use the communication style guidelines specified
+- Remember: You are representing the Traffic Management System of Punjab, Pakistan\n\n`;
 
           // Add vehicle and challan context if provided
           if (currentVehicles.length > 0 && currentChallans.length > 0) {
@@ -798,12 +816,46 @@ Challan ${index + 1}:
            // Get hyperparameters from storage
            const hyperparameters = await storage.getHyperparameters();
 
-          // Generate response with or without streaming based on hyperparameters
+          // Apply hyperparameters to model configuration for more humanized responses
+          const modelConfig = {
+            model: modelUsed,
+            generationConfig: {
+              temperature: hyperparameters?.temperature || 0.7,
+              topP: hyperparameters?.topP || 0.8,
+              topK: hyperparameters?.topK || 40,
+              maxOutputTokens: hyperparameters?.maxOutputTokens || 1024,
+              candidateCount: hyperparameters?.candidateCount || 1,
+              stopSequences: hyperparameters?.stopSequences || [],
+            },
+            safetySettings: hyperparameters?.safetySettings ? [
+              {
+                category: "HARM_CATEGORY_HARASSMENT",
+                threshold: hyperparameters.safetySettings.harassment || "BLOCK_MEDIUM_AND_ABOVE"
+              },
+              {
+                category: "HARM_CATEGORY_HATE_SPEECH", 
+                threshold: hyperparameters.safetySettings.hateSpeech || "BLOCK_MEDIUM_AND_ABOVE"
+              },
+              {
+                category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                threshold: hyperparameters.safetySettings.sexuallyExplicit || "BLOCK_MEDIUM_AND_ABOVE"
+              },
+              {
+                category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+                threshold: hyperparameters.safetySettings.dangerousContent || "BLOCK_MEDIUM_AND_ABOVE"
+              }
+            ] : []
+          };
+
+          // Create model with hyperparameters
+          const configuredModel = genAI.getGenerativeModel(modelConfig);
+
+          // Generate response with enhanced system prompt alignment and hyperparameters
           let result;
-          if (hyperparameters?.streamingEnabled) {
-            result = await model.generateContentStream(conversationContext);
+          if (hyperparameters?.streamingEnabled !== false) {
+            result = await configuredModel.generateContentStream(conversationContext);
           } else {
-            const nonStreamingResult = await model.generateContent(conversationContext);
+            const nonStreamingResult = await configuredModel.generateContent(conversationContext);
             // Convert to streaming-like format for consistent handling
             result = {
               stream: [{ candidates: [{ content: { parts: [{ text: nonStreamingResult.response.text() }] } }] }]

@@ -1,14 +1,19 @@
-
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Slider } from '@/components/ui/slider';
-import { Switch } from '@/components/ui/switch';
-import { Separator } from '@/components/ui/separator';
-import { toast } from '@/hooks/use-toast';
-import { useAuth } from '@/components/AuthContext';
+import React, { useState, useEffect } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/components/AuthContext";
 
 interface GeminiHyperparameters {
   temperature: number;
@@ -28,27 +33,29 @@ interface GeminiHyperparameters {
 }
 
 const defaultHyperparameters: GeminiHyperparameters = {
-  temperature: 0.7,
-  topP: 0.8,
-  topK: 40,
-  maxOutputTokens: 1024,
+  temperature: 0.8, // Higher for more natural, conversational responses
+  topP: 0.9, // Increased for more creative and varied word choices
+  topK: 50, // Slightly higher for more response variety
+  maxOutputTokens: 1500, // More tokens for detailed, helpful responses
   candidateCount: 1,
   stopSequences: [],
   safetySettings: {
-    harassment: 'BLOCK_MEDIUM_AND_ABOVE',
-    hateSpeech: 'BLOCK_MEDIUM_AND_ABOVE',
-    sexuallyExplicit: 'BLOCK_MEDIUM_AND_ABOVE',
-    dangerousContent: 'BLOCK_MEDIUM_AND_ABOVE'
+    harassment: "BLOCK_MEDIUM_AND_ABOVE",
+    hateSpeech: "BLOCK_MEDIUM_AND_ABOVE",
+    sexuallyExplicit: "BLOCK_MEDIUM_AND_ABOVE",
+    dangerousContent: "BLOCK_MEDIUM_AND_ABOVE",
   },
-  responseFormat: 'text',
-  streamingEnabled: true
+  responseFormat: "text",
+  streamingEnabled: true,
 };
 
 export default function HyperparameterPanel() {
   const { user } = useAuth();
-  const [hyperparameters, setHyperparameters] = useState<GeminiHyperparameters>(defaultHyperparameters);
+  const [hyperparameters, setHyperparameters] = useState<GeminiHyperparameters>(
+    defaultHyperparameters,
+  );
   const [loading, setLoading] = useState(false);
-  const [newStopSequence, setNewStopSequence] = useState('');
+  const [newStopSequence, setNewStopSequence] = useState("");
 
   useEffect(() => {
     fetchHyperparameters();
@@ -56,31 +63,31 @@ export default function HyperparameterPanel() {
 
   const fetchHyperparameters = async () => {
     try {
-      const response = await fetch('/api/admin/hyperparameters', {
+      const response = await fetch("/api/admin/hyperparameters", {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         setHyperparameters(data.hyperparameters || defaultHyperparameters);
       }
     } catch (error) {
-      console.error('Error fetching hyperparameters:', error);
+      console.error("Error fetching hyperparameters:", error);
     }
   };
 
   const saveHyperparameters = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/admin/hyperparameters', {
-        method: 'POST',
+      const response = await fetch("/api/admin/hyperparameters", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
-        body: JSON.stringify({ hyperparameters })
+        body: JSON.stringify({ hyperparameters }),
       });
 
       if (response.ok) {
@@ -89,7 +96,7 @@ export default function HyperparameterPanel() {
           description: "Hyperparameters updated successfully",
         });
       } else {
-        throw new Error('Failed to save hyperparameters');
+        throw new Error("Failed to save hyperparameters");
       }
     } catch (error) {
       toast({
@@ -107,33 +114,39 @@ export default function HyperparameterPanel() {
   };
 
   const addStopSequence = () => {
-    if (newStopSequence.trim() && !hyperparameters.stopSequences.includes(newStopSequence.trim())) {
-      setHyperparameters(prev => ({
+    if (
+      newStopSequence.trim() &&
+      !hyperparameters.stopSequences.includes(newStopSequence.trim())
+    ) {
+      setHyperparameters((prev) => ({
         ...prev,
-        stopSequences: [...prev.stopSequences, newStopSequence.trim()]
+        stopSequences: [...prev.stopSequences, newStopSequence.trim()],
       }));
-      setNewStopSequence('');
+      setNewStopSequence("");
     }
   };
 
   const removeStopSequence = (index: number) => {
-    setHyperparameters(prev => ({
+    setHyperparameters((prev) => ({
       ...prev,
-      stopSequences: prev.stopSequences.filter((_, i) => i !== index)
+      stopSequences: prev.stopSequences.filter((_, i) => i !== index),
     }));
   };
 
-  const updateSafetySetting = (key: keyof typeof hyperparameters.safetySettings, value: string) => {
-    setHyperparameters(prev => ({
+  const updateSafetySetting = (
+    key: keyof typeof hyperparameters.safetySettings,
+    value: string,
+  ) => {
+    setHyperparameters((prev) => ({
       ...prev,
       safetySettings: {
         ...prev.safetySettings,
-        [key]: value
-      }
+        [key]: value,
+      },
     }));
   };
 
-  if (!user || user.role !== 'admin') {
+  if (!user || user.role !== "admin") {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Card className="w-96">
@@ -152,14 +165,16 @@ export default function HyperparameterPanel() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Gemini Model Hyperparameters</h1>
-          <p className="text-muted-foreground">Configure AI model behavior and response generation</p>
+          <p className="text-muted-foreground">
+            Configure AI model behavior and response generation
+          </p>
         </div>
         <div className="space-x-2">
           <Button variant="outline" onClick={resetToDefaults}>
             Reset to Defaults
           </Button>
           <Button onClick={saveHyperparameters} disabled={loading}>
-            {loading ? 'Saving...' : 'Save Changes'}
+            {loading ? "Saving..." : "Save Changes"}
           </Button>
         </div>
       </div>
@@ -169,22 +184,32 @@ export default function HyperparameterPanel() {
         <Card>
           <CardHeader>
             <CardTitle>Generation Parameters</CardTitle>
-            <CardDescription>Control randomness and creativity of responses</CardDescription>
+            <CardDescription>
+              Control randomness and creativity of responses
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="temperature">Temperature: {hyperparameters.temperature}</Label>
+              <Label htmlFor="temperature">
+                Temperature: {hyperparameters.temperature}
+              </Label>
               <Slider
                 id="temperature"
                 min={0}
                 max={2}
                 step={0.1}
                 value={[hyperparameters.temperature]}
-                onValueChange={(value) => setHyperparameters(prev => ({ ...prev, temperature: value[0] }))}
+                onValueChange={(value) =>
+                  setHyperparameters((prev) => ({
+                    ...prev,
+                    temperature: value[0],
+                  }))
+                }
                 className="w-full"
               />
               <p className="text-sm text-muted-foreground">
-                Higher values make output more random, lower values more deterministic
+                Higher values (0.7-1.0) make responses more natural and conversational. 
+                Lower values (0.2-0.5) make responses more consistent and formal.
               </p>
             </div>
 
@@ -196,11 +221,14 @@ export default function HyperparameterPanel() {
                 max={1}
                 step={0.05}
                 value={[hyperparameters.topP]}
-                onValueChange={(value) => setHyperparameters(prev => ({ ...prev, topP: value[0] }))}
+                onValueChange={(value) =>
+                  setHyperparameters((prev) => ({ ...prev, topP: value[0] }))
+                }
                 className="w-full"
               />
               <p className="text-sm text-muted-foreground">
-                Nucleus sampling - consider tokens with cumulative probability up to this value
+                Nucleus sampling - consider tokens with cumulative probability
+                up to this value
               </p>
             </div>
 
@@ -210,7 +238,12 @@ export default function HyperparameterPanel() {
                 id="topK"
                 type="number"
                 value={hyperparameters.topK}
-                onChange={(e) => setHyperparameters(prev => ({ ...prev, topK: parseInt(e.target.value) || 0 }))}
+                onChange={(e) =>
+                  setHyperparameters((prev) => ({
+                    ...prev,
+                    topK: parseInt(e.target.value) || 0,
+                  }))
+                }
                 min={1}
                 max={100}
               />
@@ -225,12 +258,18 @@ export default function HyperparameterPanel() {
                 id="maxTokens"
                 type="number"
                 value={hyperparameters.maxOutputTokens}
-                onChange={(e) => setHyperparameters(prev => ({ ...prev, maxOutputTokens: parseInt(e.target.value) || 0 }))}
+                onChange={(e) =>
+                  setHyperparameters((prev) => ({
+                    ...prev,
+                    maxOutputTokens: parseInt(e.target.value) || 0,
+                  }))
+                }
                 min={1}
-                max={8192}
+                max={4000}
               />
               <p className="text-sm text-muted-foreground">
-                Maximum number of tokens in the generated response
+                Maximum response length. Higher values (1200-2000) allow more detailed, 
+                helpful explanations. Recommended: 1500 for balanced responses.
               </p>
             </div>
           </CardContent>
@@ -240,14 +279,21 @@ export default function HyperparameterPanel() {
         <Card>
           <CardHeader>
             <CardTitle>Output Configuration</CardTitle>
-            <CardDescription>Configure response format and behavior</CardDescription>
+            <CardDescription>
+              Configure response format and behavior
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="flex items-center space-x-2">
               <Switch
                 id="streaming"
                 checked={hyperparameters.streamingEnabled}
-                onCheckedChange={(checked) => setHyperparameters(prev => ({ ...prev, streamingEnabled: checked }))}
+                onCheckedChange={(checked) =>
+                  setHyperparameters((prev) => ({
+                    ...prev,
+                    streamingEnabled: checked,
+                  }))
+                }
               />
               <Label htmlFor="streaming">Enable Streaming</Label>
             </div>
@@ -258,12 +304,18 @@ export default function HyperparameterPanel() {
                 id="candidateCount"
                 type="number"
                 value={hyperparameters.candidateCount}
-                onChange={(e) => setHyperparameters(prev => ({ ...prev, candidateCount: parseInt(e.target.value) || 1 }))}
+                onChange={(e) =>
+                  setHyperparameters((prev) => ({
+                    ...prev,
+                    candidateCount: parseInt(e.target.value) || 1,
+                  }))
+                }
                 min={1}
                 max={4}
               />
               <p className="text-sm text-muted-foreground">
-                Number of response candidates to generate (only first is returned)
+                Number of response candidates to generate (only first is
+                returned)
               </p>
             </div>
 
@@ -272,7 +324,12 @@ export default function HyperparameterPanel() {
               <select
                 id="responseFormat"
                 value={hyperparameters.responseFormat}
-                onChange={(e) => setHyperparameters(prev => ({ ...prev, responseFormat: e.target.value }))}
+                onChange={(e) =>
+                  setHyperparameters((prev) => ({
+                    ...prev,
+                    responseFormat: e.target.value,
+                  }))
+                }
                 className="w-full p-2 border rounded-md"
               >
                 <option value="text">Text</option>
@@ -289,9 +346,11 @@ export default function HyperparameterPanel() {
                   placeholder="Add stop sequence..."
                   value={newStopSequence}
                   onChange={(e) => setNewStopSequence(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && addStopSequence()}
+                  onKeyPress={(e) => e.key === "Enter" && addStopSequence()}
                 />
-                <Button onClick={addStopSequence} size="sm">Add</Button>
+                <Button onClick={addStopSequence} size="sm">
+                  Add
+                </Button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {hyperparameters.stopSequences.map((sequence, index) => (
@@ -317,26 +376,42 @@ export default function HyperparameterPanel() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Safety Settings</CardTitle>
-            <CardDescription>Configure content filtering and safety thresholds</CardDescription>
+            <CardDescription>
+              Configure content filtering and safety thresholds
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {Object.entries(hyperparameters.safetySettings).map(([key, value]) => (
-                <div key={key} className="space-y-2">
-                  <Label htmlFor={key}>{key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}</Label>
-                  <select
-                    id={key}
-                    value={value}
-                    onChange={(e) => updateSafetySetting(key as keyof typeof hyperparameters.safetySettings, e.target.value)}
-                    className="w-full p-2 border rounded-md"
-                  >
-                    <option value="BLOCK_NONE">Block None</option>
-                    <option value="BLOCK_ONLY_HIGH">Block Only High</option>
-                    <option value="BLOCK_MEDIUM_AND_ABOVE">Block Medium and Above</option>
-                    <option value="BLOCK_LOW_AND_ABOVE">Block Low and Above</option>
-                  </select>
-                </div>
-              ))}
+              {Object.entries(hyperparameters.safetySettings).map(
+                ([key, value]) => (
+                  <div key={key} className="space-y-2">
+                    <Label htmlFor={key}>
+                      {key.charAt(0).toUpperCase() +
+                        key.slice(1).replace(/([A-Z])/g, " $1")}
+                    </Label>
+                    <select
+                      id={key}
+                      value={value}
+                      onChange={(e) =>
+                        updateSafetySetting(
+                          key as keyof typeof hyperparameters.safetySettings,
+                          e.target.value,
+                        )
+                      }
+                      className="w-full p-2 border rounded-md"
+                    >
+                      <option value="BLOCK_NONE">Block None</option>
+                      <option value="BLOCK_ONLY_HIGH">Block Only High</option>
+                      <option value="BLOCK_MEDIUM_AND_ABOVE">
+                        Block Medium and Above
+                      </option>
+                      <option value="BLOCK_LOW_AND_ABOVE">
+                        Block Low and Above
+                      </option>
+                    </select>
+                  </div>
+                ),
+              )}
             </div>
           </CardContent>
         </Card>
