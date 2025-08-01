@@ -258,7 +258,7 @@ Please add vehicle number "WDH 2359" through Profile Settings > Vehicle Manageme
     } else if (selectedVehicles.length === 0 && !vehiclesLoading && vehicles && vehicles.length > 0 && !chatInitialized) {
       const initialMessage: Message = {
         id: "welcome",
-        content: `السلام علیکم ${user?.fullName}! Welcome to E-Challan Assistant. Loading all your vehicles...`,
+        content: `السلام علیکم ${user?.fullName}! `,
         isUser: false,
         timestamp: new Date(),
       };
