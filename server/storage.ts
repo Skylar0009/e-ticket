@@ -188,10 +188,10 @@ export class DatabaseStorage implements IStorage {
     try {
       const { db } = await import("./db");
 
-      // Get the system prompt specifically from ID 1 (not hyperparameters which are ID 2)
+      // Get the most recent system prompt (not filtering by ID to allow for updates)
       const [systemPromptRecord] = await db.select()
         .from(systemPrompts)
-        .where(eq(systemPrompts.id, 1))
+        .orderBy(desc(systemPrompts.updatedAt))
         .limit(1);
 
       if (systemPromptRecord?.prompt) {
