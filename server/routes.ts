@@ -9,14 +9,20 @@ import swaggerUi from "swagger-ui-express";
 import { specs } from "./swagger";
 import { storage } from "./storage";
 import { registerAuthRoutes, authenticateJWT } from "./auth";
-import { verifyVehicleAccess, checkVehicleExists } from "./vehicle-verification";
-import { ChatVehicleHandler, VEHICLE_VERIFICATION_PROMPT } from "./chat-vehicle-handler";
-import { 
-  getHumanizedSystemPrompt, 
-  getChallanStatusPrompt, 
-  getPaymentValidationMessage, 
+import {
+  verifyVehicleAccess,
+  checkVehicleExists,
+} from "./vehicle-verification";
+import {
+  ChatVehicleHandler,
+  VEHICLE_VERIFICATION_PROMPT,
+} from "./chat-vehicle-handler";
+import {
+  getHumanizedSystemPrompt,
+  getChallanStatusPrompt,
+  getPaymentValidationMessage,
   getDisputeValidationMessage,
-  getConversationalResponse
+  getConversationalResponse,
 } from "./humanized-prompts";
 
 // Initialize Gemini AI
@@ -25,44 +31,53 @@ const genAI = process.env.GEMINI_API_KEY
   : null;
 
 // Vehicle access control helper function
-async function checkVehicleAccessControl(userCnic: string, userId: number, vehicleNumber: string) {
+async function checkVehicleAccessControl(
+  userCnic: string,
+  userId: number,
+  vehicleNumber: string,
+) {
   try {
     // Step 1: Check CNIC ownership
     const ownerCnic = await storage.getVehicleOwnerCnic(vehicleNumber);
     if (!ownerCnic || ownerCnic !== userCnic) {
       return {
         authorized: false,
-        reason: 'cnic_mismatch',
-        message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it is confidential."
+        reason: "cnic_mismatch",
+        message:
+          "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it is confidential.",
       };
     }
 
     // Step 2: Check if vehicle is in user's registered list
     const userVehicles = await storage.getUserVehicles(userId);
-    const isInVehicleList = userVehicles.some(v => 
-      v.registrationNumber.trim().toUpperCase() === vehicleNumber.trim().toUpperCase()
+    const isInVehicleList = userVehicles.some(
+      (v) =>
+        v.registrationNumber.trim().toUpperCase() ===
+        vehicleNumber.trim().toUpperCase(),
     );
 
     if (!isInVehicleList) {
       return {
         authorized: false,
-        reason: 'not_in_list',
-        message: "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle."
+        reason: "not_in_list",
+        message:
+          "I can only provide challan information for vehicles that are registered in your account. If you own this vehicle, please add it to your vehicle list by going to: Settings → Vehicle Management → Add Vehicle.",
       };
     }
 
     // Both conditions met - access granted
     return {
       authorized: true,
-      reason: 'access_granted',
-      message: null
+      reason: "access_granted",
+      message: null,
     };
   } catch (error) {
-    console.error('Error in vehicle access control:', error);
+    console.error("Error in vehicle access control:", error);
     return {
       authorized: false,
-      reason: 'error',
-      message: "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it is confidential."
+      reason: "error",
+      message:
+        "Due to privacy and security policies I cannot display challan information for the specified vehicle, because it is confidential.",
     };
   }
 }
@@ -74,33 +89,78 @@ function extractVehicleNumbers(text: string): string[] {
 }
 
 // Language detection helper
-function detectLanguage(text: string): 'english' | 'urdu' | 'roman_urdu' {
+function detectLanguage(text: string): "english" | "urdu" | "roman_urdu" {
   // Check for Urdu script characters
   if (/[\u0600-\u06FF]/.test(text)) {
-    return 'urdu';
+    return "urdu";
   }
 
-  // Check for Roman Urdu indicators
-  const romanUrduIndicators = ['aap', 'main', 'kya', 'hai', 'karna', 'chahta', 'hun', 'karo', 'ke', 'se', 'mein', 'aur', 'yeh', 'woh'];
+  // Check for Roman Urdu indicators using whole word boundaries
+  const romanUrduIndicators = [
+    "aap",
+    "main", 
+    "kya",
+    "hai",
+    "karna",
+    "chahta",
+    "hun",
+    "karo",
+    "mein",
+    "aur",
+    "yeh",
+    "woh",
+    "challan",
+    "gaari",
+    "jurmana",
+    "shukria"
+  ];
+  
   const lowerText = text.toLowerCase();
-  if (romanUrduIndicators.some(indicator => lowerText.includes(indicator))) {
-    return 'roman_urdu';
+  // Use word boundaries to match complete words only
+  const hasRomanUrduWords = romanUrduIndicators.some((indicator) => {
+    const wordBoundaryRegex = new RegExp(`\\b${indicator}\\b`);
+    return wordBoundaryRegex.test(lowerText);
+  });
+  
+  if (hasRomanUrduWords) {
+    return "roman_urdu";
   }
 
-  return 'english';
+  return "english";
 }
 
 // AI-powered dispute reason validation function
-async function validateDisputeReason(reason: string, challan: any): Promise<boolean> {
+async function validateDisputeReason(
+  reason: string,
+  challan: any,
+): Promise<boolean> {
   if (!genAI) {
     // Basic validation when no AI available
     const reasonLower = reason.toLowerCase();
     const validIndicators = [
-      'was not', 'wasn\'t', 'incorrect', 'wrong', 'false', 'mistake', 'error',
-      'not guilty', 'not my fault', 'emergency', 'medical', 'stolen', 'borrowed',
-      'speed limit', 'max speed', 'technical', 'camera', 'malfunction'
+      "was not",
+      "wasn't",
+      "incorrect",
+      "wrong",
+      "false",
+      "mistake",
+      "error",
+      "not guilty",
+      "not my fault",
+      "emergency",
+      "medical",
+      "stolen",
+      "borrowed",
+      "speed limit",
+      "max speed",
+      "technical",
+      "camera",
+      "malfunction",
     ];
-    return validIndicators.some(indicator => reasonLower.includes(indicator)) && reason.length > 15;
+    return (
+      validIndicators.some((indicator) => reasonLower.includes(indicator)) &&
+      reason.length > 15
+    );
   }
 
   try {
@@ -141,24 +201,40 @@ Respond with only "VALID" or "INVALID".
 
     const result = await model.generateContent(validationPrompt);
     const response = result.response.text().trim().toUpperCase();
-    return response.includes('VALID');
+    return response.includes("VALID");
   } catch (error) {
-    console.error('Error validating dispute reason:', error);
+    console.error("Error validating dispute reason:", error);
     // Enhanced fallback validation with violation type matching
     const reasonLower = reason.toLowerCase();
     const violationType = challan.violationType.toLowerCase();
 
     // Check for vague responses
-    const vaguePhrases = ['wrong', 'incorrect', 'not fair', 'i didn\'t do it', 'this is wrong', 'i don\'t agree'];
-    if (vaguePhrases.some(phrase => reasonLower.includes(phrase)) && reason.length < 30) {
+    const vaguePhrases = [
+      "wrong",
+      "incorrect",
+      "not fair",
+      "i didn't do it",
+      "this is wrong",
+      "i don't agree",
+    ];
+    if (
+      vaguePhrases.some((phrase) => reasonLower.includes(phrase)) &&
+      reason.length < 30
+    ) {
       return false;
     }
 
     // Check for violation type mismatch
-    if (violationType.includes('speeding') && reasonLower.includes('red light')) {
+    if (
+      violationType.includes("speeding") &&
+      reasonLower.includes("red light")
+    ) {
       return false;
     }
-    if (violationType.includes('red light') && reasonLower.includes('speeding')) {
+    if (
+      violationType.includes("red light") &&
+      reasonLower.includes("speeding")
+    ) {
       return false;
     }
 
@@ -190,15 +266,14 @@ async function getChallanByVehicleNumber(vehicleNumber: string) {
 
     // If no exact match, try flexible matching (remove spaces and compare)
     if (!challan) {
-      const cleanSearch = cleanVehicle.replace(/\s+/g, '');
+      const cleanSearch = cleanVehicle.replace(/\s+/g, "");
       console.log(`🔍 Trying flexible search for: "${cleanSearch}"`);
 
-      const allChallans = await db
-        .select()
-        .from(challans);
+      const allChallans = await db.select().from(challans);
 
-      const foundChallan = allChallans.find(c => 
-        c.vehicleNumber.replace(/\s+/g, '').toUpperCase() === cleanSearch
+      const foundChallan = allChallans.find(
+        (c) =>
+          c.vehicleNumber.replace(/\s+/g, "").toUpperCase() === cleanSearch,
       );
       if (foundChallan) {
         challan = foundChallan;
@@ -244,9 +319,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/vehicles", authenticateJWT, async (req, res) => {
     try {
       const user = (req as any).user;
-      console.log(`🚗 Fetching vehicles for user ID: ${user.id}, CNIC: ${user.cnic}`);
+      console.log(
+        `🚗 Fetching vehicles for user ID: ${user.id}, CNIC: ${user.cnic}`,
+      );
       const vehicles = await storage.getUserVehicles(user.id);
-      console.log(`📋 Found ${vehicles.length} vehicles for user ${user.id}:`, vehicles.map(v => v.registrationNumber));
+      console.log(
+        `📋 Found ${vehicles.length} vehicles for user ${user.id}:`,
+        vehicles.map((v) => v.registrationNumber),
+      );
       res.json(vehicles);
     } catch (error) {
       console.error("Error getting vehicles:", error);
@@ -310,45 +390,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
   );
 
   // New endpoint for dynamic vehicle ownership checking
-  app.post("/api/check-vehicle-ownership", authenticateJWT, async (req, res) => {
-    try {
-      const { vehicleNumber } = req.body;
-      const user = (req as any).user;
+  app.post(
+    "/api/check-vehicle-ownership",
+    authenticateJWT,
+    async (req, res) => {
+      try {
+        const { vehicleNumber } = req.body;
+        const user = (req as any).user;
 
-      if (!vehicleNumber) {
-        return res.status(400).json({ error: "Vehicle number is required" });
+        if (!vehicleNumber) {
+          return res.status(400).json({ error: "Vehicle number is required" });
+        }
+
+        // Check if vehicle exists and get owner CNIC
+        const ownerCnic = await storage.getVehicleOwnerCnic(vehicleNumber);
+        const isOwned = ownerCnic === user.cnic;
+        const exists = !!ownerCnic; // If we got a CNIC, vehicle exists
+
+        console.log(`🔍 Vehicle ownership check for ${vehicleNumber}:`, {
+          userCnic: user.cnic,
+          ownerCnic,
+          isOwned,
+          exists,
+        });
+
+        res.json({
+          vehicleNumber,
+          isOwned,
+          exists,
+          message: isOwned
+            ? "Vehicle owned by user"
+            : "Vehicle not owned by user or does not exist",
+        });
+      } catch (error) {
+        console.error("Error checking vehicle ownership:", error);
+        res.status(500).json({ error: "Failed to check vehicle ownership" });
       }
-
-      // Check if vehicle exists and get owner CNIC
-      const ownerCnic = await storage.getVehicleOwnerCnic(vehicleNumber);
-      const isOwned = ownerCnic === user.cnic;
-      const exists = !!ownerCnic; // If we got a CNIC, vehicle exists
-
-      console.log(`🔍 Vehicle ownership check for ${vehicleNumber}:`, {
-        userCnic: user.cnic,
-        ownerCnic,
-        isOwned,
-        exists
-      });
-
-      res.json({
-        vehicleNumber,
-        isOwned,
-        exists,
-        message: isOwned 
-          ? "Vehicle owned by user" 
-          : "Vehicle not owned by user or does not exist"
-      });
-    } catch (error) {
-      console.error("Error checking vehicle ownership:", error);
-      res.status(500).json({ error: "Failed to check vehicle ownership" });
-    }
-  });
+    },
+  );
 
   // Chat endpoint with streaming support - FIXED VEHICLE ACCESS CONTROL
   app.post("/api/chat", authenticateJWT, async (req, res) => {
     try {
-      const { message, vehicleNumber, vehicleNumbers, vehicleChallans, allVehicleData, history } = req.body;
+      const {
+        message,
+        vehicleNumber,
+        vehicleNumbers,
+        vehicleChallans,
+        allVehicleData,
+        history,
+      } = req.body;
       const user = (req as any).user;
 
       if (!message) {
@@ -368,7 +459,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`🔍 Vehicle Detection:`, {
         message: message.substring(0, 100),
         detectedVehicles,
-        currentVehicle: vehicleNumber
+        currentVehicle: vehicleNumber,
       });
 
       // Check if user mentioned any vehicle numbers directly
@@ -378,19 +469,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (detectedVehicles.length > 0) {
         for (const detected of detectedVehicles) {
           // Skip if it's the same as current vehicle
-          if (vehicleNumber && detected.trim().toUpperCase() === vehicleNumber.trim().toUpperCase()) {
+          if (
+            vehicleNumber &&
+            detected.trim().toUpperCase() === vehicleNumber.trim().toUpperCase()
+          ) {
             continue;
           }
 
           console.log(`🔒 Checking access for detected vehicle: ${detected}`);
 
           // Run immediate two-step verification
-          const accessCheck = await checkVehicleAccessControl(user.cnic, user.id, detected);
+          const accessCheck = await checkVehicleAccessControl(
+            user.cnic,
+            user.id,
+            detected,
+          );
 
           if (!accessCheck.authorized) {
             unauthorizedVehicleDetected = true;
             unauthorizedMessage = accessCheck.message!;
-            console.log(`🚫 Access denied for vehicle ${detected}: ${accessCheck.reason}`);
+            console.log(
+              `🚫 Access denied for vehicle ${detected}: ${accessCheck.reason}`,
+            );
             break;
           } else {
             console.log(`✅ Access granted for vehicle ${detected}`);
@@ -406,10 +506,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let securityMessage = unauthorizedMessage;
 
         // Translate security message based on detected language
-        if (userLanguage === 'urdu') {
-          securityMessage = "پرائیویسی اور سیکیورٹی پالیسیوں کی وجہ سے میں مخصوص گاڑی کی چالان کی معلومات دکھا نہیں سکتا، کیونکہ یہ خفیہ ہے۔";
-        } else if (userLanguage === 'roman_urdu') {
-          securityMessage = "Privacy aur security policies ki wajah se main specified vehicle ki challan information display nahi kar sakta, kyunke ye confidential hai.";
+        if (userLanguage === "urdu") {
+          securityMessage =
+            "پرائیویسی اور سیکیورٹی پالیسیوں کی وجہ سے میں مخصوص گاڑی کی چالان کی معلومات دکھا نہیں سکتا، کیونکہ یہ خفیہ ہے۔";
+        } else if (userLanguage === "roman_urdu") {
+          securityMessage =
+            "Privacy aur security policies ki wajah se main specified vehicle ki challan information display nahi kar sakta, kyunke ye confidential hai.";
         }
 
         res.write(
@@ -421,31 +523,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Build context data for vehicle challans (support both single and multiple vehicles)
       let contextData = "";
-      const currentVehicles = vehicleNumbers || (vehicleNumber ? [vehicleNumber] : []);
+      const currentVehicles =
+        vehicleNumbers || (vehicleNumber ? [vehicleNumber] : []);
       let currentChallans = vehicleChallans || [];
 
       // If no challans provided but we have vehicles, fetch them with proper CNIC verification
       if (currentVehicles.length > 0 && currentChallans.length === 0) {
-        console.log(`🔍 No challans provided, fetching for vehicles: ${currentVehicles.join(', ')} with user CNIC: ${user.cnic}`);
+        console.log(
+          `🔍 No challans provided, fetching for vehicles: ${currentVehicles.join(", ")} with user CNIC: ${user.cnic}`,
+        );
 
         try {
           const allVehicleChallans = [];
           for (const vehicle of currentVehicles) {
             // Verify access before fetching challans
-            const accessCheck = await checkVehicleAccessControl(user.cnic, user.id, vehicle);
+            const accessCheck = await checkVehicleAccessControl(
+              user.cnic,
+              user.id,
+              vehicle,
+            );
             if (accessCheck.authorized) {
-              const vehicleChallans = await storage.getChallansByVehicleNumber(vehicle);
+              const vehicleChallans =
+                await storage.getChallansByVehicleNumber(vehicle);
               // Filter by user CNIC for additional security
-              const authorizedChallans = vehicleChallans.filter(challan => challan.cnic === user.cnic);
+              const authorizedChallans = vehicleChallans.filter(
+                (challan) => challan.cnic === user.cnic,
+              );
               allVehicleChallans.push(...authorizedChallans);
             } else {
               console.log(`🚫 Skipping unauthorized vehicle: ${vehicle}`);
             }
           }
           currentChallans = allVehicleChallans;
-          console.log(`✅ Fetched ${currentChallans.length} authorized challans for user ${user.cnic}`);
+          console.log(
+            `✅ Fetched ${currentChallans.length} authorized challans for user ${user.cnic}`,
+          );
         } catch (error) {
-          console.error('Error fetching challans in chat:', error);
+          console.error("Error fetching challans in chat:", error);
         }
       }
 
@@ -453,7 +567,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (currentVehicles.length === 1) {
           contextData = `Current Vehicle: ${currentVehicles[0]}\n`;
         } else {
-          contextData = `Current Vehicles: ${currentVehicles.join(', ')} (${currentVehicles.length} vehicles selected)\n`;
+          contextData = `Current Vehicles: ${currentVehicles.join(", ")} (${currentVehicles.length} vehicles selected)\n`;
         }
 
         contextData += `Total Challans: ${currentChallans.length}\n\n`;
@@ -461,7 +575,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (allVehicleData && allVehicleData.length > 0) {
           // Detailed breakdown by vehicle with access verification
           allVehicleData.forEach((vehicleData: any, vehicleIndex: number) => {
-            if (vehicleData && vehicleData.challans && vehicleData.challans.length > 0) {
+            if (
+              vehicleData &&
+              vehicleData.challans &&
+              vehicleData.challans.length > 0
+            ) {
               contextData += `=== ${vehicleData.vehicleNumber} ===\n`;
               contextData += `Vehicle Challans: ${vehicleData.challans.length}\n`;
 
@@ -504,7 +622,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           // Get system prompt from database - this is the ONLY source of AI behavior
           const systemPrompt = await storage.getSystemPrompt();
-          console.log("Using system prompt from database:", systemPrompt.substring(0, 100) + "...");
+          console.log(
+            "Using system prompt from database:",
+            systemPrompt.substring(0, 100) + "...",
+          );
 
           // Try different models as fallbacks
           const models = [
@@ -538,117 +659,204 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const messageText = message.trim().toLowerCase();
 
             // === DISPUTE WORKFLOW DETECTION ===
-            const disputeKeywords = ['dispute', 'aetraz', 'اعتراض', 'etraaz', 'galat', 'غلط', 'emergency', 'injustice'];
-            const hasDisputeKeyword = disputeKeywords.some(keyword => messageText.includes(keyword));
-
-            // === DISPUTE CANCELLATION DETECTION ===
-            const cancellationKeywords = ['cancel', 'منسوخ', 'mansukh', 'cancel dispute', 'dispute cancel', 'withdraw', 'واپس', 'wapas'];
-            const hasDisputeCancellationKeyword = cancellationKeywords.some(keyword => messageText.includes(keyword));
-
-            const recentMessages = history ? history.slice(-3) : [];
-            const hasDisputeContext = recentMessages.some((msg: any) => 
-              !msg.isUser && (
-                msg.content.toLowerCase().includes('dispute summary') ||
-                msg.content.toLowerCase().includes('submit this dispute') ||
-                msg.content.toLowerCase().includes('dispute for review') ||
-                msg.content.toLowerCase().includes('specific reason') ||
-                msg.content.toLowerCase().includes('emergency') && msg.content.toLowerCase().includes('reason')
-              )
+            const disputeKeywords = [
+              "dispute",
+              "aetraz",
+              "اعتراض",
+              "etraaz",
+              "galat",
+              "غلط",
+              "emergency",
+              "injustice",
+            ];
+            const hasDisputeKeyword = disputeKeywords.some((keyword) =>
+              messageText.includes(keyword),
             );
 
-            const hasCancellationContext = recentMessages.some((msg: any) => 
-              !msg.isUser && (
-                msg.content.toLowerCase().includes('cancel this dispute') ||
-                msg.content.toLowerCase().includes('withdraw dispute') ||
-                msg.content.toLowerCase().includes('dispute cancellation') ||
-                msg.content.toLowerCase().includes('sure you want to cancel')
-              )
+            // === DISPUTE CANCELLATION DETECTION ===
+            const cancellationKeywords = [
+              "cancel",
+              "منسوخ",
+              "mansukh",
+              "cancel dispute",
+              "dispute cancel",
+              "withdraw",
+              "واپس",
+              "wapas",
+            ];
+            const hasDisputeCancellationKeyword = cancellationKeywords.some(
+              (keyword) => messageText.includes(keyword),
+            );
+
+            const recentMessages = history ? history.slice(-3) : [];
+            const hasDisputeContext = recentMessages.some(
+              (msg: any) =>
+                !msg.isUser &&
+                (msg.content.toLowerCase().includes("dispute summary") ||
+                  msg.content.toLowerCase().includes("submit this dispute") ||
+                  msg.content.toLowerCase().includes("dispute for review") ||
+                  msg.content.toLowerCase().includes("specific reason") ||
+                  (msg.content.toLowerCase().includes("emergency") &&
+                    msg.content.toLowerCase().includes("reason"))),
+            );
+
+            const hasCancellationContext = recentMessages.some(
+              (msg: any) =>
+                !msg.isUser &&
+                (msg.content.toLowerCase().includes("cancel this dispute") ||
+                  msg.content.toLowerCase().includes("withdraw dispute") ||
+                  msg.content.toLowerCase().includes("dispute cancellation") ||
+                  msg.content
+                    .toLowerCase()
+                    .includes("sure you want to cancel")),
             );
 
             // === PAYMENT WORKFLOW DETECTION ===
-            const paymentKeywords = ['pay', 'payment', 'ادا', 'ada', 'paisa', 'paise', 'jazzcash', 'easypaisa', 'card'];
-            const hasPaymentKeyword = paymentKeywords.some(keyword => messageText.includes(keyword));
+            const paymentKeywords = [
+              "pay",
+              "payment",
+              "ادا",
+              "ada",
+              "paisa",
+              "paise",
+              "jazzcash",
+              "easypaisa",
+              "card",
+            ];
+            const hasPaymentKeyword = paymentKeywords.some((keyword) =>
+              messageText.includes(keyword),
+            );
 
-            const hasPaymentContext = recentMessages.some((msg: any) => 
-              !msg.isUser && (
-                msg.content.toLowerCase().includes('payment method') ||
-                msg.content.toLowerCase().includes('jazzcash') ||
-                msg.content.toLowerCase().includes('easypaisa') ||
-                msg.content.toLowerCase().includes('credit card') ||
-                msg.content.toLowerCase().includes('mobile number') ||
-                msg.content.toLowerCase().includes('proceed with payment')
-              )
+            const hasPaymentContext = recentMessages.some(
+              (msg: any) =>
+                !msg.isUser &&
+                (msg.content.toLowerCase().includes("payment method") ||
+                  msg.content.toLowerCase().includes("jazzcash") ||
+                  msg.content.toLowerCase().includes("easypaisa") ||
+                  msg.content.toLowerCase().includes("credit card") ||
+                  msg.content.toLowerCase().includes("mobile number") ||
+                  msg.content.toLowerCase().includes("proceed with payment")),
             );
 
             // Process each challan independently
             for (const challan of currentChallans) {
               // === DISPUTE CANCELLATION PROCESSING ===
-              if ((hasDisputeCancellationKeyword || hasCancellationContext) && challan.disputeRaised) {
-                const cancellationConfirmations = /^(yes|confirm|cancel|اس|han|haan)$/i.test(message.trim());
+              if (
+                (hasDisputeCancellationKeyword || hasCancellationContext) &&
+                challan.disputeRaised
+              ) {
+                const cancellationConfirmations =
+                  /^(yes|confirm|cancel|اس|han|haan)$/i.test(message.trim());
 
-                if (cancellationConfirmations && (hasCancellationContext || hasDisputeCancellationKeyword)) {
+                if (
+                  cancellationConfirmations &&
+                  (hasCancellationContext || hasDisputeCancellationKeyword)
+                ) {
                   try {
-                    console.log(`🚨 Processing DISPUTE CANCELLATION for challan ID ${challan.id}`);
+                    console.log(
+                      `🚨 Processing DISPUTE CANCELLATION for challan ID ${challan.id}`,
+                    );
 
-                    let cancellationReason = "User requested dispute cancellation via chat";
-                    const reasonMessage = recentMessages.find((msg: any) => 
-                      msg.isUser && !['yes', 'confirm', 'cancel', 'اس', 'han', 'haan'].includes(msg.content.toLowerCase().trim())
+                    let cancellationReason =
+                      "User requested dispute cancellation via chat";
+                    const reasonMessage = recentMessages.find(
+                      (msg: any) =>
+                        msg.isUser &&
+                        ![
+                          "yes",
+                          "confirm",
+                          "cancel",
+                          "اس",
+                          "han",
+                          "haan",
+                        ].includes(msg.content.toLowerCase().trim()),
                     );
                     if (reasonMessage) {
                       cancellationReason = reasonMessage.content;
                     }
 
-                    const updatedChallan = await storage.cancelChallanDispute(challan.id, cancellationReason);
+                    const updatedChallan = await storage.cancelChallanDispute(
+                      challan.id,
+                      cancellationReason,
+                    );
                     if (updatedChallan) {
                       challan.disputeRaised = false;
                       challan.disputeStatus = "CANCELLED";
                       challan.disputeDate = null;
                       disputeSubmittedInThisRequest = true; // Reuse flag to trigger UI refresh
 
-                      console.log(`✅ DISPUTE CANCELLED successfully for challan ${challan.id}`);
+                      console.log(
+                        `✅ DISPUTE CANCELLED successfully for challan ${challan.id}`,
+                      );
                     }
                   } catch (error) {
-                    console.error('Error cancelling dispute:', error);
+                    console.error("Error cancelling dispute:", error);
                   }
                   continue;
                 }
               }
 
               // === DISPUTE SUBMISSION PROCESSING ===
-              if ((hasDisputeKeyword || hasDisputeContext) && !challan.disputeRaised && !challan.paid) {
-                const disputeConfirmations = /^(yes|submit|confirm|اس|han|haan)$/i.test(message.trim());
+              if (
+                (hasDisputeKeyword || hasDisputeContext) &&
+                !challan.disputeRaised &&
+                !challan.paid
+              ) {
+                const disputeConfirmations =
+                  /^(yes|submit|confirm|اس|han|haan)$/i.test(message.trim());
 
                 if (disputeConfirmations && hasDisputeContext) {
                   try {
-                    console.log(`🚨 Processing DISPUTE confirmation for challan ID ${challan.id}`);
+                    console.log(
+                      `🚨 Processing DISPUTE confirmation for challan ID ${challan.id}`,
+                    );
 
                     let disputeReason = "User confirmed dispute via chat";
-                    const reasonMessage = recentMessages.find((msg: any) => 
-                      msg.isUser && !['yes', 'submit', 'confirm', 'اس', 'han', 'haan'].includes(msg.content.toLowerCase().trim())
+                    const reasonMessage = recentMessages.find(
+                      (msg: any) =>
+                        msg.isUser &&
+                        ![
+                          "yes",
+                          "submit",
+                          "confirm",
+                          "اس",
+                          "han",
+                          "haan",
+                        ].includes(msg.content.toLowerCase().trim()),
                     );
                     if (reasonMessage) {
                       disputeReason = reasonMessage.content;
                     }
 
-                    const updatedChallan = await storage.raiseChallanDispute(challan.id, disputeReason);
+                    const updatedChallan = await storage.raiseChallanDispute(
+                      challan.id,
+                      disputeReason,
+                    );
                     if (updatedChallan) {
                       challan.disputeRaised = true;
                       challan.disputeStatus = "UNDER REVIEW";
                       challan.disputeDate = updatedChallan.disputeDate;
                       disputeSubmittedInThisRequest = true;
 
-                      console.log(`✅ DISPUTE submitted successfully for challan ${challan.id}`);
+                      console.log(
+                        `✅ DISPUTE submitted successfully for challan ${challan.id}`,
+                      );
                     }
                   } catch (error) {
-                    console.error('Error submitting dispute:', error);
+                    console.error("Error submitting dispute:", error);
                   }
                   continue;
                 }
               }
 
               // === PAYMENT PROCESSING ===
-              if ((hasPaymentKeyword || hasPaymentContext) && !challan.paid && !challan.disputeRaised) {
-                const paymentConfirmations = /^(yes|proceed|confirm|pay|submit)$/i.test(message.trim());
+              if (
+                (hasPaymentKeyword || hasPaymentContext) &&
+                !challan.paid &&
+                !challan.disputeRaised
+              ) {
+                const paymentConfirmations =
+                  /^(yes|proceed|confirm|pay|submit)$/i.test(message.trim());
 
                 const phoneNumberPattern = /^03\d{9}$/;
                 const cardNumberPattern = /^\d{16}$/;
@@ -656,47 +864,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 const expiryPattern = /^(0[1-9]|1[0-2])\/\d{2}$/;
 
                 if (phoneNumberPattern.test(message.trim())) {
-                  console.log(`📱 Valid phone number detected for payment: ${message.trim()}`);
+                  console.log(
+                    `📱 Valid phone number detected for payment: ${message.trim()}`,
+                  );
                   continue;
                 }
 
                 if (cardNumberPattern.test(message.trim())) {
-                  console.log(`💳 Valid card number detected for payment: ${message.trim()}`);
+                  console.log(
+                    `💳 Valid card number detected for payment: ${message.trim()}`,
+                  );
                   continue;
                 }
 
-                if (cvvPattern.test(message.trim()) || expiryPattern.test(message.trim())) {
+                if (
+                  cvvPattern.test(message.trim()) ||
+                  expiryPattern.test(message.trim())
+                ) {
                   console.log(`🔒 Payment details detected: ${message.trim()}`);
                   continue;
                 }
 
                 if (paymentConfirmations && hasPaymentContext) {
                   try {
-                    console.log(`💰 Processing PAYMENT confirmation for challan ID ${challan.id}`);
+                    console.log(
+                      `💰 Processing PAYMENT confirmation for challan ID ${challan.id}`,
+                    );
 
-                    const updatedChallan = await storage.updateChallanPayment(challan.id, true);
+                    const updatedChallan = await storage.updateChallanPayment(
+                      challan.id,
+                      true,
+                    );
                     if (updatedChallan) {
                       challan.paid = true;
                       paymentProcessedInThisRequest = true;
 
-                      console.log(`✅ PAYMENT processed successfully for challan ${challan.id}`);
+                      console.log(
+                        `✅ PAYMENT processed successfully for challan ${challan.id}`,
+                      );
                     }
                   } catch (error) {
-                    console.error('Error processing payment:', error);
+                    console.error("Error processing payment:", error);
                   }
                   continue;
                 }
               }
 
               // === BLOCK PAYMENT IF DISPUTE IS ACTIVE ===
-              if ((hasPaymentKeyword || hasPaymentContext) && challan.disputeRaised) {
-                console.log(`🚫 PAYMENT blocked - dispute is active for challan ${challan.id}`);
+              if (
+                (hasPaymentKeyword || hasPaymentContext) &&
+                challan.disputeRaised
+              ) {
+                console.log(
+                  `🚫 PAYMENT blocked - dispute is active for challan ${challan.id}`,
+                );
                 continue;
               }
 
               // === BLOCK DISPUTE IF PAYMENT IS MADE ===
               if ((hasDisputeKeyword || hasDisputeContext) && challan.paid) {
-                console.log(`🚫 DISPUTE blocked - challan ${challan.id} is already paid`);
+                console.log(
+                  `🚫 DISPUTE blocked - challan ${challan.id} is already paid`,
+                );
                 continue;
               }
             }
@@ -710,11 +939,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           // Add hyperparameter-based response instructions for humanization
           conversationContext += `RESPONSE STYLE REQUIREMENTS (MANDATORY):\n`;
-          conversationContext += `- Temperature: ${hyperparameters?.temperature || 0.7} (${hyperparameters?.temperature > 0.8 ? 'Be more creative and varied' : hyperparameters?.temperature < 0.4 ? 'Be more precise and consistent' : 'Balance creativity with accuracy'})\n`;
-          conversationContext += `- FLEXIBLE RESPONSE LENGTH based on need:\n`;
-          conversationContext += `  * SHORT (1-3 sentences): Simple confirmations, basic status checks, quick acknowledgments\n`;
-          conversationContext += `  * MEDIUM (1-2 paragraphs): Explaining processes, providing options, detailed information\n`;
-          conversationContext += `  * LONG (multiple paragraphs): Complex dispute workflows, comprehensive explanations, multi-step procedures\n`;
+          conversationContext += `- Temperature: ${hyperparameters?.temperature || 0.7} (${hyperparameters?.temperature > 0.8 ? "Be more creative and varied" : hyperparameters?.temperature < 0.4 ? "Be more precise and consistent" : "Balance creativity with accuracy"})\n`;
           conversationContext += `- Be PRECISE and ACCURATE - give exact information, no fluff\n`;
           conversationContext += `- Sound HUMAN and NATURAL - like a helpful person, not a chatbot\n`;
           conversationContext += `- Use simple, everyday language that anyone understands\n`;
@@ -730,8 +955,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Add critical payment enforcement - STEP BY STEP ONLY
           conversationContext += `🚨 CRITICAL: STEP-BY-STEP INTERACTION ONLY:\n`;
           conversationContext += `PAYMENT FLOW (Follow exactly):\n`;
-          conversationContext += `1. User says "pay" → Ask ONLY: "How would you like to pay?"\n`;
-          conversationContext += `2. User chooses method → Ask for ONLY that method's first requirement\n`;
+          conversationContext += `1. User says "pay" → Ask ONLY: "How would you like to pay? along with the methods"\n`;
           conversationContext += `3. User provides info → Ask for next requirement (if any)\n`;
           conversationContext += `4. All info collected → Confirm and process\n`;
           conversationContext += `\n`;
@@ -755,7 +979,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 if (paymentProcessedInThisRequest) {
                   conversationContext += `PAYMENT JUST PROCESSED SUCCESSFULLY (Amount: Rs. ${challan.penalty}) - acknowledge the successful payment and provide receipt\n`;
                 } else {
-                  conversationContext += "ALREADY PAID (do not suggest payment)\n";
+                  conversationContext +=
+                    "ALREADY PAID (do not suggest payment)\n";
                 }
               }
               if (challan.disputeRaised) {
@@ -774,11 +999,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           // Add special instructions for recent actions
           if (paymentProcessedInThisRequest) {
-            conversationContext += "CRITICAL: A payment was just successfully processed in this conversation. Generate a unique receipt number and acknowledge the successful payment with warmth and gratitude.\n\n";
+            conversationContext +=
+              "CRITICAL: A payment was just successfully processed in this conversation. Generate a unique receipt number and acknowledge the successful payment with warmth and gratitude.\n\n";
           }
 
           if (disputeSubmittedInThisRequest) {
-            conversationContext += "CRITICAL: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission with empathy and provide clear next steps.\n\n";
+            conversationContext +=
+              "CRITICAL: A dispute was just successfully submitted in this conversation. Acknowledge the successful submission with empathy and provide clear next steps.\n\n";
           }
 
           // CRITICAL: Language Detection and Response Language Enforcement
@@ -820,7 +1047,7 @@ NEVER mix languages in your response!\n\n`;
           conversationContext += `- Apply language detection and matching rules\n`;
           conversationContext += `- Be helpful but never promise what you can't deliver\n`;
           conversationContext += `- Represent Traffic Management System of Punjab, Pakistan professionally but naturally\n\n`;
-          
+
           conversationContext += `RESPONSE LENGTH GUIDELINES:\n`;
           conversationContext += `SHORT responses (1-3 sentences) for:\n`;
           conversationContext += `- Simple greetings and acknowledgments\n`;
@@ -845,7 +1072,7 @@ NEVER mix languages in your response!\n\n`;
             if (currentVehicles.length === 1) {
               conversationContext += `User Information - Vehicle: ${currentVehicles[0]}`;
             } else {
-              conversationContext += `User Information - Vehicles: ${currentVehicles.join(', ')} (${currentVehicles.length} vehicles)`;
+              conversationContext += `User Information - Vehicles: ${currentVehicles.join(", ")} (${currentVehicles.length} vehicles)`;
             }
 
             conversationContext += `
@@ -870,7 +1097,8 @@ Challan ${index + 1}:
 `;
             });
           } else {
-            conversationContext += "No specific vehicle/challan information provided.\n\n";
+            conversationContext +=
+              "No specific vehicle/challan information provided.\n\n";
           }
 
           if (history && history.length > 0) {
@@ -894,24 +1122,34 @@ Challan ${index + 1}:
               candidateCount: hyperparameters?.candidateCount || 1,
               stopSequences: hyperparameters?.stopSequences || [],
             },
-            safetySettings: hyperparameters?.safetySettings ? [
-              {
-                category: "HARM_CATEGORY_HARASSMENT",
-                threshold: hyperparameters.safetySettings.harassment || "BLOCK_MEDIUM_AND_ABOVE"
-              },
-              {
-                category: "HARM_CATEGORY_HATE_SPEECH", 
-                threshold: hyperparameters.safetySettings.hateSpeech || "BLOCK_MEDIUM_AND_ABOVE"
-              },
-              {
-                category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-                threshold: hyperparameters.safetySettings.sexuallyExplicit || "BLOCK_MEDIUM_AND_ABOVE"
-              },
-              {
-                category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-                threshold: hyperparameters.safetySettings.dangerousContent || "BLOCK_MEDIUM_AND_ABOVE"
-              }
-            ] : []
+            safetySettings: hyperparameters?.safetySettings
+              ? [
+                  {
+                    category: "HARM_CATEGORY_HARASSMENT",
+                    threshold:
+                      hyperparameters.safetySettings.harassment ||
+                      "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                  {
+                    category: "HARM_CATEGORY_HATE_SPEECH",
+                    threshold:
+                      hyperparameters.safetySettings.hateSpeech ||
+                      "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                  {
+                    category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                    threshold:
+                      hyperparameters.safetySettings.sexuallyExplicit ||
+                      "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                  {
+                    category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+                    threshold:
+                      hyperparameters.safetySettings.dangerousContent ||
+                      "BLOCK_MEDIUM_AND_ABOVE",
+                  },
+                ]
+              : [],
           };
 
           // Create model with hyperparameters
@@ -920,12 +1158,24 @@ Challan ${index + 1}:
           // Generate response with enhanced system prompt alignment and hyperparameters
           let result;
           if (hyperparameters?.streamingEnabled !== false) {
-            result = await configuredModel.generateContentStream(conversationContext);
+            result =
+              await configuredModel.generateContentStream(conversationContext);
           } else {
-            const nonStreamingResult = await configuredModel.generateContent(conversationContext);
+            const nonStreamingResult =
+              await configuredModel.generateContent(conversationContext);
             // Convert to streaming-like format for consistent handling
             result = {
-              stream: [{ candidates: [{ content: { parts: [{ text: nonStreamingResult.response.text() }] } }] }]
+              stream: [
+                {
+                  candidates: [
+                    {
+                      content: {
+                        parts: [{ text: nonStreamingResult.response.text() }],
+                      },
+                    },
+                  ],
+                },
+              ],
             };
           }
 
@@ -960,9 +1210,13 @@ Challan ${index + 1}:
 
             if (genAI) {
               try {
-                const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+                const model = genAI.getGenerativeModel({
+                  model: "gemini-2.5-flash",
+                });
                 const errorResult = await model.generateContent(errorContext);
-                const errorResponse = errorResult.response.text().replace(/[_*`#\-]/g, "");
+                const errorResponse = errorResult.response
+                  .text()
+                  .replace(/[_*`#\-]/g, "");
 
                 res.write(
                   `data: ${JSON.stringify({ chunk: errorResponse, done: true, fullResponse: errorResponse })}\n\n`,
@@ -974,11 +1228,15 @@ Challan ${index + 1}:
               }
             }
           } catch (promptError) {
-            console.error("Error getting system prompt for error handling:", promptError);
+            console.error(
+              "Error getting system prompt for error handling:",
+              promptError,
+            );
           }
 
           // Final fallback - minimal response
-          const fallbackResponse = "I'm experiencing technical difficulties. Please try again in a moment.";
+          const fallbackResponse =
+            "I'm experiencing technical difficulties. Please try again in a moment.";
           res.write(
             `data: ${JSON.stringify({ chunk: fallbackResponse, done: true, fullResponse: fallbackResponse })}\n\n`,
           );
@@ -988,7 +1246,8 @@ Challan ${index + 1}:
         // Even when no API key is available, try to use system prompt for consistent messaging
         try {
           const promptText = await storage.getSystemPrompt();
-          const response = "The AI service is not currently configured. Please contact the administrator to set up the system.";
+          const response =
+            "The AI service is not currently configured. Please contact the administrator to set up the system.";
           res.write(
             `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
           );
@@ -1046,158 +1305,173 @@ Challan ${index + 1}:
   // === DISPUTE MANAGEMENT API ENDPOINTS ===
 
   // Raise a dispute for a specific challan
-  app.post("/api/challans/:challanId/dispute", authenticateJWT, async (req, res) => {
-    try {
-      const { challanId } = req.params;
-      const { reason } = req.body;
-      const user = (req as any).user;
+  app.post(
+    "/api/challans/:challanId/dispute",
+    authenticateJWT,
+    async (req, res) => {
+      try {
+        const { challanId } = req.params;
+        const { reason } = req.body;
+        const user = (req as any).user;
 
-      // Validate inputs
-      if (!reason || reason.trim().length === 0) {
-        return res.status(400).json({ 
-          error: "Dispute reason is required" 
-        });
-      }
-
-      // Get the challan to verify ownership and current status
-      const challan = await storage.getChallanById(parseInt(challanId));
-      if (!challan) {
-        return res.status(404).json({ 
-          error: "Challan not found" 
-        });
-      }
-
-      // Verify user owns this vehicle (CNIC verification)
-      if (challan.cnic !== user.cnic) {
-        return res.status(403).json({ 
-          error: "Unauthorized: You can only dispute your own challans" 
-        });
-      }
-
-      // Check if challan is already paid
-      if (challan.paid) {
-        return res.status(400).json({ 
-          error: "Cannot dispute a paid challan" 
-        });
-      }
-
-      // Check if dispute already exists
-      if (challan.disputeRaised) {
-        return res.status(400).json({ 
-          error: `You've already submitted a dispute for this challan. Current status: ${challan.disputeStatus}`,
-          disputeStatus: challan.disputeStatus,
-          disputeDate: challan.disputeDate
-        });
-      }
-
-      // Raise the dispute
-      const updatedChallan = await storage.raiseChallanDispute(parseInt(challanId), reason);
-
-      // Simulate department assignment (in real system, this would trigger workflow)
-      const assignedDepartments = [
-        "Evidence Verification Department",
-        "Traffic Investigation Unit", 
-        "Dispute Resolution Cell"
-      ];
-
-      res.json({
-        success: true,
-        message: "Dispute submitted successfully",
-        challan: {
-          id: updatedChallan?.id,
-          challanNo: updatedChallan?.challanNo,
-          vehicleNumber: updatedChallan?.vehicleNumber,
-          violationType: updatedChallan?.violationType,
-          penalty: updatedChallan?.penalty,
-          disputeStatus: updatedChallan?.disputeStatus,
-          disputeDate: updatedChallan?.disputeDate,
-          assignedDepartments
+        // Validate inputs
+        if (!reason || reason.trim().length === 0) {
+          return res.status(400).json({
+            error: "Dispute reason is required",
+          });
         }
-      });
 
-    } catch (error) {
-      console.error("Error raising dispute:", error);
-      res.status(500).json({ 
-        error: "Failed to submit dispute" 
-      });
-    }
-  });
+        // Get the challan to verify ownership and current status
+        const challan = await storage.getChallanById(parseInt(challanId));
+        if (!challan) {
+          return res.status(404).json({
+            error: "Challan not found",
+          });
+        }
+
+        // Verify user owns this vehicle (CNIC verification)
+        if (challan.cnic !== user.cnic) {
+          return res.status(403).json({
+            error: "Unauthorized: You can only dispute your own challans",
+          });
+        }
+
+        // Check if challan is already paid
+        if (challan.paid) {
+          return res.status(400).json({
+            error: "Cannot dispute a paid challan",
+          });
+        }
+
+        // Check if dispute already exists
+        if (challan.disputeRaised) {
+          return res.status(400).json({
+            error: `You've already submitted a dispute for this challan. Current status: ${challan.disputeStatus}`,
+            disputeStatus: challan.disputeStatus,
+            disputeDate: challan.disputeDate,
+          });
+        }
+
+        // Raise the dispute
+        const updatedChallan = await storage.raiseChallanDispute(
+          parseInt(challanId),
+          reason,
+        );
+
+        // Simulate department assignment (in real system, this would trigger workflow)
+        const assignedDepartments = [
+          "Evidence Verification Department",
+          "Traffic Investigation Unit",
+          "Dispute Resolution Cell",
+        ];
+
+        res.json({
+          success: true,
+          message: "Dispute submitted successfully",
+          challan: {
+            id: updatedChallan?.id,
+            challanNo: updatedChallan?.challanNo,
+            vehicleNumber: updatedChallan?.vehicleNumber,
+            violationType: updatedChallan?.violationType,
+            penalty: updatedChallan?.penalty,
+            disputeStatus: updatedChallan?.disputeStatus,
+            disputeDate: updatedChallan?.disputeDate,
+            assignedDepartments,
+          },
+        });
+      } catch (error) {
+        console.error("Error raising dispute:", error);
+        res.status(500).json({
+          error: "Failed to submit dispute",
+        });
+      }
+    },
+  );
 
   // Get dispute status for a challan
-  app.get("/api/challans/:challanId/dispute-status", authenticateJWT, async (req, res) => {
-    try {
-      const { challanId } = req.params;
-      const user = (req as any).user;
+  app.get(
+    "/api/challans/:challanId/dispute-status",
+    authenticateJWT,
+    async (req, res) => {
+      try {
+        const { challanId } = req.params;
+        const user = (req as any).user;
 
-      const challan = await storage.getChallanById(parseInt(challanId));
-      if (!challan) {
-        return res.status(404).json({ 
-          error: "Challan not found" 
+        const challan = await storage.getChallanById(parseInt(challanId));
+        if (!challan) {
+          return res.status(404).json({
+            error: "Challan not found",
+          });
+        }
+
+        // Verify ownership
+        if (challan.cnic !== user.cnic) {
+          return res.status(403).json({
+            error: "Unauthorized access",
+          });
+        }
+
+        res.json({
+          challanId: challan.id,
+          challanNo: challan.challanNo,
+          vehicleNumber: challan.vehicleNumber,
+          disputeRaised: challan.disputeRaised,
+          disputeDate: challan.disputeDate,
+          disputeStatus: challan.disputeStatus,
+          canDispute: !challan.paid && !challan.disputeRaised,
+        });
+      } catch (error) {
+        console.error("Error getting dispute status:", error);
+        res.status(500).json({
+          error: "Failed to get dispute status",
         });
       }
-
-      // Verify ownership
-      if (challan.cnic !== user.cnic) {
-        return res.status(403).json({ 
-          error: "Unauthorized access" 
-        });
-      }
-
-      res.json({
-        challanId: challan.id,
-        challanNo: challan.challanNo,
-        vehicleNumber: challan.vehicleNumber,
-        disputeRaised: challan.disputeRaised,
-        disputeDate: challan.disputeDate,
-        disputeStatus: challan.disputeStatus,
-        canDispute: !challan.paid && !challan.disputeRaised
-      });
-
-    } catch (error) {
-      console.error("Error getting dispute status:", error);
-      res.status(500).json({ 
-        error: "Failed to get dispute status" 
-      });
-    }
-  });
+    },
+  );
 
   // Update dispute status (for department use - in real system would be restricted)
-  app.put("/api/challans/:challanId/dispute-status", authenticateJWT, async (req, res) => {
-    try {
-      const { challanId } = req.params;
-      const { status } = req.body;
+  app.put(
+    "/api/challans/:challanId/dispute-status",
+    authenticateJWT,
+    async (req, res) => {
+      try {
+        const { challanId } = req.params;
+        const { status } = req.body;
 
-      const validStatuses = ["Pending", "In Review", "Approved", "Rejected"];
-      if (!validStatuses.includes(status)) {
-        return res.status(400).json({ 
-          error: "Invalid dispute status" 
-        });
-      }
-
-      const updatedChallan = await storage.updateDisputeStatus(parseInt(challanId), status);
-      if (!updatedChallan) {
-        return res.status(404).json({ 
-          error: "Challan not found" 
-        });
-      }
-
-      res.json({
-        success: true,
-        message: "Dispute status updated",
-        challan: {
-          id: updatedChallan.id,
-          challanNo: updatedChallan.challanNo,
-          disputeStatus: updatedChallan.disputeStatus
+        const validStatuses = ["Pending", "In Review", "Approved", "Rejected"];
+        if (!validStatuses.includes(status)) {
+          return res.status(400).json({
+            error: "Invalid dispute status",
+          });
         }
-      });
 
-    } catch (error) {
-      console.error("Error updating dispute status:", error);
-      res.status(500).json({ 
-        error: "Failed to update dispute status" 
-      });
-    }
-  });
+        const updatedChallan = await storage.updateDisputeStatus(
+          parseInt(challanId),
+          status,
+        );
+        if (!updatedChallan) {
+          return res.status(404).json({
+            error: "Challan not found",
+          });
+        }
+
+        res.json({
+          success: true,
+          message: "Dispute status updated",
+          challan: {
+            id: updatedChallan.id,
+            challanNo: updatedChallan.challanNo,
+            disputeStatus: updatedChallan.disputeStatus,
+          },
+        });
+      } catch (error) {
+        console.error("Error updating dispute status:", error);
+        res.status(500).json({
+          error: "Failed to update dispute status",
+        });
+      }
+    },
+  );
 
   // Get all user's disputed challans
   app.get("/api/user/disputes", authenticateJWT, async (req, res) => {
@@ -1206,19 +1480,20 @@ Challan ${index + 1}:
 
       // Get all user vehicles first
       const userVehicles = await storage.getUserVehicles(user.id);
-      const vehicleNumbers = userVehicles.map(v => v.registrationNumber);
+      const vehicleNumbers = userVehicles.map((v) => v.registrationNumber);
 
       let allDisputes: any[] = [];
 
       // Get disputed challans for each vehicle
       for (const vehicleNumber of vehicleNumbers) {
-        const challans = await storage.getChallansByVehicleNumber(vehicleNumber);
-        const disputedChallans = challans.filter(c => c.disputeRaised);
+        const challans =
+          await storage.getChallansByVehicleNumber(vehicleNumber);
+        const disputedChallans = challans.filter((c) => c.disputeRaised);
         allDisputes = [...allDisputes, ...disputedChallans];
       }
 
       res.json({
-        disputes: allDisputes.map(challan => ({
+        disputes: allDisputes.map((challan) => ({
           id: challan.id,
           challanNo: challan.challanNo,
           vehicleNumber: challan.vehicleNumber,
@@ -1227,53 +1502,55 @@ Challan ${index + 1}:
           disputeDate: challan.disputeDate,
           disputeStatus: challan.disputeStatus,
           placeOfViolation: challan.placeOfViolation,
-          dueDate: challan.dueDate
-        }))
+          dueDate: challan.dueDate,
+        })),
       });
-
     } catch (error) {
       console.error("Error getting user disputes:", error);
-      res.status(500).json({ 
-        error: "Failed to get disputes" 
+      res.status(500).json({
+        error: "Failed to get disputes",
       });
     }
   });
 
-    // Hyperparameters management endpoints
-    app.get('/api/admin/hyperparameters', authenticateJWT, async (req, res) => {
-      try {
-        const user = (req as any).user;
-        if (!user || user.role !== 'admin') {
-          return res.status(403).json({ error: 'Admin access required' });
-        }
-  
-        const hyperparameters = await storage.getHyperparameters();
-        res.json({ hyperparameters });
-      } catch (error) {
-        console.error('Error fetching hyperparameters:', error);
-        res.status(500).json({ error: 'Failed to fetch hyperparameters' });
+  // Hyperparameters management endpoints
+  app.get("/api/admin/hyperparameters", authenticateJWT, async (req, res) => {
+    try {
+      const user = (req as any).user;
+      if (!user || user.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
       }
-    });
-  
-    app.post('/api/admin/hyperparameters', authenticateJWT, async (req, res) => {
-      try {
-        const user = req.user as any;
-        if (!user || user.role !== 'admin') {
-          return res.status(403).json({ error: 'Admin access required' });
-        }
-  
-        const { hyperparameters } = req.body;
-        if (!hyperparameters) {
-          return res.status(400).json({ error: 'Hyperparameters data required' });
-        }
-  
-        await storage.saveHyperparameters(hyperparameters);
-        res.json({ success: true, message: 'Hyperparameters updated successfully' });
-      } catch (error) {
-        console.error('Error saving hyperparameters:', error);
-        res.status(500).json({ error: 'Failed to save hyperparameters' });
+
+      const hyperparameters = await storage.getHyperparameters();
+      res.json({ hyperparameters });
+    } catch (error) {
+      console.error("Error fetching hyperparameters:", error);
+      res.status(500).json({ error: "Failed to fetch hyperparameters" });
+    }
+  });
+
+  app.post("/api/admin/hyperparameters", authenticateJWT, async (req, res) => {
+    try {
+      const user = req.user as any;
+      if (!user || user.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
       }
-    });
+
+      const { hyperparameters } = req.body;
+      if (!hyperparameters) {
+        return res.status(400).json({ error: "Hyperparameters data required" });
+      }
+
+      await storage.saveHyperparameters(hyperparameters);
+      res.json({
+        success: true,
+        message: "Hyperparameters updated successfully",
+      });
+    } catch (error) {
+      console.error("Error saving hyperparameters:", error);
+      res.status(500).json({ error: "Failed to save hyperparameters" });
+    }
+  });
 
   // Database initialization endpoint
   app.post("/api/init-db", async (req, res) => {
