@@ -24,7 +24,7 @@ import {
   getDisputeValidationMessage,
   getConversationalResponse,
 } from "./humanized-prompts";
-
+import { generatePromptContext } from "./prompt-generator";
 // Initialize Gemini AI
 const genAI = process.env.GEMINI_API_KEY
   ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
@@ -1572,6 +1572,89 @@ Challan ${index + 1}:
     }
   });
 
+  // Generate complete system prompt with context - VOICE AGENT API
+  app.post("/api/generate-prompt", authenticateJWT, async (req, res) => {
+    try {
+      const {
+        vehicleNumber,
+        vehicleNumbers,
+        vehicleChallans,
+        allVehicleData,
+        // Note: history and message are optional for voice agents
+        history = null,
+        message = null,
+      } = req.body;
+      const user = (req as any).user;
+
+      console.log(`🔧 Generating voice agent prompt context for user CNIC: ${user.cnic}, ID: ${user.id}`);
+
+      // Build context data for vehicle challans (support both single and multiple vehicles)
+      const currentVehicles = vehicleNumbers || (vehicleNumber ? [vehicleNumber] : []);
+      let currentChallans = vehicleChallans || [];
+
+      // If no challans provided but we have vehicles, fetch them with proper CNIC verification
+      if (currentVehicles.length > 0 && currentChallans.length === 0) {
+        console.log(
+          `🔍 No challans provided, fetching for vehicles: ${currentVehicles.join(", ")} with user CNIC: ${user.cnic}`,
+        );
+
+        try {
+          const allVehicleChallans = [];
+          for (const vehicle of currentVehicles) {
+            // Verify access before fetching challans
+            const accessCheck = await checkVehicleAccessControl(
+              user.cnic,
+              user.id,
+              vehicle,
+            );
+            if (accessCheck.authorized) {
+              const vehicleChallans =
+                await storage.getChallansByVehicleNumber(vehicle);
+              // Filter by user CNIC for additional security
+              const authorizedChallans = vehicleChallans.filter(
+                (challan) => challan.cnic === user.cnic,
+              );
+              allVehicleChallans.push(...authorizedChallans);
+            } else {
+              console.log(`🚫 Skipping unauthorized vehicle: ${vehicle}`);
+            }
+          }
+          currentChallans = allVehicleChallans;
+          console.log(
+            `✅ Fetched ${currentChallans.length} authorized challans for user ${user.cnic}`,
+          );
+        } catch (error) {
+          console.error("Error fetching challans in prompt generation:", error);
+        }
+      }
+
+      // Generate the complete voice agent prompt context
+      const promptContext = await generatePromptContext({
+        userCnic: user.cnic,
+        userId: user.id,
+        vehicleNumber,
+        vehicleNumbers,
+        vehicleChallans: currentChallans,
+        allVehicleData,
+        history, // Will be null for voice agents
+        message, // Will be null for voice agents
+      }, storage);
+
+      console.log(`✅ Generated voice agent prompt context successfully. Length: ${promptContext.fullPrompt.length} characters`);
+
+      // Clean response for VAPI - just the formatted prompt
+      res.json({
+        success: true,
+        prompt: promptContext.fullPrompt,
+      });
+    } catch (error) {
+      console.error("Error generating voice agent prompt context:", error);
+      res.status(500).json({ 
+        error: "Failed to generate voice agent prompt context",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
   // === DISPUTE MANAGEMENT API ENDPOINTS ===
 
   // Raise a dispute for a specific challan

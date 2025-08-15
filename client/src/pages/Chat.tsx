@@ -36,6 +36,7 @@ import logoPath from "@assets/Frame 2_1750804210656.png";
 import { useAuth } from "@/components/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
+import VapiCallWidget from "@/components/VapiCallWidget";
 
 interface Message {
   id: string;
@@ -92,6 +93,8 @@ export default function Chat() {
   const [chatInitialized, setChatInitialized] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [, setLocation] = useLocation();
+
+
 
   // Fetch user's vehicles with user-specific cache key
   const { data: vehicles, isLoading: vehiclesLoading } = useQuery<Vehicle[]>({
@@ -322,6 +325,7 @@ You have challans linked to your vehicles.
     scrollToBottom();
   }, [messages]);
 
+
   // No longer persist messages to localStorage
 
   const sendMessage = async (content: string) => {
@@ -550,6 +554,7 @@ You have challans linked to your vehicles.
   const formatCurrency = (amount: number) => {
     return `PKR ${amount.toLocaleString()}`;
   };
+
 
   // Detect successful transactions and refresh data
   useEffect(() => {
@@ -987,6 +992,13 @@ Your dispute is being reviewed by our team. You'll receive an update within 72 h
           </Button>
         </form>
       </div>
+
+      {/* VapiCallWidget Component */}
+      <VapiCallWidget 
+        token={token!}
+        selectedVehicles={selectedVehicles}
+        allVehicleChallans={allVehicleChallans}
+      />
     </div>
   );
 }

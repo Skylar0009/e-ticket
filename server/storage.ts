@@ -25,6 +25,8 @@ export interface IStorage {
   getChallanById(challanId: number): Promise<Challan | undefined>;
   getVehicleOwnerCnic(vehicleNumber: string): Promise<string | null>;
   checkVehicleExists(vehicleNumber: string): Promise<boolean>;
+  getHyperparameters(): Promise<any>;
+  saveHyperparameters(hyperparameters: any): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -134,6 +136,23 @@ export class MemStorage implements IStorage {
 
   async checkVehicleExists(vehicleNumber: string): Promise<boolean> {
     return false;
+  }
+
+  async getHyperparameters(): Promise<any> {
+    // Mock implementation for MemStorage
+    return {
+      temperature: 0.7,
+      topP: 0.8,
+      topK: 40,
+      maxOutputTokens: 1024,
+      candidateCount: 1,
+      streamingEnabled: true
+    };
+  }
+
+  async saveHyperparameters(_hyperparameters: any): Promise<void> {
+    // Mock implementation for MemStorage
+    return;
   }
 }
 
