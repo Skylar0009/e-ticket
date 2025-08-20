@@ -981,7 +981,7 @@ Your dispute is being reviewed by our team. You'll receive an update within 72 h
           <Button
             type="submit"
             disabled={isLoading || !inputValue.trim()}
-            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-300 w-12 h-12 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex-shrink-0"
+            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-300 w-12 h-12 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex-shrink-0 flex items-center justify-center"
           >
             <Send className="w-5 h-5" />
           </Button>

@@ -649,6 +649,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Chat endpoint with streaming support - FIXED VEHICLE ACCESS CONTROL
   app.post("/api/chat", authenticateJWT, async (req, res) => {
+    let user: any = null;
+    
+    // Set response timeout to prevent hanging requests
+    const responseTimeout = setTimeout(() => {
+      if (!res.headersSent) {
+        console.error("🚨 Chat response timeout - sending fallback");
+        res.write(
+          `data: ${JSON.stringify({ chunk: "Request timed out. Please try again.", done: true, fullResponse: "Request timed out. Please try again.", error: true })}\n\n`,
+        );
+        res.end();
+      }
+    }, 30000); // 30 second timeout
+
     try {
       const {
         message,
@@ -658,11 +671,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         allVehicleData,
         history,
       } = req.body;
-      const user = (req as any).user;
+      user = (req as any).user;
 
       if (!message) {
+        clearTimeout(responseTimeout);
         return res.status(400).json({ error: "Message is required" });
       }
+
+      // Validate message content
+      if (typeof message !== 'string' || message.trim().length === 0) {
+        clearTimeout(responseTimeout);
+        return res.status(400).json({ error: "Valid message content is required" });
+      }
+
+      console.log(`🚀 Starting chat request for user ${user?.id}, message length: ${message.length}`);
 
       // Set up streaming headers
       res.setHeader("Content-Type", "text/event-stream");
@@ -1175,9 +1197,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             let paidCount = 0;
             let unpaidCount = 0;
             let disputedCount = 0;
-            let unpaidDetails = [];
-            let paidDetails = [];
-            let disputedDetails = [];
+            let unpaidDetails: string[] = [];
+            let paidDetails: string[] = [];
+            let disputedDetails: string[] = [];
 
             vehicleChallans.forEach((challan: any) => {
               conversationContext += `- Challan ${challan.challanNo} (${challan.vehicleNumber}): Rs. ${challan.penalty} - ${challan.violationType} at ${challan.placeOfViolation}: `;
@@ -1392,150 +1414,295 @@ Challan ${index + 1}:
               candidateCount: hyperparameters?.candidateCount || 1,
               stopSequences: hyperparameters?.stopSequences || [],
             },
-            safetySettings: hyperparameters?.safetySettings
-              ? [
-                  {
-                    category: "HARM_CATEGORY_HARASSMENT",
-                    threshold:
-                      hyperparameters.safetySettings.harassment ||
-                      "BLOCK_MEDIUM_AND_ABOVE",
-                  },
-                  {
-                    category: "HARM_CATEGORY_HATE_SPEECH",
-                    threshold:
-                      hyperparameters.safetySettings.hateSpeech ||
-                      "BLOCK_MEDIUM_AND_ABOVE",
-                  },
-                  {
-                    category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
-                    threshold:
-                      hyperparameters.safetySettings.sexuallyExplicit ||
-                      "BLOCK_MEDIUM_AND_ABOVE",
-                  },
-                  {
-                    category: "HARM_CATEGORY_DANGEROUS_CONTENT",
-                    threshold:
-                      hyperparameters.safetySettings.dangerousContent ||
-                      "BLOCK_MEDIUM_AND_ABOVE",
-                  },
-                ]
-              : [],
+                         safetySettings: hyperparameters?.safetySettings
+               ? [
+                   {
+                     category: "HARM_CATEGORY_HARASSMENT",
+                     threshold:
+                       hyperparameters.safetySettings.harassment ||
+                       "BLOCK_NONE",
+                   },
+                   {
+                     category: "HARM_CATEGORY_HATE_SPEECH",
+                     threshold:
+                       hyperparameters.safetySettings.hateSpeech ||
+                       "BLOCK_NONE",
+                   },
+                   {
+                     category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                     threshold:
+                       hyperparameters.safetySettings.sexuallyExplicit ||
+                       "BLOCK_NONE",
+                   },
+                   {
+                     category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+                     threshold:
+                       hyperparameters.safetySettings.dangerousContent ||
+                       "BLOCK_NONE",
+                   },
+                 ]
+               : [],
           };
 
           // Create model with hyperparameters
-          const configuredModel = genAI.getGenerativeModel(modelConfig);
+          const configuredModel = genAI.getGenerativeModel({
+            model: modelConfig.model,
+            generationConfig: modelConfig.generationConfig,
+            safetySettings: modelConfig.safetySettings as any,
+          });
 
           // Generate response with enhanced system prompt alignment and hyperparameters
           let result;
-          if (hyperparameters?.streamingEnabled !== false) {
-            result =
-              await configuredModel.generateContentStream(conversationContext);
-          } else {
-            const nonStreamingResult =
-              await configuredModel.generateContent(conversationContext);
-            // Convert to streaming-like format for consistent handling
-            result = {
-              stream: [
-                {
-                  candidates: [
+          let fullResponse = "";
+          let retryCount = 0;
+          const maxRetries = 3;
+          const minResponseLength = 10; // Minimum expected response length
+
+          // Retry mechanism for AI response generation
+          while (retryCount < maxRetries) {
+            try {
+              if (hyperparameters?.streamingEnabled !== false) {
+                result = await configuredModel.generateContentStream(conversationContext);
+              } else {
+                const nonStreamingResult = await configuredModel.generateContent(conversationContext);
+                // Convert to streaming-like format for consistent handling
+                result = {
+                  stream: [
                     {
-                      content: {
-                        parts: [{ text: nonStreamingResult.response.text() }],
-                      },
+                      candidates: [
+                        {
+                          content: {
+                            parts: [{ text: nonStreamingResult.response.text() }],
+                          },
+                        },
+                      ],
                     },
                   ],
-                },
-              ],
-            };
+                };
+              }
+
+              if (!result) {
+                throw new Error("Empty result from AI model");
+              }
+
+              // Process streaming response with validation
+              fullResponse = "";
+              let chunkCount = 0;
+              let hasContent = false;
+
+              for await (const chunk of result.stream) {
+                let chunkText = "";
+                
+                // Handle different chunk types safely
+                if (typeof chunk.text === 'function') {
+                  chunkText = chunk.text();
+                } else if (chunk.candidates && chunk.candidates[0]?.content?.parts?.[0]?.text) {
+                  chunkText = chunk.candidates[0].content.parts[0].text;
+                } else if (typeof chunk === 'string') {
+                  chunkText = chunk;
+                }
+
+                if (chunkText && chunkText.trim()) {
+                  // Strip markdown characters for plain text
+                  const plainText = chunkText.replace(/[_*`#\-]/g, "");
+                  fullResponse += plainText;
+                  chunkCount++;
+                  hasContent = true;
+                  
+                  res.write(
+                    `data: ${JSON.stringify({ chunk: plainText, done: false })}\n\n`,
+                  );
+                }
+              }
+
+                        // Validate response completeness
+          if (!hasContent || fullResponse.trim().length < minResponseLength) {
+            throw new Error(`Incomplete response: ${fullResponse.length} chars, expected min ${minResponseLength}`);
           }
 
-          if (!result) {
-            throw new Error("Failed to get response after retries");
+          // Final response validation before sending
+          const finalResponse = fullResponse.trim();
+          if (finalResponse.length === 0) {
+            throw new Error("Final response is empty after trimming");
           }
 
-          let fullResponse = "";
-          for await (const chunk of result.stream) {
-            const chunkText = chunk.text();
-            if (chunkText) {
-              // Strip markdown characters for plain text
-              const plainText = chunkText.replace(/[_*`#\-]/g, "");
-              fullResponse += plainText;
-              res.write(
-                `data: ${JSON.stringify({ chunk: plainText, done: false })}\n\n`,
-              );
+          console.log(`✅ AI response generated successfully: ${finalResponse.length} chars, ${chunkCount} chunks`);
+          
+          // Send completion signal with final validation
+          clearTimeout(responseTimeout);
+          const finalChunk = JSON.stringify({ chunk: "", done: true, fullResponse: finalResponse });
+          res.write(`data: ${finalChunk}\n\n`);
+          res.end();
+          
+          console.log(`📤 Response sent successfully: ${finalResponse.length} chars`);
+          return; // Success - exit retry loop
+
+            } catch (retryError: any) {
+              retryCount++;
+              console.error(`❌ AI response attempt ${retryCount} failed:`, retryError.message);
+              
+              if (retryCount >= maxRetries) {
+                throw new Error(`Failed after ${maxRetries} attempts: ${retryError.message}`);
+              }
+              
+              // Wait before retry (exponential backoff)
+              const waitTime = Math.min(1000 * Math.pow(2, retryCount - 1), 5000);
+              console.log(`⏳ Retrying in ${waitTime}ms...`);
+              await new Promise(resolve => setTimeout(resolve, waitTime));
             }
           }
-
-          res.write(
-            `data: ${JSON.stringify({ chunk: "", done: true, fullResponse })}\n\n`,
-          );
-          res.end();
         } catch (aiError: any) {
           console.error("Gemini AI error:", aiError);
 
-          // Get system prompt even for error handling
-          try {
-            const systemPrompt = await storage.getSystemPrompt();
-            const errorContext = `${systemPrompt}\n\nIMPORTANT: You are experiencing a temporary technical issue with the AI service. Please respond as your character but inform the user about the technical difficulty and suggest they try again shortly.\n\nUser Message: ${message}\nAssistant:`;
+          // Enhanced error handling with retry mechanism
+          let errorResponse = "";
+          let errorRetryCount = 0;
+          const maxErrorRetries = 2;
 
-            if (genAI) {
-              try {
-                const model = genAI.getGenerativeModel({
-                  model: "gemini-2.5-flash",
-                });
-                const errorResult = await model.generateContent(errorContext);
-                const errorResponse = errorResult.response
-                  .text()
-                  .replace(/[_*`#\-]/g, "");
+          while (errorRetryCount < maxErrorRetries && !errorResponse) {
+            try {
+              // Get system prompt even for error handling
+              const systemPrompt = await storage.getSystemPrompt();
+              const errorContext = `${systemPrompt}\n\nIMPORTANT: You are experiencing a temporary technical issue with the AI service. Please respond as your character but inform the user about the technical difficulty and suggest they try again shortly.\n\nUser Message: ${message}\nAssistant:`;
 
-                res.write(
-                  `data: ${JSON.stringify({ chunk: errorResponse, done: true, fullResponse: errorResponse })}\n\n`,
-                );
-                res.end();
-                return;
-              } catch (secondaryError) {
-                console.error("Secondary AI error:", secondaryError);
+              if (genAI) {
+                try {
+                  // Try different models for error recovery
+                  const fallbackModels = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-1.5-pro"];
+                  let errorModel = null;
+                  
+                  for (const modelName of fallbackModels) {
+                    try {
+                      errorModel = genAI.getGenerativeModel({ model: modelName });
+                      break;
+                    } catch (modelError) {
+                      console.log(`Fallback model ${modelName} not available, trying next...`);
+                      continue;
+                    }
+                  }
+
+                  if (errorModel) {
+                    const errorResult = await errorModel.generateContent(errorContext);
+                    errorResponse = errorResult.response
+                      .text()
+                      .replace(/[_*`#\-]/g, "");
+                    
+                    console.log(`✅ Error recovery successful with fallback model: ${errorResponse.length} chars`);
+                    break;
+                  }
+                } catch (secondaryError) {
+                  console.error(`Secondary AI error attempt ${errorRetryCount + 1}:`, secondaryError);
+                  errorRetryCount++;
+                  
+                  if (errorRetryCount < maxErrorRetries) {
+                    // Wait before retry
+                    const waitTime = Math.min(1000 * Math.pow(2, errorRetryCount), 3000);
+                    console.log(`⏳ Error recovery retry in ${waitTime}ms...`);
+                    await new Promise(resolve => setTimeout(resolve, waitTime));
+                  }
+                }
               }
+            } catch (promptError) {
+              console.error(
+                `Error getting system prompt for error handling attempt ${errorRetryCount + 1}:`,
+                promptError,
+              );
+              errorRetryCount++;
             }
-          } catch (promptError) {
-            console.error(
-              "Error getting system prompt for error handling:",
-              promptError,
-            );
           }
 
-          // Final fallback - minimal response
-          const fallbackResponse =
-            "I'm experiencing technical difficulties. Please try again in a moment.";
+          // If we still don't have a response, use fallback
+          if (!errorResponse) {
+            errorResponse = "I'm experiencing technical difficulties. Please try again in a moment. If the problem persists, please contact support.";
+          }
+
+          // Ensure we have a valid response before sending
+          if (errorResponse.trim().length < 5) {
+            errorResponse = "I'm experiencing technical difficulties. Please try again in a moment.";
+          }
+
+          console.log(`📤 Sending error recovery response: ${errorResponse.length} chars`);
+          
+          clearTimeout(responseTimeout);
           res.write(
-            `data: ${JSON.stringify({ chunk: fallbackResponse, done: true, fullResponse: fallbackResponse })}\n\n`,
+            `data: ${JSON.stringify({ chunk: errorResponse, done: true, fullResponse: errorResponse })}\n\n`,
           );
           res.end();
         }
       } else {
-        // Even when no API key is available, try to use system prompt for consistent messaging
-        try {
-          const promptText = await storage.getSystemPrompt();
-          const response =
-            "The AI service is not currently configured. Please contact the administrator to set up the system.";
-          res.write(
-            `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
-          );
-          res.end();
-        } catch (error) {
-          const response = "Service unavailable - configuration required.";
-          res.write(
-            `data: ${JSON.stringify({ chunk: response, done: true, fullResponse: response })}\n\n`,
-          );
-          res.end();
+        // Enhanced fallback when no API key is available
+        let fallbackResponse = "";
+        let fallbackRetryCount = 0;
+        const maxFallbackRetries = 2;
+
+        while (fallbackRetryCount < maxFallbackRetries && !fallbackResponse) {
+          try {
+            const promptText = await storage.getSystemPrompt();
+            fallbackResponse = "The AI service is not currently configured. Please contact the administrator to set up the system.";
+            console.log("✅ Fallback response generated from system prompt");
+            break;
+          } catch (error) {
+            console.error(`Fallback attempt ${fallbackRetryCount + 1} failed:`, error);
+            fallbackRetryCount++;
+            
+            if (fallbackRetryCount < maxFallbackRetries) {
+              await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+          }
         }
+
+        // Ensure we have a valid response
+        if (!fallbackResponse || fallbackResponse.trim().length < 5) {
+          fallbackResponse = "Service unavailable - configuration required. Please try again later.";
+        }
+
+        console.log(`📤 Sending fallback response: ${fallbackResponse.length} chars`);
+        
+        clearTimeout(responseTimeout);
+        res.write(
+          `data: ${JSON.stringify({ chunk: fallbackResponse, done: true, fullResponse: fallbackResponse })}\n\n`,
+        );
+        res.end();
       }
     } catch (error) {
       console.error("Chat error:", error);
+      
+      // Enhanced final error handling with validation
+      let finalErrorResponse = "Internal server error. Please try again in a moment.";
+      
+      // Try to provide more helpful error messages based on error type
+      if (error instanceof Error) {
+        if (error.message.includes("timeout") || error.message.includes("timed out")) {
+          finalErrorResponse = "Request timed out. Please try again.";
+        } else if (error.message.includes("network") || error.message.includes("connection")) {
+          finalErrorResponse = "Network connection issue. Please check your connection and try again.";
+        } else if (error.message.includes("rate limit") || error.message.includes("quota")) {
+          finalErrorResponse = "Service temporarily unavailable due to high demand. Please try again in a few minutes.";
+        }
+      }
+      
+      // Ensure response is valid
+      if (finalErrorResponse.trim().length < 5) {
+        finalErrorResponse = "Internal server error. Please try again in a moment.";
+      }
+      
+      console.log(`📤 Sending final error response: ${finalErrorResponse.length} chars`);
+      
+      clearTimeout(responseTimeout);
       res.write(
-        `data: ${JSON.stringify({ chunk: "Internal server error", done: true, error: true })}\n\n`,
+        `data: ${JSON.stringify({ chunk: finalErrorResponse, done: true, fullResponse: finalErrorResponse, error: true })}\n\n`,
       );
       res.end();
+    } finally {
+      // Ensure timeout is always cleared
+      clearTimeout(responseTimeout);
+      
+      // Log response completion status
+      if (res.headersSent) {
+        console.log(`✅ Chat request completed for user ${user?.id}`);
+      } else {
+        console.log(`❌ Chat request failed to send response for user ${user?.id}`);
+      }
     }
   });
 
@@ -1792,7 +1959,10 @@ Challan ${index + 1}:
       }
 
       const hyperparameters = await storage.getHyperparameters();
-      res.json({ hyperparameters });
+      res.json({ 
+        hyperparameters,
+        note: "Hyperparameters are now hardcoded for consistency and reliability. Changes made in the UI will not be saved to the database."
+      });
     } catch (error) {
       console.error("Error fetching hyperparameters:", error);
       res.status(500).json({ error: "Failed to fetch hyperparameters" });
@@ -1801,7 +1971,7 @@ Challan ${index + 1}:
 
   app.post("/api/admin/hyperparameters", authenticateJWT, async (req, res) => {
     try {
-      const user = req.user as any;
+      const user = (req as any).user;
       if (!user || user.role !== "admin") {
         return res.status(403).json({ error: "Admin access required" });
       }
@@ -1811,10 +1981,12 @@ Challan ${index + 1}:
         return res.status(400).json({ error: "Hyperparameters data required" });
       }
 
+      // Note: Hyperparameters are now hardcoded - this is just for UI compatibility
       await storage.saveHyperparameters(hyperparameters);
       res.json({
         success: true,
-        message: "Hyperparameters updated successfully",
+        message: "Hyperparameters update acknowledged (values are hardcoded for consistency)",
+        note: "Hyperparameters are hardcoded and cannot be modified. Changes are logged but not applied."
       });
     } catch (error) {
       console.error("Error saving hyperparameters:", error);
